@@ -1,0 +1,211 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", -system-ui, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "Menlo", "Consolas", monospace;
+
+    --color-primary: #2563EB;
+    --color-primary-dark: #1D4ED8;
+    --color-accent: #0D9488;
+    --color-success: #16A34A;
+    --color-warning: #D97706;
+
+    --color-bg: #F4F6FB;
+    --color-surface: #FFFFFF;
+    --color-surface-alt: #EEF2FA;
+    --color-border: #E2E8F5;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 110px;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+    background-color: var(--color-bg);
+  }
+
+  #root {
+    min-height: 100vh;
+  }
+
+  section,
+  [data-section],
+  main > * {
+    scroll-margin-top: 110px;
+  }
+}
+
+.glass-card,
+.glass-card-light {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 26px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 16px -8px rgba(15, 23, 42, 0.08);
+}
+
+.glass-chip,
+.glass-chip-light {
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  border-radius: 22px;
+  box-shadow: none;
+}
+
+[data-theme='dark'] .glass-card {
+  background: rgba(15, 23, 42, 0.88);
+  border-color: rgba(148, 163, 184, 0.2);
+  box-shadow: 0 18px 45px -24px rgba(0, 0, 0, 0.72);
+}
+
+[data-theme='dark'] .glass-chip {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.primary-cta-glow {
+  background: linear-gradient(135deg, #4C8BFF 0%, #3B72F2 50%, #2563EB 100%);
+  box-shadow: 0 10px 30px -5px rgba(76, 139, 255, 0.45), 0 0 20px 2px rgba(76, 139, 255, 0.3);
+}
+
+@keyframes meshDrift1 {
+  0% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(60px, -70px) scale(1.15);
+  }
+  66% {
+    transform: translate(-50px, 45px) scale(0.92);
+  }
+  100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+}
+
+@keyframes meshDrift2 {
+  0% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(-70px, 60px) scale(0.9);
+  }
+  66% {
+    transform: translate(45px, -50px) scale(1.18);
+  }
+  100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+}
+
+@keyframes meshDrift3 {
+  0% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(50px, 80px) scale(1.12);
+  }
+  66% {
+    transform: translate(-60px, -40px) scale(0.95);
+  }
+  100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+}
+
+@keyframes meshDrift4 {
+  0% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  50% {
+    transform: translate(-40px, -60px) scale(1.2);
+  }
+  100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+}
+
+.animate-blob-1 { animation: meshDrift1 18s infinite ease-in-out; }
+.animate-blob-2 { animation: meshDrift2 18s infinite ease-in-out; }
+.animate-blob-3 { animation: meshDrift3 18s infinite ease-in-out; }
+.animate-blob-4 { animation: meshDrift4 18s infinite ease-in-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-blob-1,
+  .animate-blob-2,
+  .animate-blob-3,
+  .animate-blob-4 {
+    animation: none !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(37, 99, 235, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(37, 99, 235, 0.55);
+}
+
+@keyframes eq-bounce-1 { 0%, 100% { height: 4px; } 50% { height: 16px; } }
+@keyframes eq-bounce-2 { 0%, 100% { height: 14px; } 50% { height: 4px; } }
+@keyframes eq-bounce-3 { 0%, 100% { height: 8px; } 50% { height: 20px; } }
+@keyframes eq-bounce-4 { 0%, 100% { height: 18px; } 50% { height: 6px; } }
+
+.eq-bar-1 { animation: eq-bounce-1 0.8s infinite ease-in-out; }
+.eq-bar-2 { animation: eq-bounce-2 0.7s infinite ease-in-out 0.15s; }
+.eq-bar-3 { animation: eq-bounce-3 0.9s infinite ease-in-out 0.3s; }
+.eq-bar-4 { animation: eq-bounce-4 0.75s infinite ease-in-out 0.1s; }
+
+.flex > * { min-width: 0; }
+
+/* Several legacy screens share white utility classes for their dark treatment.
+   Keep their light appearance readable without interfering with dark mode. */
+[data-theme='light'] .text-white,
+[data-theme='light'] .text-white\/40,
+[data-theme='light'] .text-white\/45,
+[data-theme='light'] .text-white\/50,
+[data-theme='light'] .text-white\/60,
+[data-theme='light'] .text-white\/70,
+[data-theme='light'] .text-white\/75,
+[data-theme='light'] .text-white\/80,
+[data-theme='light'] .text-white\/85,
+[data-theme='light'] .text-white\/90 {
+  color: #0F172A;
+}
+[data-theme='light'] .text-white\/40 { color: rgba(15, 23, 42, 0.45); }
+[data-theme='light'] .text-white\/45 { color: rgba(15, 23, 42, 0.5); }
+[data-theme='light'] .text-white\/50 { color: rgba(15, 23, 42, 0.55); }
+[data-theme='light'] .text-white\/60 { color: rgba(15, 23, 42, 0.65); }
+[data-theme='light'] .text-white\/70 { color: rgba(15, 23, 42, 0.72); }
+[data-theme='light'] .text-white\/75 { color: rgba(15, 23, 42, 0.75); }
+[data-theme='light'] .text-white\/80 { color: rgba(15, 23, 42, 0.8); }
+[data-theme='light'] .text-white\/85 { color: rgba(15, 23, 42, 0.85); }
+[data-theme='light'] .text-white\/90 { color: rgba(15, 23, 42, 0.9); }
+
+[data-theme='light'] .bg-white\/5  { background-color: rgba(15, 23, 42, 0.04); }
+[data-theme='light'] .bg-white\/10 { background-color: rgba(15, 23, 42, 0.06); }
+[data-theme='light'] .bg-white\/12 { background-color: rgba(15, 23, 42, 0.07); }
+[data-theme='light'] .bg-white\/15 { background-color: rgba(15, 23, 42, 0.08); }
+[data-theme='light'] .bg-white\/20 { background-color: rgba(15, 23, 42, 0.09); }
+[data-theme='light'] .bg-white\/30 { background-color: rgba(15, 23, 42, 0.10); }
+
+[data-theme='light'] .border-white\/10 { border-color: rgba(15, 23, 42, 0.08); }
+[data-theme='light'] .border-white\/15 { border-color: rgba(15, 23, 42, 0.10); }
+[data-theme='light'] .border-white\/20 { border-color: rgba(15, 23, 42, 0.12); }
+[data-theme='light'] .border-white\/40 { border-color: rgba(15, 23, 42, 0.16); }
