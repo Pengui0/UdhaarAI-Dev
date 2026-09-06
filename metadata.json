@@ -1,6 +1,6 @@
 {
   "name": "UdhaarAI",
-  "description": "AI credit assessment & cashflow underwriting tool for small Indian businesses using UPI transaction history.",
+  "description": "Cashflow underwriting platform for small Indian businesses using UPI transaction history.",
   "requestFramePermissions": ["microphone"],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_PROCESSING"]
 }

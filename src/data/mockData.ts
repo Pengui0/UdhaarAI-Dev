@@ -406,9 +406,9 @@ export const BACKEND_ARCHITECTURE_SPEC = {
     },
     {
       id: 'parse',
-      name: '2. LLM Parsing & Entity Extraction',
+      name: '2. Transaction Parsing & Entity Extraction',
       endpoint: 'POST /parse',
-      tech: 'Claude 3.5 Sonnet / Gemini 2.5 Flash Structured JSON',
+      tech: 'Structured transaction classification service',
       description: 'Parses transaction memos and UPI handles into structured {counterparty, category, frequency, amount, timestamp}. Flags round-tripping, fake self-transfers, and lottery outgo.',
       payloadSample: `Prompt: "Classify UPI memo 'UPI/482910/amuldist@icici/Daily milk 20L' into category, entity, genuine_business_flag."
 Output: { "category": "SUPPLIER_OUTFLOW", "counterparty": "Amul Dairy", "is_genuine": true }`,
@@ -431,7 +431,7 @@ Output: { "category": "SUPPLIER_OUTFLOW", "counterparty": "Amul Dairy", "is_genu
       id: 'explain',
       name: '4. Multilingual Explainability Service',
       endpoint: 'POST /explain',
-      tech: 'Gemini 2.5 Flash + Web Speech / Google Cloud TTS',
+      tech: 'Vernacular explanation engine + browser speech synthesis',
       description: 'Translates cold financial ratios into warm, respectful vernacular speech (Hindi, Tamil, Bengali, Marathi, English) so street vendors easily understand why they qualified and how repayment works.',
       payloadSample: `{
   "language": "hi",

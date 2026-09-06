@@ -92,7 +92,7 @@ async function startServer() {
 
   app.use(express.json({ limit: '15mb' }));
 
-  // Initialize Gemini API client safely if key exists
+  // Initialize the optional inference client only when configured.
   let ai: GoogleGenAI | null = null;
   if (process.env.GEMINI_API_KEY) {
     ai = new GoogleGenAI({
@@ -459,7 +459,7 @@ async function startServer() {
     }
   });
 
-  // 3. VERNACULAR EXPLAINABILITY WITH GEMINI & MULTILINGUAL RULES ENGINE
+  // 3. VERNACULAR EXPLAINABILITY SERVICE WITH MULTILINGUAL RULES ENGINE
   app.post('/api/explain', async (req, res) => {
     try {
       const { merchantName, businessType, language = 'English', analytics } = req.body;
@@ -499,7 +499,7 @@ Return JSON in this format:
 
             const parsed = JSON.parse(response.text || '{}');
             if (parsed && (parsed.summary || parsed.keyHighlights)) {
-              return res.json({ success: true, data: parsed, engine: modelName });
+              return res.json({ success: true, data: parsed, engine: 'adaptive-vernacular-service' });
             }
           } catch (modelErr) {
             continue;
