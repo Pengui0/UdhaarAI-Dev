@@ -35,6 +35,8 @@ export default function App() {
   const [hasAnalysis, setHasAnalysis] = useState(false);
   const [analysisInput, setAnalysisInput] = useState<Partial<MerchantPersona> | null>(null);
   const [isLoadingReport, setIsLoadingReport] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [reportRetryNonce, setReportRetryNonce] = useState(0);
   const [hasCheckedSavedReport, setHasCheckedSavedReport] = useState(false);
   const loadedFromServerRef = React.useRef(false);
 
@@ -119,6 +121,7 @@ export default function App() {
             interestRate,
             tenureMonths,
             skimRatePercent,
+            explanationEngine: 'deterministic',
             explanation: {
               summary: restoredSummary,
               highlights: MERCHANT_PERSONAS[0].explanation.en.highlights,
@@ -178,7 +181,9 @@ export default function App() {
           setCurrentScreen('upload');
         }
       })
-      .catch((err) => console.error('Failed to load saved report:', err))
+      .catch((err) => {
+        setReportError(err?.message || 'Could not restore your previous report.');
+      })
       .finally(() => setHasCheckedSavedReport(true));
   }, [isAuthenticated, hasCheckedSavedReport, selectedPersona]);
 
@@ -195,12 +200,18 @@ export default function App() {
     if (loadedFromServerRef.current) return;
 
     setIsLoadingReport(true);
+    setReportError(null);
     apiService
       .generateFullReport(selectedPersona.id, selectedLanguage, analysisInput || undefined)
-      .then(setReportData)
-      .catch((err) => console.error('Failed to load report:', err))
+      .then((res) => {
+        setReportData(res);
+        setReportError(null);
+      })
+      .catch((err) => {
+        setReportError(err?.message || 'Could not generate your cashflow report. Please try again.');
+      })
       .finally(() => setIsLoadingReport(false));
-  }, [analysisInput, hasAnalysis, selectedLanguage, selectedPersona.id]);
+  }, [analysisInput, hasAnalysis, selectedLanguage, selectedPersona.id, reportRetryNonce]);
 
   const handleAnalysisComplete = (customData?: Partial<MerchantPersona>) => {
     loadedFromServerRef.current = false;
@@ -326,10 +337,39 @@ export default function App() {
               key="cashflow-loading"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="flex min-h-[50vh] items-center justify-center"
+              className="flex min-h-[50vh] items-center justify-center px-4"
             >
               <div className={`rounded-2xl border px-5 py-4 text-sm font-semibold shadow-sm ${darkMode ? 'border-white/10 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>
                 Analysing your transaction history…
+              </div>
+            </motion.div>
+          )}
+
+          {currentScreen === 'cashflow' && !isLoadingReport && reportError && !reportData && (
+            <motion.div
+              key="cashflow-error"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="mx-auto flex min-h-[50vh] max-w-md flex-col items-center justify-center gap-3 px-4 text-center"
+            >
+              <div className={`w-full rounded-2xl border p-5 text-sm shadow-sm ${darkMode ? 'border-rose-400/30 bg-rose-500/10 text-rose-200' : 'border-rose-200 bg-rose-50 text-rose-700'}`}>
+                <p className="font-semibold">{reportError}</p>
+                <div className="mt-4 flex justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setReportRetryNonce((n) => n + 1)}
+                    className="min-h-[44px] rounded-full bg-[#2563EB] px-5 py-2 text-xs font-bold text-white cursor-pointer"
+                  >
+                    Retry analysis
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentScreen('upload')}
+                    className="min-h-[44px] rounded-full border border-slate-300 px-4 py-2 text-xs font-semibold cursor-pointer"
+                  >
+                    Back to Upload
+                  </button>
+                </div>
               </div>
             </motion.div>
           )}

@@ -181,6 +181,26 @@ async function startServer() {
     });
   });
 
+  // 1B. EVALUATION HARNESS RESULTS (served only when eval/results.json exists)
+  app.get('/api/eval-results', (_req, res) => {
+    const candidateEvalPaths = [
+      ...(typeof __dirname === 'string'
+        ? [path.join(__dirname, 'eval', 'results.json'), path.resolve(__dirname, '..', 'eval', 'results.json')]
+        : []),
+      path.join(process.cwd(), 'eval', 'results.json'),
+    ];
+    const evalPath = candidateEvalPaths.find((p) => fs.existsSync(p));
+    if (!evalPath) {
+      return sendApiError(res, 404, 'EVAL_RESULTS_NOT_FOUND', 'Evaluation results file is not present.');
+    }
+    try {
+      const parsed = JSON.parse(fs.readFileSync(evalPath, 'utf-8'));
+      return res.json({ exists: true, ...parsed });
+    } catch {
+      return sendApiError(res, 500, 'EVAL_READ_ERROR', 'Could not read evaluation results.');
+    }
+  });
+
   // 2A. REAL STATEMENT PARSING & CASHFLOW ANALYTICS (in-memory only, max 10 MB CSV/TXT)
   app.post('/api/parse-statement', uploadLimiter, async (req, res, next) => {
     try {

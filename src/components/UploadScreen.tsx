@@ -17,6 +17,42 @@ import { MerchantPersona } from '../types';
 import { MERCHANT_PERSONAS } from '../data/mockData';
 import { apiService, ParsedStatementResult } from '../services/api';
 import sampleStatementRaw from '../data/sample-transaction-export.csv?raw';
+import demoTeaStallRaw from '../data/demo-tea-stall.csv?raw';
+import demoVegetableVendorRaw from '../data/demo-vegetable-vendor.csv?raw';
+import demoMobileRepairRaw from '../data/demo-mobile-repair.csv?raw';
+
+const SYNTHETIC_DEMO_MERCHANTS = [
+  {
+    id: 'tea-stall',
+    icon: '☕',
+    shopName: 'Ramesh Chai & Bun Maska',
+    merchantName: 'Ramesh Patel',
+    category: 'Tea Stall',
+    subtitle: 'Hinglish chai udhar + dairy & gas memos',
+    fileName: 'demo-tea-stall.csv',
+    rawCsv: demoTeaStallRaw,
+  },
+  {
+    id: 'vegetable-vendor',
+    icon: '🥬',
+    shopName: 'Sita Sabzi Mandi',
+    merchantName: 'Sita Devi',
+    category: 'Vegetable Vendor',
+    subtitle: 'Mandi thok + sabzi thela QR scans',
+    fileName: 'demo-vegetable-vendor.csv',
+    rawCsv: demoVegetableVendorRaw,
+  },
+  {
+    id: 'mobile-repair',
+    icon: '📱',
+    shopName: 'Vikram Mobile Care',
+    merchantName: 'Vikram Singh',
+    category: 'Mobile Repair Shop',
+    subtitle: 'Screen glass, spares & MSEB bijli memos',
+    fileName: 'demo-mobile-repair.csv',
+    rawCsv: demoMobileRepairRaw,
+  },
+];
 
 interface UploadScreenProps {
   darkMode: boolean;
@@ -38,6 +74,7 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
   const [progressPercent, setProgressPercent] = useState(0);
   const [showCustomConfig, setShowCustomConfig] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
+  const [lastRetryAction, setLastRetryAction] = useState<(() => void) | null>(null);
 
   // Custom simulation inputs
   const [customIncome, setCustomIncome] = useState(85000);
@@ -195,6 +232,7 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
         : await apiService.parseStatement(await readFileAsText(file), file.name, file.type || 'text/csv');
       return buildCustomDataFromParsedStatement(result, file.name.replace(/\.[^.]+$/, ''), 'Uploaded Statement');
     });
+    setLastRetryAction(() => () => analyseUploadedFile(file));
   };
 
   const handleFileDrop = (e: React.DragEvent) => {
@@ -212,9 +250,21 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
   };
 
   const handleRunRealParserOnSample = () => {
-    startAnalysis('sample-transaction-export.csv (real parser)', () =>
-      buildCustomDataFromRawText(sampleStatementRaw, 'Sunrise Tea Stall (Sample)', 'Demo Statement Parse')
-    );
+    const run = () =>
+      startAnalysis('sample-transaction-export.csv (real parser)', () =>
+        buildCustomDataFromRawText(sampleStatementRaw, 'Sunrise Tea Stall (Sample)', 'Demo Statement Parse')
+      );
+    setLastRetryAction(() => run);
+    run();
+  };
+
+  const handleRunSyntheticMerchant = (m: (typeof SYNTHETIC_DEMO_MERCHANTS)[number]) => {
+    const run = () =>
+      startAnalysis(`${m.fileName} (real parser)`, () =>
+        buildCustomDataFromRawText(m.rawCsv, m.shopName, m.merchantName)
+      );
+    setLastRetryAction(() => run);
+    run();
   };
 
   const handleDemoClick = (persona: MerchantPersona) => {
@@ -401,8 +451,17 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
             )}
 
             {parseError && (
-              <div className="rounded-[16px] border border-red-400/30 bg-red-500/10 px-3.5 py-2.5 text-[11px] text-red-300">
-                {parseError}
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-red-400/30 bg-red-500/10 px-3.5 py-2.5 text-[12px] text-red-600 dark:text-red-300">
+                <span>{parseError}</span>
+                {lastRetryAction && (
+                  <button
+                    type="button"
+                    onClick={() => lastRetryAction()}
+                    className="min-h-[44px] rounded-full border border-red-400/40 px-4 py-1.5 text-[11px] font-bold hover:bg-red-500/15 cursor-pointer"
+                  >
+                    Retry
+                  </button>
+                )}
               </div>
             )}
 
@@ -410,7 +469,7 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
                 same /api/parse-statement pipeline as a real upload */}
             <button
               onClick={handleRunRealParserOnSample}
-              className={`w-full p-3 rounded-[20px] text-left border flex items-center gap-2.5 cursor-pointer transition-all ${
+              className={`w-full min-h-[44px] p-3 rounded-[20px] text-left border flex items-center gap-2.5 cursor-pointer transition-all ${
                 darkMode ? 'glass-chip hover:bg-white/12 text-white/80' : 'glass-chip-light hover:bg-white/90 text-slate-700'
               }`}
             >
@@ -421,6 +480,35 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
               </div>
               <ArrowRight className="w-3.5 h-3.5 opacity-60" />
             </button>
+
+            {/* 3 Synthetic Demo Merchants (messy Hinglish CSV exports) */}
+            <div className="pt-1">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[12px] font-bold text-white/80 dark:text-white/80 text-slate-700">
+                  Synthetic Demo Merchants (Sample Statements)
+                </span>
+                <span className="text-[10px] font-semibold text-[#23D18B]">Messy Hinglish CSV</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {SYNTHETIC_DEMO_MERCHANTS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => handleRunSyntheticMerchant(m)}
+                    className={`min-h-[44px] p-3 rounded-[18px] text-left border transition-all cursor-pointer ${
+                      darkMode ? 'glass-chip hover:bg-white/12 text-white/85' : 'glass-chip-light hover:bg-white/90 text-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-lg">{m.icon}</span>
+                      <span className="text-[10px] font-semibold text-[#4C8BFF]">{m.category}</span>
+                    </div>
+                    <div className="mt-1 text-[12px] font-bold truncate">{m.shopName}</div>
+                    <div className="text-[10px] opacity-70 truncate">{m.subtitle}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
 
             {/* Quick Demo Personas */}
             <div className="pt-2">

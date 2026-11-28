@@ -77,6 +77,18 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
 
   return (
     <div className="relative z-10 max-w-xl md:max-w-2xl lg:max-w-4xl mx-auto px-4 md:px-6 pt-2 pb-28 space-y-4 sm:space-y-5">
+      {/* Slim Demo Disclaimer Banner */}
+      <div
+        role="note"
+        className={`rounded-2xl border px-3.5 py-2 text-center text-[11px] font-medium ${
+          darkMode
+            ? 'border-amber-400/25 bg-amber-500/10 text-amber-200'
+            : 'border-amber-300 bg-amber-50 text-amber-800'
+        }`}
+      >
+        Demonstration with synthetic data. Not a real loan offer.
+      </div>
+
       {/* 1. HERO OFFER GLASS CARD */}
       <motion.div
         id="loan-offer-main-card"
@@ -356,7 +368,18 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
               </>
             )}
           </motion.button>
-          {applyError && <p role="alert" className="mt-3 text-center text-sm font-medium text-red-500">{applyError}</p>}
+          {applyError && (
+            <div role="alert" className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              <span>{applyError}</span>
+              <button
+                type="button"
+                onClick={handleApply}
+                className="min-h-[44px] px-2 font-bold underline cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -22,8 +22,14 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { CashflowReportData, LanguageCode } from '../types';
-import { apiService, buildDataDerivedExplanation } from '../services/api';
+import { apiService, buildDataDerivedExplanation, type EvalResultsSummary } from '../services/api';
 import { SUPPORTED_LANGUAGES } from '../data/mockData';
+
+const ENGINE_LABELS: Record<'bedrock' | 'gemini' | 'deterministic', string> = {
+  bedrock: 'Amazon Bedrock',
+  gemini: 'Google Gemini',
+  deterministic: 'Built-in rules',
+};
 
 interface CashflowReportScreenProps {
   darkMode: boolean;
@@ -43,6 +49,19 @@ export const CashflowReportScreen: React.FC<CashflowReportScreenProps> = ({
   const [audioStatus, setAudioStatus] = useState<'idle' | 'loading' | 'playing' | 'error'>('idle');
   const [audioErrorMsg, setAudioErrorMsg] = useState<string | null>(null);
   const [showTransactionLedger, setShowTransactionLedger] = useState(false);
+  const [evalResults, setEvalResults] = useState<EvalResultsSummary | null>(null);
+  const [explainState, setExplainState] = useState<{
+    explanation: CashflowReportData['explanation'];
+    engine: 'bedrock' | 'gemini' | 'deterministic';
+  }>(() => ({
+    explanation:
+      report.explanationEngine && report.explanationEngine !== 'deterministic' && report.explanation?.summary
+        ? report.explanation
+        : buildDataDerivedExplanation(report, selectedLanguage),
+    engine: report.explanationEngine || 'deterministic',
+  }));
+  const [explainError, setExplainError] = useState<string | null>(null);
+  const [isRefreshingExplain, setIsRefreshingExplain] = useState(false);
 
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
@@ -50,9 +69,53 @@ export const CashflowReportScreen: React.FC<CashflowReportScreenProps> = ({
   const { persona } = report;
   const currentLangObj = SUPPORTED_LANGUAGES.find((l) => l.code === selectedLanguage) || SUPPORTED_LANGUAGES[0];
 
-  // Always derive the displayed and spoken copy from this report's metrics;
-  // never reuse the selected demo persona's narrative.
-  const localizedExplanation = buildDataDerivedExplanation(report, selectedLanguage);
+  const localizedExplanation = explainState.explanation;
+
+  const refreshExplanation = async () => {
+    setIsRefreshingExplain(true);
+    setExplainError(null);
+    try {
+      const res = await apiService.explainReport(report, selectedLanguage);
+      if (res.engine !== 'deterministic' && res.explanation.summary) {
+        setExplainState({ explanation: res.explanation, engine: res.engine });
+      } else {
+        setExplainState({
+          explanation: buildDataDerivedExplanation(report, selectedLanguage),
+          engine: 'deterministic',
+        });
+      }
+    } catch (err: any) {
+      setExplainError(err?.message || 'Could not refresh explanation.');
+      setExplainState({
+        explanation: buildDataDerivedExplanation(report, selectedLanguage),
+        engine: 'deterministic',
+      });
+    } finally {
+      setIsRefreshingExplain(false);
+    }
+  };
+
+  useEffect(() => {
+    if (report.explanationEngine && report.explanationEngine !== 'deterministic' && report.explanation?.summary) {
+      setExplainState({ explanation: report.explanation, engine: report.explanationEngine });
+      setExplainError(null);
+    } else {
+      setExplainState({
+        explanation: buildDataDerivedExplanation(report, selectedLanguage),
+        engine: report.explanationEngine || 'deterministic',
+      });
+    }
+  }, [report, selectedLanguage]);
+
+  useEffect(() => {
+    let active = true;
+    apiService.fetchEvalResults().then((data) => {
+      if (active && data) setEvalResults(data);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const stopAllAudio = () => {
     apiService.stopSpeech();
@@ -356,7 +419,7 @@ export const CashflowReportScreen: React.FC<CashflowReportScreenProps> = ({
           darkMode ? 'border-white/10 bg-slate-900/90' : 'border-slate-200 bg-white/85'
         }`}
       >
-        <div className="flex items-start gap-4">
+        <div className="flex flex-col sm:flex-row items-start gap-4">
           {/* Listen / Stop Button on Left */}
           <motion.button
             id="speaker-audio-toggle-btn"
@@ -364,7 +427,7 @@ export const CashflowReportScreen: React.FC<CashflowReportScreenProps> = ({
             whileTap={{ scale: 0.97 }}
             onClick={() => void handleToggleAudio()}
             aria-label={audioStatus === 'playing' ? 'Stop voice explanation' : 'Listen to voice explanation'}
-            className={`flex shrink-0 items-center gap-2 rounded-2xl border px-3.5 py-2.5 text-[12px] font-semibold transition-colors cursor-pointer ${
+            className={`flex min-h-[44px] shrink-0 items-center gap-2 rounded-2xl border px-4 py-2.5 text-[12px] font-semibold transition-colors cursor-pointer ${
               audioStatus === 'playing'
                 ? 'border-blue-600 bg-blue-600 text-white shadow-[0_10px_30px_rgba(37,99,235,0.35)]'
                 : audioStatus === 'error'
@@ -399,14 +462,33 @@ export const CashflowReportScreen: React.FC<CashflowReportScreenProps> = ({
 
           {/* Plain-Language Text on Right in Selected Indian Language */}
           <div className="flex-1 space-y-2">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className={`text-[13px] font-bold ${darkMode ? 'text-white' : 'text-slate-900'}`}>
                 Vernacular Underwriting Explanation
               </div>
-              <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-600">
-                {currentLangObj.nativeName}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span className={`text-[10px] font-medium ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                  Engine: {ENGINE_LABELS[explainState.engine]}
+                </span>
+                <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-600">
+                  {currentLangObj.nativeName}
+                </span>
+              </div>
             </div>
+
+            {explainError && (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-300/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300">
+                <span>{explainError}</span>
+                <button
+                  type="button"
+                  onClick={() => void refreshExplanation()}
+                  disabled={isRefreshingExplain}
+                  className="min-h-[44px] px-2 font-bold underline cursor-pointer"
+                >
+                  {isRefreshingExplain ? 'Retrying…' : 'Retry'}
+                </button>
+              </div>
+            )}
 
             {audioStatus === 'error' && audioErrorMsg && (
               <p role="alert" className="text-[11px] font-medium text-rose-500">
@@ -501,13 +583,33 @@ export const CashflowReportScreen: React.FC<CashflowReportScreenProps> = ({
         </AnimatePresence>
       </div>
 
+      {/* Evaluation Card (only shown when eval/results.json exists) */}
+      {evalResults && (
+        <div className={`rounded-[24px] border px-4 py-3 text-[11px] sm:px-5 ${darkMode ? 'border-white/10 bg-slate-900/80 text-slate-300' : 'border-slate-200 bg-white/80 text-slate-600'}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className={`font-bold ${darkMode ? 'text-white' : 'text-slate-800'}`}>
+              Statement Parser Evaluation
+            </span>
+            <span>
+              Rows evaluated: <strong>{evalResults.evaluatedRows}</strong> &bull; Category accuracy:{' '}
+              <strong>
+                {evalResults.providers?.[0]?.categoryAccuracy !== null &&
+                evalResults.providers?.[0]?.categoryAccuracy !== undefined
+                  ? `${evalResults.providers[0].categoryAccuracy}%`
+                  : 'N/A'}
+              </strong>
+            </span>
+          </div>
+        </div>
+      )}
+
       <div className="pt-1">
         <motion.button
           id="view-loan-offer-cta-btn"
           whileHover={{ scale: 1.01 }}
           whileTap={{ scale: 0.98 }}
           onClick={onProceedToLoan}
-          className="flex w-full items-center justify-center gap-2 rounded-[22px] border border-blue-600 bg-blue-600 px-6 py-3.5 text-[15px] font-bold text-white shadow-[0_10px_28px_rgba(37,99,235,0.25)] transition-all hover:bg-blue-500"
+          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[22px] border border-blue-600 bg-blue-600 px-6 py-3.5 text-[15px] font-bold text-white shadow-[0_10px_28px_rgba(37,99,235,0.25)] transition-all hover:bg-blue-500 cursor-pointer"
         >
           <span>View Your Loan Offer</span>
           <ArrowRight className="h-5 w-5" />

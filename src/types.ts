@@ -99,6 +99,7 @@ export interface CashflowReportData {
   interestRate: number;
   tenureMonths: number;
   skimRatePercent: number;
+  explanationEngine?: 'bedrock' | 'gemini' | 'deterministic';
   explanation: {
     summary: string;
     highlights: string[];

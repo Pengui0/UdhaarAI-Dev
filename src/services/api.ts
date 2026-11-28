@@ -25,6 +25,40 @@ function extractApiError(json: any, fallback: string): string {
   return fallback;
 }
 
+async function fetchWithTimeout(
+  url: string,
+  options: RequestInit = {},
+  timeoutMs: number = 15_000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      throw new Error('The request timed out. Please check your connection and try again.');
+    }
+    throw new Error('Could not reach the UdhaarAI server. Please try again.');
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export interface EvalResultsSummary {
+  exists: boolean;
+  date: string;
+  commitHash: string;
+  evaluatedRows: number;
+  excludedExampleRows: number;
+  warning: string | null;
+  providers: Array<{
+    provider: string;
+    modelId: string;
+    evaluatedRows: number;
+    categoryAccuracy: number | null;
+  }>;
+}
+
 export interface ParsedStatementResult {
   success: boolean;
   transactionCount: number;
@@ -119,11 +153,15 @@ export const apiService = {
     fileName?: string,
     mimeType?: string
   ): Promise<ParsedStatementResult> {
-    const res = await fetch('/api/parse-statement', {
-      method: 'POST',
-      headers: await authHeaders(),
-      body: JSON.stringify({ rawText, fileName, mimeType }),
-    });
+    const res = await fetchWithTimeout(
+      '/api/parse-statement',
+      {
+        method: 'POST',
+        headers: await authHeaders(),
+        body: JSON.stringify({ rawText, fileName, mimeType }),
+      },
+      30_000
+    );
     const json = await res.json();
     if (!res.ok || !json.success) {
       throw new Error(extractApiError(json, 'Failed to parse statement'));
@@ -138,11 +176,15 @@ export const apiService = {
     fileName?: string,
     mimeType?: string
   ): Promise<ParsedStatementResult> {
-    const res = await fetch('/api/parse-pdf-statement', {
-      method: 'POST',
-      headers: await authHeaders(),
-      body: JSON.stringify({ fileBase64, fileName, mimeType }),
-    });
+    const res = await fetchWithTimeout(
+      '/api/parse-pdf-statement',
+      {
+        method: 'POST',
+        headers: await authHeaders(),
+        body: JSON.stringify({ fileBase64, fileName, mimeType }),
+      },
+      30_000
+    );
     const json = await res.json();
     if (!res.ok || !json.success) {
       throw new Error(extractApiError(json, 'Failed to parse PDF statement'));
@@ -197,7 +239,7 @@ export const apiService = {
 
     // 1. Call quantitative server underwriting API
     try {
-      const underwriteRes = await fetch('/api/underwrite', {
+      const underwriteRes = await fetchWithTimeout('/api/underwrite', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -226,50 +268,66 @@ export const apiService = {
 
     // 2. Call server vernacular AI explanation engine
     try {
-      const langNames: Record<LanguageCode, string> = {
-        en: 'English',
-        hi: 'Hindi',
-        ta: 'Tamil',
-        bn: 'Bengali',
-        mr: 'Marathi',
-      };
-
-      const explainRes = await fetch('/api/explain', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          merchantName: persona.name,
-          businessType: persona.category,
-          language: langNames[language] || 'Hindi',
-          analytics: {
-            avgMonthlyIncome: report.avgMonthlyIncome,
-            avgMonthlyExpenses: report.avgMonthlyExpenses,
-            volatilityScore: `${report.volatilityScore}%`,
-            volatilityLabel: report.volatilityLabel,
-            lowBalanceDays: report.lowBalanceDays,
-            topCustomerConcentration: `${report.topCustomerConcentration}%`,
-            eligibleAmount: report.eligibleAmount,
-            interestRate: `${report.interestRate}%`,
-            skimRate: `${report.skimRatePercent}%`,
-          },
-        }),
-      });
-
-      if (explainRes.ok) {
-        const eData = await explainRes.json();
-        if (eData.data?.summary) {
-          report.explanation = {
-            summary: eData.data.summary,
-            highlights: eData.data.keyHighlights || report.explanation.highlights,
-            audioTranscript: eData.data.audioTranscript || report.explanation.audioTranscript,
-          };
-        }
-      }
+      const explained = await this.explainReport(report, language);
+      report.explanation = explained.explanation;
+      report.explanationEngine = explained.engine;
     } catch {
-      // Keep local fallback
+      report.explanationEngine = 'deterministic';
     }
 
     return report;
+  },
+
+  async explainReport(
+    report: Pick<CashflowReportData, 'avgMonthlyIncome' | 'avgMonthlyExpenses' | 'volatilityScore' | 'volatilityLabel' | 'lowBalanceDays' | 'topCustomerConcentration' | 'eligibleAmount' | 'interestRate' | 'skimRatePercent' | 'persona'>,
+    language: LanguageCode
+  ): Promise<{ explanation: CashflowReportData['explanation']; engine: 'bedrock' | 'gemini' | 'deterministic' }> {
+    const langNames: Record<LanguageCode, string> = {
+      en: 'English',
+      hi: 'Hindi',
+      ta: 'Tamil',
+      bn: 'Bengali',
+      mr: 'Marathi',
+    };
+
+    const explainRes = await fetchWithTimeout('/api/explain', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        merchantName: report.persona.name,
+        businessType: report.persona.category,
+        language: langNames[language] || 'Hindi',
+        analytics: {
+          avgMonthlyIncome: report.avgMonthlyIncome,
+          avgMonthlyExpenses: report.avgMonthlyExpenses,
+          volatilityScore: `${report.volatilityScore}%`,
+          volatilityLabel: report.volatilityLabel,
+          lowBalanceDays: report.lowBalanceDays,
+          topCustomerConcentration: `${report.topCustomerConcentration}%`,
+          eligibleAmount: report.eligibleAmount,
+          interestRate: `${report.interestRate}%`,
+          skimRate: `${report.skimRatePercent}%`,
+        },
+      }),
+    });
+
+    if (!explainRes.ok) {
+      throw new Error('Could not fetch vernacular explanation.');
+    }
+    const eData = await explainRes.json();
+    const providerUsed =
+      eData.providerUsed === 'bedrock' || eData.providerUsed === 'gemini'
+        ? eData.providerUsed
+        : 'deterministic';
+
+    return {
+      engine: providerUsed,
+      explanation: {
+        summary: eData.data?.summary || '',
+        highlights: eData.data?.keyHighlights || [],
+        audioTranscript: eData.data?.audioTranscript || eData.data?.summary || '',
+      },
+    };
   },
 
   /**
@@ -291,7 +349,7 @@ export const apiService = {
       topCustomerConcentration: number;
     }
   ): Promise<ActiveLoan> {
-    const res = await fetch('/api/loan/disburse', {
+    const res = await fetchWithTimeout('/api/loan/disburse', {
         method: 'POST',
         headers: await authHeaders(),
         body: JSON.stringify({
@@ -334,7 +392,7 @@ export const apiService = {
     repaymentType: 'AUTO_SKIM' | 'DIRECT_REPAYMENT' = 'AUTO_SKIM'
   ): Promise<SkimPaymentResult> {
 
-    const res = await fetch('/api/repayment/skim', {
+    const res = await fetchWithTimeout('/api/repayment/skim', {
         method: 'POST',
         headers: await authHeaders(),
         body: JSON.stringify({
@@ -363,7 +421,7 @@ export const apiService = {
    * Fetches a random simulated transaction from the server
    */
   async fetchMyLatestReport(): Promise<{ report: any | null; loan: any | null; skimEvents: any[] }> {
-    const response = await fetch('/api/my-latest-report', {
+    const response = await fetchWithTimeout('/api/my-latest-report', {
       headers: await authHeaders(),
     });
     const data = await response.json();
@@ -371,8 +429,19 @@ export const apiService = {
     return { report: data.report, loan: data.loan, skimEvents: data.skimEvents || [] };
   },
 
+  async fetchEvalResults(): Promise<EvalResultsSummary | null> {
+    try {
+      const res = await fetchWithTimeout('/api/eval-results', {}, 5_000);
+      if (!res.ok) return null;
+      const json = await res.json();
+      return json?.exists ? (json as EvalResultsSummary) : null;
+    } catch {
+      return null;
+    }
+  },
+
   async synthesizeSpeech(text: string, language: LanguageCode): Promise<Blob> {
-    const res = await fetch('/api/speak', {
+    const res = await fetchWithTimeout('/api/speak', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: text.slice(0, 1500), language }),
@@ -385,7 +454,7 @@ export const apiService = {
 
   async fetchRandomTransaction(): Promise<{ name: string; vpa: string; amt: number }> {
     try {
-      const res = await fetch('/api/stream/random-tx');
+      const res = await fetchWithTimeout('/api/stream/random-tx', {}, 5_000);
       if (res.ok) {
         const json = await res.json();
         if (json.transaction) {

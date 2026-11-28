@@ -120,6 +120,18 @@ export const RepaymentDashboard: React.FC<RepaymentDashboardProps> = ({
 
   return (
     <div className="relative z-10 max-w-xl md:max-w-2xl lg:max-w-4xl mx-auto px-4 md:px-6 pt-2 pb-28 space-y-4 sm:space-y-5">
+      {/* Slim Demo Disclaimer Banner */}
+      <div
+        role="note"
+        className={`rounded-2xl border px-3.5 py-2 text-center text-[11px] font-medium ${
+          darkMode
+            ? 'border-amber-400/25 bg-amber-500/10 text-amber-200'
+            : 'border-amber-300 bg-amber-50 text-amber-800'
+        }`}
+      >
+        Demonstration with synthetic data. Not a real loan offer.
+      </div>
+
       {/* 1. PROGRESS GAUGE & ACTIVE LOAN STATUS HERO CARD */}
       <motion.div
         id="repayment-progress-hero"
@@ -312,13 +324,13 @@ export const RepaymentDashboard: React.FC<RepaymentDashboardProps> = ({
         </div>
 
         {/* Quick Amount Presets */}
-        <div className="flex items-center gap-1.5 text-[11px] text-white/60 dark:text-white/60 text-slate-500 mb-4">
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-white/60 dark:text-white/60 text-slate-500 mb-4">
           <span>Presets:</span>
           {['150', '350', '500', '850', '1200', '2500'].map((amt) => (
             <button
               key={amt}
               onClick={() => setIncomingAmount(amt)}
-              className={`px-2.5 py-0.5 rounded-full border transition-colors cursor-pointer ${
+              className={`min-h-[44px] px-3.5 py-1.5 rounded-full border transition-colors cursor-pointer ${
                 incomingAmount === amt
                   ? 'bg-[#4C8BFF] text-white border-[#4C8BFF]'
                   : darkMode
@@ -338,7 +350,7 @@ export const RepaymentDashboard: React.FC<RepaymentDashboardProps> = ({
           whileTap={{ scale: 0.98 }}
           onClick={handleManualSimulate}
           disabled={isSimulating || isLiveStreamRunning}
-          className="w-full py-3 px-4 rounded-full text-white font-bold text-[14px] flex items-center justify-center gap-2 primary-cta-glow cursor-pointer transition-transform disabled:opacity-50"
+          className="min-h-[48px] w-full py-3 px-4 rounded-full text-white font-bold text-[14px] flex items-center justify-center gap-2 primary-cta-glow cursor-pointer transition-transform disabled:opacity-50"
         >
           {isSimulating ? (
             <>
@@ -352,7 +364,18 @@ export const RepaymentDashboard: React.FC<RepaymentDashboardProps> = ({
             </>
           )}
         </motion.button>
-        {paymentError && <p role="alert" className="mt-3 text-center text-sm font-medium text-red-500">{paymentError}</p>}
+        {paymentError && (
+          <div role="alert" className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+            <span>{paymentError}</span>
+            <button
+              type="button"
+              onClick={() => void handleManualSimulate()}
+              className="min-h-[44px] px-2 font-bold underline cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* Real-time Skim Result Callout */}
         <AnimatePresence>

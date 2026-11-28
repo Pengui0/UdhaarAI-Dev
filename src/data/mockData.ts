@@ -366,139 +366,69 @@ export const LENDING_PARTNERS = [
 ];
 
 export const BACKEND_ARCHITECTURE_SPEC = {
-  title: 'UdhaarAI Backend System Architecture & API Pipeline',
-  description: 'Underwriting pipeline transforming unstructured UPI strings & bank PDFs into explainable micro-credit limits.',
+  title: 'UdhaarAI AWS & Runtime Architecture',
+  description: 'Browser → CloudFront (HTTPS) → EC2 (nginx + Node.js/Express) → Bedrock / Gemini + Polly + CloudWatch + In-Memory / Supabase / DynamoDB.',
   services: [
     {
-      id: 'ingest',
-      name: '1. Ingestion Service',
-      endpoint: 'POST /upload',
-      tech: 'FastAPI / pdfplumber + Camelot OCR',
-      description: 'Ingests raw statement PDFs, GPay/PhonePe CSVs, and SMS transaction dumps. Normalizes bank table structures into standard transaction stream.',
-      payloadSample: `{
-  "file": "bank_statement_6m.pdf",
-  "bank": "auto_detect",
-  "merchant_vpa": "rameshchai@paytm"
-}`,
+      id: 'edge',
+      name: '1. Edge & Reverse Proxy',
+      endpoint: 'CloudFront → nginx (:80) → Node (:3000)',
+      tech: 'Amazon CloudFront + Amazon EC2 (AL2023) + nginx',
+      description: 'CloudFront terminates HTTPS and forwards /api/* (CachingDisabled) to nginx on EC2, which reverse-proxies to the Node.js 20 Express server.',
+      payloadSample: `GET /api/health -> 200 OK`,
     },
     {
-      id: 'parse',
-      name: '2. Transaction Parsing & Entity Extraction',
-      endpoint: 'POST /parse',
-      tech: 'Structured transaction classification service',
-      description: 'Parses transaction memos and UPI handles into structured {counterparty, category, frequency, amount, timestamp}. Flags round-tripping, fake self-transfers, and lottery outgo.',
-      payloadSample: `Prompt: "Classify UPI memo 'UPI/482910/amuldist@icici/Daily milk 20L' into category, entity, genuine_business_flag."
-Output: { "category": "SUPPLIER_OUTFLOW", "counterparty": "Amul Dairy", "is_genuine": true }`,
+      id: 'ingest',
+      name: '2. Statement Parsing & Classification',
+      endpoint: 'POST /api/parse-statement & /api/parse-pdf-statement',
+      tech: 'Node.js / pdf-parse + Bedrock Converse / Gemini / Rules Engine',
+      description: 'Validates CSV, TXT, and PDF statements (<=10 MB in memory), redacts UPI VPAs/accounts/phones, classifies transactions via LLM_PROVIDER with Zod validation, and falls back deterministically.',
+      payloadSample: `POST /api/parse-statement { "rawText": "date,direction,amount,memo..." }`,
     },
     {
       id: 'analyze',
-      name: '3. Cashflow & Risk Analytics Engine',
-      endpoint: 'POST /analyze',
-      tech: 'Python 3.12 / Pandas / NumPy Rules Engine',
-      description: 'Calculates rolling average monthly cashflow, volatility index (std dev of daily balances), seasonality index, Herfindahl-Hirschman counterparty concentration (HHI), and low-balance day penalties.',
-      payloadSample: `{
-  "avg_monthly_income": 85400.00,
-  "volatility_score": 12.4,
-  "hhi_concentration": 0.048,
-  "low_balance_days": 1,
-  "underwriting_composite_score": 785
-}`,
+      name: '3. Cashflow Scoring & Underwriting',
+      endpoint: 'POST /api/underwrite',
+      tech: 'TypeScript Analytics + Logistic Regression (mlScorer.ts)',
+      description: 'Computes monthly cashflow, volatility, low-balance days, concentration, a synthetic 300–900 readiness score, and simulated offer terms.',
+      payloadSample: `POST /api/underwrite -> { "simulated": true, "metrics": { ... } }`,
     },
     {
       id: 'explain',
-      name: '4. Multilingual Explainability Service',
-      endpoint: 'POST /explain',
-      tech: 'Vernacular explanation engine + browser speech synthesis',
-      description: 'Translates cold financial ratios into warm, respectful vernacular speech (Hindi, Tamil, Bengali, Marathi, English) so street vendors easily understand why they qualified and how repayment works.',
-      payloadSample: `{
-  "language": "hi",
-  "text": "नमस्ते रमेश भाई! आपकी रोज़ की ₹2,800 की बिक्री देखकर आपको ₹1.5 लाख का लोन मिला है...",
-  "audio_url": "s3://udhaar-audio/narration_hi_ramesh.mp3"
-}`,
-    },
-    {
-      id: 'recommend',
-      name: '5. Rule-Based Loan Recommendation Engine',
-      endpoint: 'POST /recommend',
-      tech: 'FastAPI / Deterministic Credit Policy Engine',
-      description: 'Calculates eligible credit limit: 2x average monthly net cashflow (discounted by volatility & low-balance penalties). Sets auto-skim percentage (5-8%) aligned to average ticket volume.',
-      payloadSample: `{
-  "eligible_amount": 150000,
-  "interest_rate_monthly": 1.15,
-  "annual_percentage_rate": 13.8,
-  "recommended_tenure_months": 9,
-  "auto_skim_rate_percent": 6.0
-}`,
+      name: '4. Vernacular Explainability & Audio',
+      endpoint: 'POST /api/explain & POST /api/speak',
+      tech: 'Amazon Bedrock / Gemini + Amazon Polly (Kajal Neural) + Browser TTS',
+      description: 'Generates explanations in en/hi/ta/bn/mr and synthesizes en/hi speech via Amazon Polly (with SHA-256 LRU cache); returns 422 for unsupported locales so the browser falls back to SpeechSynthesis.',
+      payloadSample: `POST /api/speak { "text": "...", "language": "hi" } -> audio/mpeg`,
     },
     {
       id: 'skim',
-      name: '6. Auto-Skim Webhook Recovery Layer',
-      endpoint: 'POST /repayment/skim',
-      tech: 'Payment Gateway Webhook (Razorpay / Cashfree / NPCI UPI)',
-      description: 'On each customer QR payment, gateway webhook deducts configured 5-8% micro-skim and forwards remainder to merchant instantly. Automatically adjusts repayment on slow or rainy days without bounce fees.',
-      payloadSample: `Webhook Event: "CUSTOMER_PAYMENT_CAPTURED"
-Incoming: ₹500.00 -> Skim (6%): ₹30.00 -> Merchant Net: ₹470.00
-Loan Balance: ₹1,50,000 -> ₹1,49,970`,
+      name: '5. Loan Disbursal & Auto-Skim',
+      endpoint: 'POST /api/loan/disburse & /api/repayment/skim',
+      tech: 'DATA_STORE: In-Memory | Supabase | Amazon DynamoDB',
+      description: 'Creates simulated loan facilities and splits incoming QR repayments by skim percentage, persisting to the configured data store.',
+      payloadSample: `POST /api/repayment/skim -> { "split": { "autoSkimDeduction": 30, "netMerchantBankSettled": 470 } }`,
+    },
+    {
+      id: 'observability',
+      name: '6. Security & Observability',
+      endpoint: 'systemd (journald) → Amazon CloudWatch Logs',
+      tech: 'helmet + CORS + express-rate-limit + pino + CloudWatch Agent',
+      description: 'Emits redacted JSON request logs to stdout/journald, shipped by CloudWatch Agent to log group udhaarai-app.',
+      payloadSample: `{"service":"udhaarai","method":"POST","path":"/api/explain","status":200,"duration":14.2,"providerUsed":"bedrock"}`,
     },
   ],
-  dbSchemaPostgres: `-- UdhaarAI Core PostgreSQL Schema
-CREATE TABLE users (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    full_name VARCHAR(120) NOT NULL,
-    phone_number VARCHAR(15) UNIQUE NOT NULL,
-    shop_name VARCHAR(150) NOT NULL,
-    business_category VARCHAR(80) NOT NULL,
-    vpa_handle VARCHAR(100) NOT NULL,
-    language_pref VARCHAR(10) DEFAULT 'en',
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-
-CREATE TABLE transactions (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
-    raw_memo TEXT NOT NULL,
-    counterparty VARCHAR(120),
-    counterparty_vpa VARCHAR(100),
-    category VARCHAR(50) NOT NULL, -- 'CUSTOMER_QR_INFLOW', 'SUPPLIER_OUTFLOW', etc.
-    direction VARCHAR(10) NOT NULL, -- 'INFLOW' | 'OUTFLOW'
-    amount NUMERIC(12, 2) NOT NULL,
-    is_roundtrip_flag BOOLEAN DEFAULT FALSE,
-    txn_timestamp TIMESTAMP WITH TIME ZONE NOT NULL
-);
-
-CREATE TABLE cashflow_reports (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
-    avg_monthly_income NUMERIC(12, 2) NOT NULL,
-    avg_monthly_expenses NUMERIC(12, 2) NOT NULL,
-    volatility_score NUMERIC(5, 2) NOT NULL,
-    hhi_concentration NUMERIC(5, 4) NOT NULL,
-    low_balance_days INT DEFAULT 0,
-    credit_score INT NOT NULL,
-    generated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-
-CREATE TABLE loans (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID REFERENCES users(id) ON DELETE RESTRICT,
-    nbfc_partner VARCHAR(100) NOT NULL,
-    disbursed_amount NUMERIC(12, 2) NOT NULL,
-    total_repayable NUMERIC(12, 2) NOT NULL,
-    outstanding_balance NUMERIC(12, 2) NOT NULL,
-    monthly_rate NUMERIC(4, 2) NOT NULL,
-    skim_percentage NUMERIC(4, 2) NOT NULL,
-    tenure_months INT NOT NULL,
-    status VARCHAR(20) DEFAULT 'ACTIVE',
-    disbursed_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-
-CREATE TABLE repayment_events (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    loan_id UUID REFERENCES loans(id) ON DELETE RESTRICT,
-    customer_payment_amount NUMERIC(12, 2) NOT NULL,
-    skim_amount NUMERIC(12, 2) NOT NULL,
-    merchant_settled_amount NUMERIC(12, 2) NOT NULL,
-    loan_balance_after NUMERIC(12, 2) NOT NULL,
-    timestamp TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);`,
+  dbSchemaPostgres: `-- Active Persistence Backends (DATA_STORE = memory | supabase | dynamodb)
+--
+-- 1. In-Memory (DATA_STORE=memory, default demo mode):
+--    Process-local Map store (no external database required).
+--
+-- 2. Supabase Postgres (DATA_STORE=supabase):
+--    Tables: merchants, cashflow_reports, transactions, loans, skim_events
+--
+-- 3. Amazon DynamoDB (DATA_STORE=dynamodb):
+--    Single table (udhaarai-data), on-demand billing, PK = MERCHANT#<merchantId>
+--    SK patterns: PROFILE | REPORT#<createdAt>#<id> | TXN#<reportId>#<idx>
+--                 LOAN#<createdAt>#<id> | SKIM#<loanId>#<createdAt>#<id>
+--    Anonymous unauthenticated sessions use HttpOnly cookie + 7-day TTL.`,
 };

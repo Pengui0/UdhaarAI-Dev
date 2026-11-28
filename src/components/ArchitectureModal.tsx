@@ -82,10 +82,10 @@ export const ArchitectureModal: React.FC<ArchitectureModalProps> = ({
           {/* Navigation Tabs */}
           <div className="flex items-center gap-1.5 px-4 sm:px-6 py-2 border-b border-white/10 dark:border-white/10 border-black/5 text-xs overflow-x-auto">
             {[
-              { id: 'pipeline', label: '1. Pipeline Overview', icon: Layers },
-              { id: 'endpoints', label: '2. Core Microservices', icon: Terminal },
-              { id: 'schema', label: '3. PostgreSQL Schema', icon: Database },
-              { id: 'flow', label: '4. Webhooks & Skim Logic', icon: Webhook },
+              { id: 'pipeline', label: '1. AWS Architecture', icon: Layers },
+              { id: 'endpoints', label: '2. Backend Services', icon: Terminal },
+              { id: 'schema', label: '3. Persistence Stores', icon: Database },
+              { id: 'flow', label: '4. Auto-Skim Flow', icon: Webhook },
             ].map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -114,39 +114,39 @@ export const ArchitectureModal: React.FC<ArchitectureModalProps> = ({
               <div className="space-y-3">
                 <div className={`p-4 rounded-[22px] ${darkMode ? 'glass-chip' : 'glass-chip-light'}`}>
                   <h3 className="font-bold text-[14px] text-white dark:text-white text-slate-900 mb-1">
-                    5-Stage Cashflow Underwriting Architecture
+                    Live AWS &amp; Runtime Architecture
                   </h3>
                   <p className="text-[12px] text-white/70 dark:text-white/70 text-slate-600 leading-relaxed">
-                    UdhaarAI replaces obsolete asset-backed collateral with algorithmic cashflow verification from UPI Soundboxes, extracting rich high-velocity behavioral signals.
+                    Browser → Amazon CloudFront (HTTPS) → Amazon EC2 (nginx + Node.js/Express) → Amazon Bedrock / Google Gemini + Amazon Polly + CloudWatch Logs, backed by In-Memory, Supabase, or Amazon DynamoDB persistence.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div className={`p-3 rounded-[20px] ${darkMode ? 'glass-chip' : 'glass-chip-light'}`}>
-                    <div className="font-bold text-[#4C8BFF] mb-0.5">1. Ingestion & Normalization</div>
+                    <div className="font-bold text-[#4C8BFF] mb-0.5">1. Edge &amp; Compute</div>
                     <p className="text-[11px] text-white/70 dark:text-white/70 text-slate-600">
-                      Standardizes statement PDFs and UPI CSVs into normalized transaction records.
+                      CloudFront terminates HTTPS and forwards /api/* (CachingDisabled) to nginx &amp; Node 20 on EC2.
                     </p>
                   </div>
 
                   <div className={`p-3 rounded-[20px] ${darkMode ? 'glass-chip' : 'glass-chip-light'}`}>
-                    <div className="font-bold text-[#23D18B] mb-0.5">2. Classification</div>
+                    <div className="font-bold text-[#23D18B] mb-0.5">2. Bedrock / Gemini / Rules</div>
                     <p className="text-[11px] text-white/70 dark:text-white/70 text-slate-600">
-                      Parses VPA memos to distinguish customer inflows from supplier outgo & roundtrips.
+                      PII-redacted memo parsing and vernacular explanation with Zod validation and deterministic fallback.
                     </p>
                   </div>
 
                   <div className={`p-3 rounded-[20px] ${darkMode ? 'glass-chip' : 'glass-chip-light'}`}>
-                    <div className="font-bold text-[#F2A72E] mb-0.5">3. Quantitative Engine</div>
+                    <div className="font-bold text-[#F2A72E] mb-0.5">3. Amazon Polly + Browser TTS</div>
                     <p className="text-[11px] text-white/70 dark:text-white/70 text-slate-600">
-                      Computes rolling volatility, customer concentration index, and liquidity buffers.
+                      Neural Kajal (en-IN / hi-IN) cached in memory; Tamil, Bengali &amp; Marathi fall back to browser speech.
                     </p>
                   </div>
 
                   <div className={`p-3 rounded-[20px] ${darkMode ? 'glass-chip' : 'glass-chip-light'}`}>
-                    <div className="font-bold text-white dark:text-white text-slate-900 mb-0.5">4. Auto-Skim Recovery</div>
+                    <div className="font-bold text-white dark:text-white text-slate-900 mb-0.5">4. CloudWatch &amp; Storage</div>
                     <p className="text-[11px] text-white/70 dark:text-white/70 text-slate-600">
-                      Partner NBFC registers an auto-split mandate on payment aggregator to skim 5-8% per QR scan.
+                      pino JSON logs ship from journald to CloudWatch; persistence switches between In-Memory, Supabase, or DynamoDB.
                     </p>
                   </div>
                 </div>
@@ -216,12 +216,10 @@ export const ArchitectureModal: React.FC<ArchitectureModalProps> = ({
                     Auto-Skim Webhook Specification (POST /repayment/skim)
                   </h3>
                   <div className="p-3 rounded-[18px] bg-black/40 border border-white/15 text-[10px] font-mono text-slate-300">
-{`1. Lookup active loan for merchant VPA
+{`1. Look up active loan in configured DATA_STORE (memory | supabase | dynamodb)
 2. Calculate skim_amount = incoming_amount * (skim_percent / 100)
-3. Direct skim_amount to NBFC escrow account
-4. Direct net_amount to Merchant bank account
-5. Decrement loan.outstanding_balance
-6. Emit Realtime WebSocket event to update Merchant PWA dashboard`}
+3. Reduce loan.outstanding_balance and persist skim_event
+4. Return split breakdown & updated loan balance to dashboard`}
                   </div>
                 </div>
               </div>
