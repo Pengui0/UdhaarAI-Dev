@@ -1,0 +1,6 @@
+id,raw_memo,amount,direction,category,counterparty_type
+EXAMPLE_01,UPI/CR/Ramesh bhai chai udhar wapsi/9876543210@ybl,240.00,credit,CUSTOMER_QR_INFLOW,customer
+EXAMPLE_02,UPI-DR-MaHaLaXmI TrAdErS/Inv4412-atta dal/okicic,4850.50,debit,SUPPLIER_OUTFLOW,supplier
+EXAMPLE_03,IMPS/DUKAN KIRAYA JAN MAHINA/sharma ji,9500.00,debit,RENT,rent
+EXAMPLE_04,BILLPAY/BESCOM-BLR/ELCTRCITY METER 8812,1620.00,debit,UTILITY_EXPENSE,utility
+EXAMPLE_05,NEFT TRF TO SELF OWN SAVINGS A/C 4412,5000.00,debit,PERSONAL_TRANSFER,self

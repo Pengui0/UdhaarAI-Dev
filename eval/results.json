@@ -1,0 +1,23 @@
+{
+  "date": "2026-11-28T15:48:50.842Z",
+  "commitHash": "a747f95",
+  "evaluatedRows": 0,
+  "excludedExampleRows": 5,
+  "warning": "WARNING: Only 0 labelled row(s) found (minimum 30 recommended). Evaluation metrics are not statistically meaningful.",
+  "providers": [
+    {
+      "provider": "deterministic",
+      "modelId": "rules-engine",
+      "evaluatedRows": 0,
+      "directionAccuracy": null,
+      "amountAccuracy": null,
+      "categoryAccuracy": null,
+      "counterpartyTypeAccuracy": null,
+      "jsonValidityRate": null,
+      "fallbackRate": null,
+      "latencyP50Ms": null,
+      "latencyP95Ms": null,
+      "diffs": []
+    }
+  ]
+}

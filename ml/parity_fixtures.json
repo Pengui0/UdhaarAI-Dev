@@ -1,0 +1,202 @@
+[
+  {
+    "features": {
+      "savingsRate": 0.45,
+      "volatilityScore": 5.0,
+      "lowBalanceDays": 0.0,
+      "topCustomerConcentration": 4.0
+    },
+    "expectedDefaultProbability": 0.21,
+    "expectedCreditScore": 774
+  },
+  {
+    "features": {
+      "savingsRate": 0.3,
+      "volatilityScore": 10.0,
+      "lowBalanceDays": 1.0,
+      "topCustomerConcentration": 8.0
+    },
+    "expectedDefaultProbability": 0.399,
+    "expectedCreditScore": 660
+  },
+  {
+    "features": {
+      "savingsRate": 0.15,
+      "volatilityScore": 16.0,
+      "lowBalanceDays": 4.0,
+      "topCustomerConcentration": 22.0
+    },
+    "expectedDefaultProbability": 0.738,
+    "expectedCreditScore": 457
+  },
+  {
+    "features": {
+      "savingsRate": 0.05,
+      "volatilityScore": 28.0,
+      "lowBalanceDays": 10.0,
+      "topCustomerConcentration": 45.0
+    },
+    "expectedDefaultProbability": 0.959,
+    "expectedCreditScore": 325
+  },
+  {
+    "features": {
+      "savingsRate": -0.1,
+      "volatilityScore": 35.0,
+      "lowBalanceDays": 18.0,
+      "topCustomerConcentration": 60.0
+    },
+    "expectedDefaultProbability": 0.995,
+    "expectedCreditScore": 303
+  },
+  {
+    "features": {
+      "savingsRate": 0.0,
+      "volatilityScore": 18.0,
+      "lowBalanceDays": 5.0,
+      "topCustomerConcentration": 15.0
+    },
+    "expectedDefaultProbability": 0.832,
+    "expectedCreditScore": 401
+  },
+  {
+    "features": {
+      "savingsRate": 0.6,
+      "volatilityScore": 3.0,
+      "lowBalanceDays": 0.0,
+      "topCustomerConcentration": 2.5
+    },
+    "expectedDefaultProbability": 0.126,
+    "expectedCreditScore": 824
+  },
+  {
+    "features": {
+      "savingsRate": 0.12,
+      "volatilityScore": 42.0,
+      "lowBalanceDays": 12.0,
+      "topCustomerConcentration": 75.0
+    },
+    "expectedDefaultProbability": 0.988,
+    "expectedCreditScore": 307
+  },
+  {
+    "features": {
+      "savingsRate": 0.22,
+      "volatilityScore": 24.0,
+      "lowBalanceDays": 2.0,
+      "topCustomerConcentration": 10.0
+    },
+    "expectedDefaultProbability": 0.647,
+    "expectedCreditScore": 512
+  },
+  {
+    "features": {
+      "savingsRate": 0.08,
+      "volatilityScore": 30.0,
+      "lowBalanceDays": 8.0,
+      "topCustomerConcentration": 12.0
+    },
+    "expectedDefaultProbability": 0.897,
+    "expectedCreditScore": 362
+  },
+  {
+    "features": {
+      "savingsRate": 0.35,
+      "volatilityScore": 12.0,
+      "lowBalanceDays": 0.0,
+      "topCustomerConcentration": 18.0
+    },
+    "expectedDefaultProbability": 0.398,
+    "expectedCreditScore": 661
+  },
+  {
+    "features": {
+      "savingsRate": 0.2,
+      "volatilityScore": 8.0,
+      "lowBalanceDays": 3.0,
+      "topCustomerConcentration": 30.0
+    },
+    "expectedDefaultProbability": 0.641,
+    "expectedCreditScore": 515
+  },
+  {
+    "features": {
+      "savingsRate": 0.1,
+      "volatilityScore": 14.0,
+      "lowBalanceDays": 6.0,
+      "topCustomerConcentration": 50.0
+    },
+    "expectedDefaultProbability": 0.879,
+    "expectedCreditScore": 372
+  },
+  {
+    "features": {
+      "savingsRate": 0.5,
+      "volatilityScore": 20.0,
+      "lowBalanceDays": 1.0,
+      "topCustomerConcentration": 5.0
+    },
+    "expectedDefaultProbability": 0.327,
+    "expectedCreditScore": 704
+  },
+  {
+    "features": {
+      "savingsRate": 0.25,
+      "volatilityScore": 6.0,
+      "lowBalanceDays": 0.0,
+      "topCustomerConcentration": 9.0
+    },
+    "expectedDefaultProbability": 0.373,
+    "expectedCreditScore": 676
+  },
+  {
+    "features": {
+      "savingsRate": 0.02,
+      "volatilityScore": 22.0,
+      "lowBalanceDays": 15.0,
+      "topCustomerConcentration": 35.0
+    },
+    "expectedDefaultProbability": 0.97,
+    "expectedCreditScore": 318
+  },
+  {
+    "features": {
+      "savingsRate": 0.18,
+      "volatilityScore": 40.0,
+      "lowBalanceDays": 2.0,
+      "topCustomerConcentration": 14.0
+    },
+    "expectedDefaultProbability": 0.814,
+    "expectedCreditScore": 412
+  },
+  {
+    "features": {
+      "savingsRate": 0.4,
+      "volatilityScore": 9.0,
+      "lowBalanceDays": 0.0,
+      "topCustomerConcentration": 40.0
+    },
+    "expectedDefaultProbability": 0.442,
+    "expectedCreditScore": 635
+  },
+  {
+    "features": {
+      "savingsRate": 0.14,
+      "volatilityScore": 15.0,
+      "lowBalanceDays": 4.0,
+      "topCustomerConcentration": 25.0
+    },
+    "expectedDefaultProbability": 0.749,
+    "expectedCreditScore": 451
+  },
+  {
+    "features": {
+      "savingsRate": -0.05,
+      "volatilityScore": 12.0,
+      "lowBalanceDays": 20.0,
+      "topCustomerConcentration": 80.0
+    },
+    "expectedDefaultProbability": 0.993,
+    "expectedCreditScore": 304
+  }
+]

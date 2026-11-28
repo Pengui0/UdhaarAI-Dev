@@ -1,10 +1,30 @@
 {
-  "featureOrder": ["savingsRate", "volatilityScore", "lowBalanceDays", "topCustomerConcentration"],
-  "scalerMean": [0.14843399247102626, 16.130335647878898, 4.0213125, 28.490025026238342],
-  "scalerScale": [0.14924402885559127, 11.421770585120168, 1.998870500393709, 15.950045412573674],
-  "coefficients": [-0.41077517814945075, 0.37954318573669704, 0.16105911240308488, 0.18937028126217142],
-  "intercept": -0.0950607772710059,
-  "trainedOn": "synthetic MSME cashflow data (20k samples), structured on published credit-risk relationships (savings rate, income volatility, low-balance frequency, customer concentration). No real loan-outcome data was available at prototype stage.",
-  "testAUC": 0.669,
-  "testAccuracy": 0.631
+  "featureOrder": [
+    "savingsRate",
+    "volatilityScore",
+    "lowBalanceDays",
+    "topCustomerConcentration"
+  ],
+  "scalerMean": [
+    0.3494268108948205,
+    26.514864583333303,
+    0.06375,
+    17.987708333333384
+  ],
+  "scalerScale": [
+    0.12519805891668542,
+    12.671229669445285,
+    0.9775066602501973,
+    19.96527900084513
+  ],
+  "coefficients": [
+    -0.41263055562546,
+    0.5166798535867739,
+    0.13228424208290537,
+    0.4254118040431312
+  ],
+  "intercept": 0.18828047731460396,
+  "trainedOn": "synthetic Indian MSME cashflow data (12000 samples across 7 informal archetypes, weekly/seasonal/festival dynamics, cash-heavy, single-customer, and thin-file cohorts) with rule-derived readiness labels and synthetic noise. Not validated on real loan outcomes.",
+  "testAUC": 0.703,
+  "testAccuracy": 0.65
 }
