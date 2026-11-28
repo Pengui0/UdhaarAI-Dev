@@ -1,165 +1,158 @@
-# UdhaarAI — Your UPI History Is Your Credit Score
+# UdhaarAI — Cashflow Underwriting & Auto-Skim Repayment Prototype
 
-**Cashflow-based micro-lending for India's informal retail merchants — underwritten from real UPI transaction data, and repaid automatically via a small cut of each future sale instead of a fixed monthly EMI.**
+UdhaarAI is an interactive web prototype that converts raw UPI/bank statements (CSV, TXT, or text-based PDF) into structured cashflow analytics, a synthetic cashflow-readiness score, a simulated micro-credit offer, vernacular explanations (with Amazon Polly audio for English and Hindi), and a simulated Auto-Skim QR repayment dashboard.
 
----
-
-## The problem
-
-Less than 15% of India's 64M+ MSMEs have access to formal credit. Most are "thin-file" or "no-file": no CIBIL score, no collateral, no audited books — but a rich daily UPI transaction trail that formal banks and NBFCs largely ignore. The rest borrow from informal moneylenders at 30–50% annual interest, trapped in a debt cycle a bank statement should have prevented.
-
-## What UdhaarAI does
-
-1. **Ingests** a UPI/bank transaction export (PDF, CSV, or TXT) and parses raw memos into structured, categorized transactions (customer, supplier, utility, rent, etc.) using an LLM (Gemini).
-2. **Analyzes** cashflow: average monthly income/expenses, volatility score, low-balance days, customer concentration, transaction frequency, and a transparent, explainable credit score.
-3. **Underwrites** a pre-approved loan offer — eligible amount, monthly interest rate, tenure, and a recommended daily auto-skim rate — computed directly from the merchant's own numbers, not a fixed tier.
-4. **Explains** the result in the merchant's own language (Hindi, Tamil, Bengali, Marathi, English) — plain-language, audio-ready via text-to-speech — instead of a bare credit score.
-5. **Recovers** repayment via **Auto-Skim**: a small percentage of every incoming UPI/QR payment is automatically routed to the lender until the loan is repaid, instead of a fixed monthly EMI.
-
-### Why the recovery model matters
-
-Most alternative-lending pitches solve *underwriting* and treat *recovery* as an afterthought — either falling back on the same aggressive collection tactics as the moneylenders they're meant to replace, or ignoring what happens when a fixed EMI is missed during a slow week. UdhaarAI ties repayment directly to real-time cashflow instead of a fixed due date — the same lever (UPI history) that made the underwriting trustworthy in the first place also makes the recovery humane: a bad day means a smaller skim, not a missed-payment penalty.
+> **Responsible Use Notice:** All demo merchants, statements, credit scores, and loan offers in this repository are **synthetic demonstrations only**. UdhaarAI **is not a lender, NBFC, or bank**, does not disburse real funds, and its ML readiness score has **not** been validated on real loan repayment data.
 
 ---
 
-## App walkthrough
+## The Problem
 
-The app has four tabs, unlocked in sequence as a merchant progresses:
+Many micro and small retail merchants in India operate with irregular daily sales rather than salaried payslips or formal audited books, which makes traditional collateral-backed or bureau-heavy credit assessment a poor fit (`[SOURCE NEEDED]` for formal MSME credit gap statistics). When repayment requires rigid fixed monthly EMIs, a few slow business days can trigger missed-payment penalties even for an otherwise healthy shop.
 
-| Tab | What happens there |
-|---|---|
-| **Upload** | Drag-and-drop a PDF/CSV/TXT UPI or bank statement, or try a bundled sample export / quick-demo merchant persona. |
-| **Cashflow** | Verified income vs. expenses chart, volatility, low-balance days, top-customer concentration, and a vernacular (multi-language, audio) underwriting explanation. |
-| **Offer** | Pre-approved credit limit, interest rate, recommended tenure, and daily auto-skim rate — adjustable borrow amount and repayment window sliders, then one-click disbursal. |
-| **Auto-Skim** | Live dashboard of the active loan: outstanding balance, skim history, and a simulated incoming-payment stream showing the skim mechanic in action. |
+UdhaarAI explores two ideas to address this workflow:
+1. **Cashflow-first underwriting:** Evaluate income consistency, volatility, low-balance days, and customer concentration directly from UPI/bank transaction history, then explain the result in plain vernacular language (`en`, `hi`, `ta`, `bn`, `mr`).
+2. **Flexible Auto-Skim repayment (simulated):** Deduct a small configurable percentage from each incoming QR payment instead of charging a fixed monthly EMI.
 
 ---
 
-## Tech stack
+## Implemented Architecture
 
-**Frontend**
-- React 19 + TypeScript, built with Vite
-- Tailwind CSS v4, Framer Motion (`motion`) for animation
-- Recharts for cashflow charts, `canvas-confetti` for celebratory UI moments
+```mermaid
+flowchart LR
+    U["Merchant Browser (React 19 + Vite SPA)"] -->|HTTPS| CF["Amazon CloudFront (CachingDisabled on /api/*)"]
+    CF -->|HTTP :80| NX["Amazon EC2 AL2023: nginx Reverse Proxy"]
+    NX -->|HTTP :3000| API["Node 20 Express API (helmet, CORS, rate-limit, zod, pino)"]
 
-**Backend**
-- Express + TypeScript, run in dev via `tsx`, bundled for production with `esbuild`
-- Google Gemini API (`@google/genai`) for transaction memo parsing and vernacular explainability, with a deterministic local fallback if the API is unavailable
-- `pdf-parse` for extracting text from uploaded PDF statements
-- Supabase (Postgres + Auth) for persistence and authentication; the app degrades to an in-memory demo mode if Supabase isn't configured
+    API -->|Parse & Explain + redactPii| LLM{"LLM_PROVIDER"}
+    LLM -->|bedrock| BR["Amazon Bedrock Converse API"]
+    LLM -->|gemini| GM["Google Gemini API"]
+    LLM -->|fallback / default| DET["Deterministic Rules Engine"]
 
-**Data model (Supabase / Postgres)**
+    API -->|300-900 score| ML["Logistic Regression Scorer (mlScorer.ts + ml_weights.json)"]
+    API -->|POST /api/speak en/hi| POLLY["Amazon Polly (Kajal Neural + SHA-256 LRU Cache)"]
+    U -.->|ta / bn / mr or Polly 422/error| BTTS["Browser speechSynthesis Fallback"]
 
-| Table | Purpose |
-|---|---|
-| `merchants` | Merchant profile — name, shop, category, location, UPI ID; keyed to the Supabase auth user id. |
-| `cashflow_reports` | One row per parsed statement: income/expenses, volatility, low-balance days, customer concentration, credit score, monthly chart data, and the computed underwriting offer (eligible amount, interest rate, tenure, skim rate). |
-| `transactions` | Individual categorized transactions belonging to a report. |
-| `loans` | Disbursed loan facilities — amount, tenure, interest rate, skim rate, status, outstanding balance. |
-| `skim_events` | Log of each auto-skim deduction against an active loan. |
+    API -->|DATA_STORE| DB{"Persistence Repository"}
+    DB -->|memory default| MEM["InMemoryRepository"]
+    DB -->|supabase| SUP["Supabase Postgres + Auth"]
+    DB -->|dynamodb| DDB["Amazon DynamoDB (udhaarai-data single table, 7-day TTL)"]
 
-**Core backend routes** (`server.ts`)
-
-| Method & path | Purpose |
-|---|---|
-| `POST /api/parse-statement` | Parses a raw CSV/TXT statement into transactions + analytics; persists a `cashflow_reports` row if authenticated. |
-| `POST /api/parse-pdf-statement` | Same as above, for PDF statements (base64-encoded upload). |
-| `POST /api/underwrite` | Computes eligible amount, interest rate, tenure, and skim rate from a set of cashflow metrics. |
-| `POST /api/explain` | Generates the plain-language, vernacular underwriting explanation via Gemini. |
-| `GET /api/my-latest-report` | Restores the merchant's most recent report and active loan on login/reload. |
-| `POST /api/loan/disburse` | Records a new loan disbursal. |
-| `POST /api/repayment/skim` | Applies an auto-skim deduction against an active loan's balance. |
-| `GET /api/stream/random-tx` | Returns a simulated incoming payment, used to demo the live skim stream. |
-| `GET /api/health` | Basic server/config health check. |
+    API -->|stdout JSON logs| CW["systemd journald -> CloudWatch Agent -> CloudWatch Logs"]
+```
 
 ---
 
-## Getting started
+## AWS Services Used & Why
+
+| Service | Role in UdhaarAI | Why Chosen |
+|---|---|---|
+| **Amazon CloudFront** | Terminates HTTPS, caches static SPA assets (`CachingOptimized`), and proxies `/api/*` with `CachingDisabled` and all HTTP methods forwarded. | Adds TLS termination without managing certificates on a single EC2 host and cleanly separates static asset caching from dynamic API routes. |
+| **Amazon EC2 (AL2023)** | Single-host compute running `nginx` (`:80`) and Node.js 20 (`dist/server.cjs` via `systemd`) using an attached IAM role. | Keeps the Express SPA+API monolith simple to operate while providing temporary IAM role credentials without storing AWS keys on disk. |
+| **Amazon Bedrock** | Optional LLM provider (`ConverseCommand`) for transaction memo categorization and vernacular underwriting explanations (`LLM_PROVIDER=bedrock`). | Keeps inference inside AWS using the EC2 IAM role while enforcing strict Zod JSON parsing and automatic fallback to deterministic rules. |
+| **Amazon Polly** | Neural TTS (`Kajal` voice) via `POST /api/speak` for English (`en-IN`) and Hindi (`hi-IN`), backed by an in-memory SHA-256 LRU cache. | Provides clear Indian-accented neural speech for supported locales; returns HTTP `422` for `ta`, `bn`, `mr` so the client falls back cleanly to browser speech. |
+| **Amazon DynamoDB** | Optional single-table store (`udhaarai-data`, `PAY_PER_REQUEST`, partitioned by `PK = MERCHANT#<id>`) when `DATA_STORE=dynamodb`. | Eliminates fixed database overhead and supports anonymous session persistence via an `HttpOnly` cookie with automatic 7-day TTL expiration. |
+| **Amazon CloudWatch Logs** | Collects structured, PII-redacted `pino` JSON request logs from `udhaarai.service` via CloudWatch Agent (`udhaarai-app` log group). | Enables latency and 5xx metric filters without logging uploaded statement memos or auth headers. |
+| **AWS IAM** | Instance role (`UdhaarAIEC2Role`) scoped in [deploy/iam-policy.json](deploy/iam-policy.json). | Avoids static `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` secrets on the server. |
+
+---
+
+## Sample Inputs (`samples/`)
+
+Ready-to-upload CSV statements (same synthetic exports wired into the UI's synthetic merchant cards under `src/data/`):
+- [samples/tea-stall.csv](samples/tea-stall.csv) — **Ramesh Chai & Bun Maska** (29 transactions: Hinglish `udhar wapsi`, dairy supply, commercial LPG, shop `kiraya`).
+- [samples/vegetable-vendor.csv](samples/vegetable-vendor.csv) — **Sita Sabzi Mandi** (25 transactions: mandi wholesale purchases, PG hostel bulk scans, `thela` QR sales, godown rent).
+- [samples/mobile-repair.csv](samples/mobile-repair.csv) — **Vikram Mobile Care** (24 transactions: repair jobs, spare-parts suppliers, MSEB electricity/broadband bills, own-account transfer).
+- Additional 6-month synthetic export used by the UI sample runner: [src/data/sample-transaction-export.csv](src/data/sample-transaction-export.csv).
+
+---
+
+## Running Locally
 
 ### Prerequisites
+- **Node.js 20 LTS** (pinned in [.nvmrc](.nvmrc)) and npm.
+- **Python 3** with `scikit-learn`, `pandas`, and `numpy` (only needed to retrain [ml/train.py](ml/train.py)).
 
-- Node.js 20 LTS (pinned in [`.nvmrc`](.nvmrc); run `nvm use`)
-- A Supabase project (optional for local demo mode, required for persistence/auth)
-- An LLM provider (optional — `LLM_PROVIDER=deterministic` by default; supports `bedrock` or `gemini`)
-
-### Installation
-
+### 1. Install Dependencies
 ```bash
-npm install
+npm ci
 ```
+*(Zero environment variables are required to run in local demo mode: `DATA_STORE` defaults to `memory` and `LLM_PROVIDER` defaults to `deterministic`.)*
 
-### Environment variables
-
-Copy `.env.example` to `.env` and fill in the values you have:
-
-```bash
-GEMINI_API_KEY=              # server-side, for statement parsing & vernacular explanations
-SUPABASE_URL=                # server-side, for the admin/service-role client
-SUPABASE_SERVICE_ROLE_KEY=   # server-side, for the admin/service-role client
-VITE_SUPABASE_URL=           # client-side, for merchant login/signup
-VITE_SUPABASE_ANON_KEY=      # client-side, for merchant login/signup
-```
-
-- If Supabase isn't configured, the app runs fully in **local demo mode** (no login required, no persistence).
-- If Supabase is configured but unreachable, the sign-in page is shown instead of an indefinite loading screen.
-- If `GEMINI_API_KEY` is omitted, statement parsing and explanations fall back to deterministic local logic rather than failing.
-
-### Running locally
-
+### 2. Run Development Server
 ```bash
 npm run dev
 ```
+Starts the Express API and Vite middleware on `http://localhost:3000`.
 
-This starts the Express server (with Vite in middleware mode) at `http://localhost:3000`.
-
-### Production build
-
+### 3. Build & Run Production Bundle
 ```bash
-npm run build   # builds the frontend with Vite, bundles server.ts with esbuild
-npm run start   # runs the bundled server from dist/server.cjs
+npm run build
+npm run start
 ```
+Builds static assets into `dist/` and bundles [server.ts](server.ts) into `dist/server.cjs`, then starts the server on `http://0.0.0.0:3000`.
 
-### Other scripts
-
+### 4. Type-Check & Unit Tests
 ```bash
-npm run lint     # type-checks the project (tsc --noEmit)
-npm run clean    # removes build output
-npm run preview  # previews the built frontend (Vite only, no backend)
+npm run lint
+npm test
+```
+Runs `tsc --noEmit` and Node's test runner (`tsx --test`) across ML parity/monotonicity tests, LLM provider/redaction tests, Polly TTS fallback/cache tests, and DynamoDB/InMemory repository unit tests.
+
+### 5. Test an API Upload with `samples/`
+```bash
+curl -sS http://127.0.0.1:3000/api/health
+```
+```bash
+curl -sS -X POST http://127.0.0.1:3000/api/underwrite \
+  -H "Content-Type: application/json" \
+  -d '{"monthlyInflow":85000,"monthlyOutflow":61200,"volatilityScore":18.2,"lowBalanceDays":4,"topCustomerConcentration":31}'
 ```
 
 ---
 
-## Project structure
+## Running Evaluation & Retraining ML Weights
 
+### Statement Parsing Evaluation Harness
+Add labelled rows to [eval/labelled_statements.csv](eval/labelled_statements.csv) (keeping `EXAMPLE_*` prefix rows as templates, which the harness automatically excludes) and run:
+```bash
+npm run eval
 ```
-├── server.ts                  # Express app, all API routes
-├── supabaseAdmin.ts            # Server-side Supabase client + auth helper
-├── statementParser.ts          # Raw transaction parsing & cashflow analytics
-├── mlScorer.ts / ml_weights.json  # Credit scoring model
-├── src/
-│   ├── App.tsx                 # Top-level app state, screen routing, restore-on-login
-│   ├── pages/
-│   │   └── AuthPage.tsx         # Sign in / sign up
-│   ├── components/
-│   │   ├── UploadScreen.tsx        # Statement upload + demo personas
-│   │   ├── CashflowReportScreen.tsx # Cashflow analytics + explanation
-│   │   ├── LoanOfferScreen.tsx      # Loan offer + disbursal
-│   │   ├── RepaymentDashboard.tsx   # Auto-Skim live dashboard
-│   │   ├── EditProfileModal.tsx     # Merchant profile editing
-│   │   ├── OnboardingScreen.tsx     # First-time onboarding
-│   │   ├── ArchitectureModal.tsx    # In-app architecture explainer
-│   │   ├── Navbar.tsx               # Tab navigation, language/theme/profile menus
-│   │   └── BackgroundMesh.tsx       # Decorative background
-│   ├── hooks/
-│   │   └── useAuth.ts               # Supabase auth + merchant profile state
-│   ├── services/
-│   │   ├── api.ts                   # Client-side API wrapper
-│   │   └── soundboxAudio.ts         # Payment announcement audio (soundbox simulation)
-│   ├── lib/
-│   │   └── supabaseClient.ts        # Client-side Supabase instance
-│   └── data/
-│       ├── mockData.ts              # Demo merchant personas, supported languages
-│       └── sample-transaction-export.csv  # Bundled sample statement for the real parser
-└── public/
-    └── udhaarai-logo-icon.png
+Outputs metrics and per-row diffs to [eval/results.json](eval/results.json) and [eval/RESULTS.md](eval/RESULTS.md). If `results.json` is present, the Cashflow screen displays an Evaluation card; note that the repository currently ships with `0` non-example labelled rows (`5` `EXAMPLE_*` rows excluded), so metrics remain `null` until human labels are added.
+
+### Credit Readiness Scorer Retraining
+```bash
+python ml/train.py
 ```
+Generates 12,000 synthetic Indian retail cashflow profiles (`random_state=42`), trains a `StandardScaler` + `LogisticRegression` pipeline, exports [ml_weights.json](ml_weights.json) and [ml/parity_fixtures.json](ml/parity_fixtures.json). See [ml/README.md](ml/README.md) for labeling rules and synthetic disclaimers.
+
+---
+
+## Deployment
+
+Full step-by-step instructions for Amazon Linux 2023 EC2, nginx, systemd, CloudFront (`CachingDisabled` on `/api/*`), CloudWatch Agent, and DynamoDB table creation are in:
+- [DEPLOY.md](DEPLOY.md)
+- [docs/DYNAMODB.md](docs/DYNAMODB.md)
+- Deployment scripts and templates under [deploy/](deploy/)
+
+---
+
+## Privacy & Data Handling (Verified Against Code)
+
+- **In-memory upload processing:** `POST /api/parse-statement` and `POST /api/parse-pdf-statement` enforce a 10 MB limit (`MAX_UPLOAD_BYTES` in [server/security/schemas.ts](server/security/schemas.ts)), validate `.csv`/`.txt`/`.pdf` types, and parse inputs strictly in memory without writing uploaded statement files to disk.
+- **PII redaction before model calls:** When `LLM_PROVIDER` is `bedrock` or `gemini`, [server/llm/prompts.ts](server/llm/prompts.ts) passes transaction memos and merchant/business names through `redactPii()` ([server/llm/redact.ts](server/llm/redact.ts)), masking UPI VPAs (`[REDACTED_VPA]`), bank account numbers (`[REDACTED_ACCOUNT]`), and phone numbers (`[REDACTED_PHONE]`). Amounts and dates remain intact for classification.
+- **Structured log redaction:** [server/security/middleware.ts](server/security/middleware.ts) configures `pino` to censor `authorization`, `memo`, `text`, `statement`, `rawText`, and `fileBase64` fields (`[REDACTED]`).
+- **Session vs. persisted storage (`DATA_STORE`):**
+  - `memory` *(default)*: `persistParsedStatement` returns `null`; uploaded statement transactions and derived reports are **not persisted beyond the HTTP response**, and simulated loans exist only in process RAM until restart.
+  - `dynamodb`: Unauthenticated sessions receive an anonymous `udhaarai_sid` cookie (`HttpOnly; SameSite=Lax`, plus `Secure` over HTTPS) and derived reports, parsed transactions (up to 500 items), loans, and skim events are stored with a **7-day TTL** (`ANON_TTL_SECONDS = 604800`).
+  - `supabase`: Authenticated merchants persist reports, transactions, loans, and skim events in Supabase Postgres; unauthenticated calls return `401` on loan mutations or `null` on `/api/my-latest-report`.
+
+---
+
+## Limitations & Responsible Use
+
+1. **Synthetic Data Only:** Bundled statements (`samples/`, `src/data/`), demo personas (`Ramesh`, `Priya`, `Balaji`, `Ananya`), and the 12,000-merchant ML training cohort in [ml/train.py](ml/train.py) are synthetic.
+2. **Simulated Loan Offers & Auto-Skim:** Underwriting terms, lender badges, and `/api/repayment/skim` settlement splits are interactive demonstrations. **UdhaarAI is not a registered lender, NBFC, or payment aggregator**, and does not verify KYC or disburse money. Note that the upload screen contains a demonstration UI badge (`RBI data privacy compliant`) which is prototype UI copy and does not reflect an external regulatory audit.
+3. **Readiness Indicator, Not Default Prediction:** [mlScorer.ts](mlScorer.ts) outputs a synthetic 300–900 cashflow readiness score derived from rule-based labels and has never been validated on real borrower repayment outcomes.
+4. **Polly Language Coverage:** Amazon Polly currently supports `en` (`en-IN`) and `hi` (`hi-IN`) via neural voice `Kajal`. `ta`, `bn`, and `mr` intentionally return HTTP `422 UNSUPPORTED_LANGUAGE` and rely on browser `speechSynthesis` voices installed on the user's device.
+5. **Evaluation Dataset Pending Labels:** `eval/labelled_statements.csv` currently has 0 non-example labelled rows (`5` `EXAMPLE_*` rows), so parsing accuracy metrics are not yet populated.
