@@ -1,11 +1,18 @@
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
-import { GoogleGenAI } from '@google/genai';
 import { PDFParse } from 'pdf-parse';
 import dotenv from 'dotenv';
-import { parseRawStatement, parsePdfStatementText, computeAnalytics, computeCreditScore, computeCreditScoreWithEngine } from './statementParser';
+import {
+  parseRawStatement,
+  parsePdfStatementText,
+  computeAnalytics,
+  computeCreditScore,
+  computeCreditScoreWithEngine,
+  type ParsedTxn,
+} from './statementParser';
 import { supabaseAdmin, getMerchantIdFromRequest } from './supabaseAdmin';
+import { createLlmProvider, getLlmHealthInfo, type LlmProvider } from './server/llm';
 
 // Shared underwriting math so both /api/underwrite and the statement-parsing
 // endpoints (which persist these numbers to cashflow_reports) stay in sync.
@@ -87,31 +94,43 @@ async function startServer() {
 
   app.use(express.json({ limit: '15mb' }));
 
-  // Initialize the optional inference client only when configured.
-  let ai: GoogleGenAI | null = null;
-  if (process.env.GEMINI_API_KEY) {
-    ai = new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY,
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
-        },
-      },
+  const llmProvider: LlmProvider = createLlmProvider();
+
+  async function enrichTransactionsWithLlm(transactions: ParsedTxn[]): Promise<ParsedTxn[]> {
+    if (llmProvider.name === 'deterministic' || transactions.length === 0) {
+      return transactions;
+    }
+    const memoInputs = transactions.map((t, index) => ({
+      index,
+      direction: t.direction,
+      amount: t.amount,
+      memo: t.memo,
+    }));
+    const { items } = await llmProvider.parseTransactions(memoInputs);
+    const byIndex = new Map(items.map((item) => [item.index, item]));
+    return transactions.map((t, index) => {
+      const classified = byIndex.get(index);
+      return classified
+        ? { ...t, counterparty: classified.counterparty, category: classified.category }
+        : t;
     });
   }
 
   // 1. HEALTH & SYSTEM INSPECTION
   app.get('/api/health', (req, res) => {
+    const llmHealth = getLlmHealthInfo();
     res.json({
       status: 'ok',
       service: 'UdhaarAI Cashflow Underwriting Engine',
       version: '2.0.0',
       uptime: Math.round(process.uptime()),
+      llmProvider: llmHealth.activeProvider,
       integrations: {
-        gemini: !!ai,
+        bedrock: llmHealth.bedrockConfigured,
+        gemini: llmHealth.geminiConfigured,
         supabaseAdmin: !!supabaseAdmin,
       },
-      aiConfigured: !!ai,
+      aiConfigured: llmHealth.activeProvider !== 'deterministic',
       activeLoansCount: activeLoansStore.size,
       timestamp: new Date().toISOString(),
     });
@@ -126,13 +145,15 @@ async function startServer() {
         return res.status(400).json({ success: false, error: 'rawText is required (CSV: date,direction,amount,memo)' });
       }
 
-      const transactions = parseRawStatement(rawText);
-      if (transactions.length < 5) {
+      const parsedTransactions = parseRawStatement(rawText);
+      if (parsedTransactions.length < 5) {
         return res.status(422).json({
           success: false,
-          error: `Only parsed ${transactions.length} valid rows. Expected CSV columns: date (YYYY-MM-DD), direction (CREDIT/DEBIT), amount, memo. Check the file format.`,
+          error: `Only parsed ${parsedTransactions.length} valid rows. Expected CSV columns: date (YYYY-MM-DD), direction (CREDIT/DEBIT), amount, memo. Check the file format.`,
         });
       }
+
+      const transactions = await enrichTransactionsWithLlm(parsedTransactions);
 
       const analytics = computeAnalytics(transactions);
       const scoreResult = computeCreditScoreWithEngine(analytics);
@@ -231,13 +252,15 @@ async function startServer() {
 
       parser = new PDFParse({ data: pdfBytes });
       const extraction = await parser.getText();
-      const transactions = parsePdfStatementText(extraction.text);
-      if (transactions.length < 5) {
+      const parsedTransactions = parsePdfStatementText(extraction.text);
+      if (parsedTransactions.length < 5) {
         return res.status(422).json({
           success: false,
           error: 'We could not read enough transactions from this PDF. Upload a text-based bank statement with CR/DR entries, or export the statement as CSV. Scanned/image-only and password-protected PDFs are not supported yet.',
         });
       }
+
+      const transactions = await enrichTransactionsWithLlm(parsedTransactions);
 
       const analytics = computeAnalytics(transactions);
       const scoreResult = computeCreditScoreWithEngine(analytics);
@@ -491,110 +514,32 @@ async function startServer() {
       const language = typeof rawBody.language === 'string' && rawBody.language.trim()
         ? rawBody.language.trim()
         : 'English';
-      const analytics = rawBody.analytics;
+      const analytics = rawBody.analytics || {};
 
-      if (ai) {
-        const prompt = `You are UdhaarAI's credit underwriting assistant for small Indian informal retail businesses.
-Explain the cashflow underwrite for merchant "${merchantName || 'Partner'}" running a "${businessType || 'Small Retail Business'}".
-Target Language: ${language} (Use clear, respectful, colloquial vernacular terms like 'roz ki kamai', 'bachat', 'kharcha' for Hindi, simple direct vocabulary for others).
-
-Underwriting Details:
-- Monthly Inflow: ₹${analytics?.avgMonthlyIncome?.toLocaleString('en-IN') || '85,000'}
-- Monthly Outflow: ₹${analytics?.avgMonthlyExpenses?.toLocaleString('en-IN') || '51,200'}
-- Volatility: ${analytics?.volatilityScore || '14.2%'} (${analytics?.volatilityLabel || 'Low Risk'})
-- Top Customer Concentration: ${analytics?.topCustomerConcentration || '8.4%'}
-- Eligible Credit Limit: ₹${analytics?.eligibleAmount?.toLocaleString('en-IN') || '1,50,000'} at ${analytics?.interestRate || '1.15%'} monthly with ${analytics?.skimRate || '6%'} auto-skim per incoming QR transaction.
-
-Instructions:
-1. Provide a warm, clear summary explaining why they qualified.
-2. Provide 3 specific bullet highlights.
-3. Provide a short spoken voice transcript for Soundbox / speech audio.
-
-Return JSON in this format:
-{
-  "summary": "...",
-  "keyHighlights": ["...", "...", "..."],
-  "audioTranscript": "..."
-}`;
-
-        const candidateModels = ['gemini-2.0-flash', 'gemini-1.5-flash'];
-        for (const modelName of candidateModels) {
-          try {
-            const response = await ai.models.generateContent({
-              model: modelName,
-              contents: prompt,
-              config: { responseMimeType: 'application/json' },
-            });
-
-            const parsed = JSON.parse(response.text || '{}');
-            if (parsed && (parsed.summary || parsed.keyHighlights)) {
-              return res.json({ success: true, data: parsed, engine: 'adaptive-vernacular-service' });
-            }
-          } catch (modelErr) {
-            continue;
-          }
-        }
-      }
-
-      // High-Quality Multilingual Vernacular Rule Engine Fallback
-      const isHindi = language.toLowerCase().includes('hindi') || language === 'hi';
-      const isTamil = language.toLowerCase().includes('tamil') || language === 'ta';
-      const isBengali = language.toLowerCase().includes('bengali') || language === 'bn';
-      const isMarathi = language.toLowerCase().includes('marathi') || language === 'mr';
-
-      const rawSkim = analytics?.skimRate ?? '6%';
-      const skimLabel = String(rawSkim).includes('%') ? String(rawSkim) : `${rawSkim}%`;
-
-      let fallbackSummary = `Your verified monthly cashflow of ₹${(analytics?.avgMonthlyIncome || 85000).toLocaleString('en-IN')} indicates steady daily retail footfall with low volatility. You qualify for an instant working capital facility of ₹${(analytics?.eligibleAmount || 150000).toLocaleString('en-IN')}.`;
-      let fallbackHighlights = [
-        'Predictable morning & evening UPI payment inflows',
-        'Diversified customer footfall (<10% top customer dependency)',
-        `Automatic ${skimLabel} micro-repayment per QR transaction with zero fixed monthly EMI pressure`,
-      ];
-      let fallbackAudio = `Hello ${merchantName || 'partner'}! Your shop shows steady daily UPI QR collections. We approved ₹${(analytics?.eligibleAmount || 150000).toLocaleString('en-IN')} with flexible daily micro-repayments.`;
-
-      if (isHindi) {
-        fallbackSummary = `नमस्ते ${merchantName || 'व्यापारी'} जी! आपके UPI QR कोड पर हर महीने औसतन ₹${(analytics?.avgMonthlyIncome || 85000).toLocaleString('en-IN')} की नियमित कमाई दर्ज हुई है। आपकी रोज़मर्रा की बिक्री में स्थिरता और ग्राहकों का लगातार भरोसा देखकर आपको ₹${(analytics?.eligibleAmount || 150000).toLocaleString('en-IN')} का वर्किंग कैपिटल लोन तुरंत स्वीकृत किया गया है।`;
-        fallbackHighlights = [
-          'सुबह और शाम की नियमित QR बिक्री से मजबूत दैनिक कैशफ्लो',
-          'किसी एक ग्राहक पर निर्भरता नहीं (<10% निर्भरता दर)',
-          `हर आने वाले QR भुगतान से ${skimLabel} का स्वतः आसान भुगतान — कोई बउंस चार्ज या फिक्स्ड EMI का तनाव नहीं`,
-        ];
-        fallbackAudio = `नमस्ते ${merchantName || 'जी'}! आपकी दुकान पर रोज़ाना लगातार UPI पेमेंट आ रहे हैं। आपको ₹${(analytics?.eligibleAmount || 150000).toLocaleString('en-IN')} का लोन ${skimLabel} आसान ऑटो-कटौती के साथ स्वीकृत किया गया है।`;
-      } else if (isTamil) {
-        fallbackSummary = `வணக்கம் ${merchantName || 'வணிகர்'} அவர்களே! உங்கள் UPI QR மூலம் மாதம் சராசரியாக ₹${(analytics?.avgMonthlyIncome || 85000).toLocaleString('en-IN')} சீரான வருமானம் வருகிறது. உங்கள் நிலையான பணப்புழக்கத்தை அடிப்படையாகக் கொண்டு ₹${(analytics?.eligibleAmount || 150000).toLocaleString('en-IN')} உடனடி கடன் அங்கீகரிக்கப்பட்டுள்ளது.`;
-        fallbackHighlights = [
-          'தினசரி நிலையான QR பரிவர்த்தனைகள்',
-          'வாடிக்கையாளர் பன்முகத்தன்மை மற்றும் குறைந்த ஆபத்து',
-          `வரும் ஒவ்வொரு QR தொகையிலிருந்தும் ${skimLabel} எளிய தானியங்கி பிடித்தம்`,
-        ];
-        fallbackAudio = `வணக்கம் ${merchantName || 'அவர்களே'}! உங்கள் வணிகத்திற்கு ₹${(analytics?.eligibleAmount || 150000).toLocaleString('en-IN')} கடன் எளிய தானியங்கி தவணையுடன் ஒப்புதல் அளிக்கப்பட்டுள்ளது.`;
-      } else if (isBengali) {
-        fallbackSummary = `নমস্কার ${merchantName || 'ব্যবসায়ী'} মহাশয়! আপনার UPI QR মাধ্যমে প্রতি মাসে প্রায় ₹${(analytics?.avgMonthlyIncome || 85000).toLocaleString('en-IN')} স্থিতিশীল আয় হয়। আপনার দৈনিক বিক্রির ওপর ভিত্তি করে ₹${(analytics?.eligibleAmount || 150000).toLocaleString('en-IN')} সহজ ঋণ অনুমোদন করা হয়েছে।`;
-        fallbackHighlights = [
-          'নিয়মিত দৈনিক গ্রাহক লেনদেন ও স্বাস্থ্যকর ক্যাশফ্লো',
-          'ঝুঁকিমুক্ত বৈচিত্র্যময় গ্রাহক সংখ্যা',
-          `প্রতিটি QR পেমেন্ট থেকে মাত্র ${skimLabel} সহজ অটো-স্কিম পরিশোধ`,
-        ];
-        fallbackAudio = `নমস্কার ${merchantName || 'মহাশয়'}! আপনার ব্যবসার জন্য ₹${(analytics?.eligibleAmount || 150000).toLocaleString('en-IN')} এর দ্রুত ঋণ অনুমোদন করা হয়েছে।`;
-      } else if (isMarathi) {
-        fallbackSummary = `नमस्कार ${merchantName || 'व्यापारी'} मित्र! आपल्या UPI QR कोडवर दरमहा सरासरी ₹${(analytics?.avgMonthlyIncome || 85000).toLocaleString('en-IN')} ची नियमित आवक होत आहे. आपल्या विश्वासार्ह रोजच्या विक्रीवर आपल्याला ₹${(analytics?.eligibleAmount || 150000).toLocaleString('en-IN')} चे खेळते भांडवल कर्ज मंजूर झाले आहे.`;
-        fallbackHighlights = [
-          'सकाळ-संध्याकाळ नियमित QR ग्राहकांची गर्दी व स्थिर कॅशफ्लो',
-          'कमी जोखीम आणि विविध ग्राहकांचा विश्वास',
-          `येणाऱ्या प्रत्येक QR पेमेंटमधून ${skimLabel} ऑटो-कपात — कोणतीही फिक्स EMI नाही`,
-        ];
-        fallbackAudio = `नमस्कार! आपल्या दुकानाच्या सततच्या UPI व्यवहारांमुळे ₹${(analytics?.eligibleAmount || 150000).toLocaleString('en-IN')} चे कर्ज मंजूर झाले आहे.`;
-      }
-
-      res.json({
-        success: true,
-        data: {
-          summary: fallbackSummary,
-          keyHighlights: fallbackHighlights,
-          audioTranscript: fallbackAudio,
+      const result = await llmProvider.explainUnderwriting(
+        {
+          avgMonthlyIncome: Number(analytics.avgMonthlyIncome) || 85000,
+          avgMonthlyExpenses: Number(analytics.avgMonthlyExpenses) || 51200,
+          volatilityScore: analytics.volatilityScore ?? '14.2%',
+          volatilityLabel: analytics.volatilityLabel || 'Low Risk',
+          lowBalanceDays: Number(analytics.lowBalanceDays) || 0,
+          topCustomerConcentration: analytics.topCustomerConcentration ?? '8.4%',
         },
-        engine: 'rules-engine-vernacular',
+        {
+          eligibleAmount: Number(analytics.eligibleAmount) || 150000,
+          interestRate: analytics.interestRate ?? '1.15%',
+          skimRate: analytics.skimRate ?? '6%',
+          merchantName,
+          businessType,
+        },
+        language
+      );
+
+      return res.json({
+        success: true,
+        data: result.data,
+        engine: result.engine,
+        providerUsed: result.providerUsed,
       });
     } catch (err: any) {
       console.error('Error in /api/explain:', err);

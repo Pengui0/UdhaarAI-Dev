@@ -45,7 +45,7 @@ const SUPPLIER_KEYWORDS = ['TRADERS', 'WHOLESALE', 'SUPPLIER', 'SUPPLIERS', 'DIS
 const RENT_KEYWORDS = ['RENT', 'LANDLORD'];
 const SELF_TRANSFER_KEYWORDS = ['SELF TRANSFER', 'OWN ACCOUNT', 'OWN SAVINGS', 'SELF A/C', 'TO SELF'];
 
-function extractCounterparty(memo: string, direction: 'CREDIT' | 'DEBIT'): string {
+export function extractCounterparty(memo: string, direction: 'CREDIT' | 'DEBIT'): string {
   // UPI memos look like: UPI/COLLECT/<Name>/QR PAYMENT/<vpa>
   // or: UPI/PAYMENT/<Name>/INV NO 1234/<vpa>
   const passbookMatch = memo.match(/UPI[\-/](?:CR|DR)[\-/]([^/]+?)(?=\s+(?:₹|INR|RS\.?)?\s*\d[\d,]*(?:\.\d{1,2})?\b|$)/i);
@@ -60,7 +60,7 @@ function extractCounterparty(memo: string, direction: 'CREDIT' | 'DEBIT'): strin
   return direction === 'CREDIT' ? 'Unidentified Customer' : 'Unidentified Payee';
 }
 
-function categorize(memo: string, direction: 'CREDIT' | 'DEBIT'): ParsedTxn['category'] {
+export function categorize(memo: string, direction: 'CREDIT' | 'DEBIT'): ParsedTxn['category'] {
   const m = memo.toUpperCase();
   if (SELF_TRANSFER_KEYWORDS.some((k) => m.includes(k))) return 'PERSONAL_TRANSFER';
   if (RENT_KEYWORDS.some((k) => m.includes(k))) return 'RENT';
