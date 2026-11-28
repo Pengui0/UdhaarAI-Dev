@@ -184,15 +184,15 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
       setParseError('Upload a PDF, CSV, or TXT transaction statement.');
       return;
     }
-    if (isPdf && file.size > 8 * 1024 * 1024) {
-      setParseError('PDF is too large. Upload a statement smaller than 8 MB.');
+    if (file.size > 10 * 1024 * 1024) {
+      setParseError('File is too large. Upload a statement smaller than 10 MB.');
       return;
     }
 
     startAnalysis(file.name, async () => {
       const result = isPdf
-        ? await apiService.parsePdfStatement(await readFileAsBase64(file))
-        : await apiService.parseStatement(await readFileAsText(file));
+        ? await apiService.parsePdfStatement(await readFileAsBase64(file), file.name, file.type || 'application/pdf')
+        : await apiService.parseStatement(await readFileAsText(file), file.name, file.type || 'text/csv');
       return buildCustomDataFromParsedStatement(result, file.name.replace(/\.[^.]+$/, ''), 'Uploaded Statement');
     });
   };

@@ -1,0 +1,17 @@
+{
+  "agent": {
+    "run_as_user": "root"
+  },
+  "logs": {
+    "logs_collected": {
+      "journald": {
+        "units": [
+          "udhaarai.service"
+        ],
+        "log_group_name": "udhaarai-app",
+        "log_stream_name": "{instance_id}",
+        "retention_in_days": 14
+      }
+    }
+  }
+}

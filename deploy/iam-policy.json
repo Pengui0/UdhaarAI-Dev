@@ -27,9 +27,10 @@
         "logs:CreateLogGroup",
         "logs:CreateLogStream",
         "logs:PutLogEvents",
-        "logs:DescribeLogStreams"
+        "logs:DescribeLogStreams",
+        "logs:PutRetentionPolicy"
       ],
-      "Resource": "arn:aws:logs:<AWS_REGION>:<AWS_ACCOUNT_ID>:log-group:/aws/ec2/udhaarai:*"
+      "Resource": "arn:aws:logs:<AWS_REGION>:<AWS_ACCOUNT_ID>:log-group:udhaarai-app:*"
     },
     {
       "Sid": "OptionalDynamoDBPersistence",

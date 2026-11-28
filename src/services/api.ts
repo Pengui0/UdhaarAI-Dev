@@ -15,6 +15,16 @@ async function authHeaders(): Promise<Record<string, string>> {
   };
 }
 
+function extractApiError(json: any, fallback: string): string {
+  if (json?.error && typeof json.error === 'object' && typeof json.error.message === 'string') {
+    return json.error.message;
+  }
+  if (typeof json?.error === 'string' && json.error) {
+    return json.error;
+  }
+  return fallback;
+}
+
 export interface ParsedStatementResult {
   success: boolean;
   transactionCount: number;
@@ -104,30 +114,38 @@ export const apiService = {
    * into categorized transactions + analytics computed from the data —
    * no persona lookup, no hardcoded numbers.
    */
-  async parseStatement(rawText: string): Promise<ParsedStatementResult> {
+  async parseStatement(
+    rawText: string,
+    fileName?: string,
+    mimeType?: string
+  ): Promise<ParsedStatementResult> {
     const res = await fetch('/api/parse-statement', {
       method: 'POST',
       headers: await authHeaders(),
-      body: JSON.stringify({ rawText }),
+      body: JSON.stringify({ rawText, fileName, mimeType }),
     });
     const json = await res.json();
     if (!res.ok || !json.success) {
-      throw new Error(json.error || 'Failed to parse statement');
+      throw new Error(extractApiError(json, 'Failed to parse statement'));
     }
     return json;
   },
 
   /** Extracts a text-based PDF statement on the server and returns the same
    * analytics contract as a CSV/TXT statement. */
-  async parsePdfStatement(fileBase64: string): Promise<ParsedStatementResult> {
+  async parsePdfStatement(
+    fileBase64: string,
+    fileName?: string,
+    mimeType?: string
+  ): Promise<ParsedStatementResult> {
     const res = await fetch('/api/parse-pdf-statement', {
       method: 'POST',
       headers: await authHeaders(),
-      body: JSON.stringify({ fileBase64 }),
+      body: JSON.stringify({ fileBase64, fileName, mimeType }),
     });
     const json = await res.json();
     if (!res.ok || !json.success) {
-      throw new Error(json.error || 'Failed to parse PDF statement');
+      throw new Error(extractApiError(json, 'Failed to parse PDF statement'));
     }
     return json;
   },
@@ -290,7 +308,7 @@ export const apiService = {
 
     const json = await res.json();
     if (!res.ok || !json.loan) {
-      throw new Error(json.error || 'Loan disbursal could not be saved.');
+      throw new Error(extractApiError(json, 'Loan disbursal could not be saved.'));
     }
     return {
       ...json.loan,
@@ -331,7 +349,7 @@ export const apiService = {
     });
     const json = await res.json();
     if (!res.ok || !json.skimEvent || !json.loan) {
-      throw new Error(json.error || 'Payment could not be recorded.');
+      throw new Error(extractApiError(json, 'Payment could not be recorded.'));
     }
 
     if (playAudioNotification) {
@@ -349,8 +367,20 @@ export const apiService = {
       headers: await authHeaders(),
     });
     const data = await response.json();
-    if (!data.success) throw new Error(data.error || 'Failed to fetch saved report.');
+    if (!data.success) throw new Error(extractApiError(data, 'Failed to fetch saved report.'));
     return { report: data.report, loan: data.loan, skimEvents: data.skimEvents || [] };
+  },
+
+  async synthesizeSpeech(text: string, language: LanguageCode): Promise<Blob> {
+    const res = await fetch('/api/speak', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text.slice(0, 1500), language }),
+    });
+    if (!res.ok) {
+      throw new Error(`SPEAK_${res.status}`);
+    }
+    return res.blob();
   },
 
   async fetchRandomTransaction(): Promise<{ name: string; vpa: string; amt: number }> {

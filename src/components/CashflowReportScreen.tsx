@@ -1,7 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Volume2,
+  Square,
+  Loader2,
+  AlertCircle,
   ArrowRight,
   TrendingUp,
   AlertTriangle,
@@ -37,8 +40,12 @@ export const CashflowReportScreen: React.FC<CashflowReportScreenProps> = ({
   onSelectLanguage,
   onProceedToLoan,
 }) => {
-  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const [audioStatus, setAudioStatus] = useState<'idle' | 'loading' | 'playing' | 'error'>('idle');
+  const [audioErrorMsg, setAudioErrorMsg] = useState<string | null>(null);
   const [showTransactionLedger, setShowTransactionLedger] = useState(false);
+
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
 
   const { persona } = report;
   const currentLangObj = SUPPORTED_LANGUAGES.find((l) => l.code === selectedLanguage) || SUPPORTED_LANGUAGES[0];
@@ -47,27 +54,84 @@ export const CashflowReportScreen: React.FC<CashflowReportScreenProps> = ({
   // never reuse the selected demo persona's narrative.
   const localizedExplanation = buildDataDerivedExplanation(report, selectedLanguage);
 
-  const handleToggleAudio = () => {
-    if (isPlayingAudio) {
-      apiService.stopSpeech();
-      setIsPlayingAudio(false);
-    } else {
-      setIsPlayingAudio(true);
-      apiService.speakText(
-        localizedExplanation.audioTranscript || localizedExplanation.summary,
-        selectedLanguage,
-        () => setIsPlayingAudio(true),
-        () => setIsPlayingAudio(false),
-        () => setIsPlayingAudio(false)
-      );
+  const stopAllAudio = () => {
+    apiService.stopSpeech();
+    if (audioElRef.current) {
+      audioElRef.current.pause();
+      audioElRef.current.currentTime = 0;
+      audioElRef.current = null;
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
+    setAudioStatus('idle');
+  };
+
+  const fallbackToBrowserSpeech = (spokenText: string) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      setAudioStatus('error');
+      setAudioErrorMsg('Voice playback is unavailable in this browser.');
+      return;
+    }
+    setAudioStatus('playing');
+    apiService.speakText(
+      spokenText,
+      selectedLanguage,
+      () => setAudioStatus('playing'),
+      () => setAudioStatus('idle'),
+      () => {
+        setAudioStatus('error');
+        setAudioErrorMsg('Could not play audio explanation.');
+      }
+    );
+  };
+
+  const handleToggleAudio = async () => {
+    if (audioStatus === 'loading' || audioStatus === 'playing') {
+      stopAllAudio();
+      return;
+    }
+
+    const spokenText = (localizedExplanation.audioTranscript || localizedExplanation.summary).slice(0, 1500);
+    setAudioErrorMsg(null);
+    setAudioStatus('loading');
+
+    // Allocate the Audio element synchronously during the user tap for mobile autoplay compatibility
+    const audio = typeof Audio !== 'undefined' ? new Audio() : null;
+    audioElRef.current = audio;
+
+    try {
+      const blob = await apiService.synthesizeSpeech(spokenText, selectedLanguage);
+      if (audioElRef.current !== audio || !audio) {
+        return; // Stopped while loading
+      }
+      const objectUrl = URL.createObjectURL(blob);
+      audioUrlRef.current = objectUrl;
+      audio.src = objectUrl;
+      audio.onended = () => stopAllAudio();
+      audio.onerror = () => {
+        stopAllAudio();
+        fallbackToBrowserSpeech(spokenText);
+      };
+      await audio.play();
+      setAudioStatus('playing');
+    } catch {
+      // Automatic silent fallback to browser speechSynthesis on 422 / missing AWS creds / playback block
+      if (audioUrlRef.current) {
+        URL.revokeObjectURL(audioUrlRef.current);
+        audioUrlRef.current = null;
+      }
+      audioElRef.current = null;
+      fallbackToBrowserSpeech(spokenText);
     }
   };
 
   useEffect(() => {
     return () => {
-      apiService.stopSpeech();
+      stopAllAudio();
     };
-  }, []);
+  }, [selectedLanguage]);
 
   const formatCurrency = (val: number) => {
     return `₹${val.toLocaleString('en-IN')}`;
@@ -293,30 +357,43 @@ export const CashflowReportScreen: React.FC<CashflowReportScreenProps> = ({
         }`}
       >
         <div className="flex items-start gap-4">
-          {/* Speaker Icon / Button on Left */}
+          {/* Listen / Stop Button on Left */}
           <motion.button
             id="speaker-audio-toggle-btn"
-            whileHover={{ scale: 1.04 }}
-            whileTap={{ scale: 0.96 }}
-            onClick={handleToggleAudio}
-            aria-label="Listen to voice explanation"
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border ${
-              isPlayingAudio
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
+            onClick={() => void handleToggleAudio()}
+            aria-label={audioStatus === 'playing' ? 'Stop voice explanation' : 'Listen to voice explanation'}
+            className={`flex shrink-0 items-center gap-2 rounded-2xl border px-3.5 py-2.5 text-[12px] font-semibold transition-colors cursor-pointer ${
+              audioStatus === 'playing'
                 ? 'border-blue-600 bg-blue-600 text-white shadow-[0_10px_30px_rgba(37,99,235,0.35)]'
-                : darkMode
-                  ? 'border-white/10 bg-white/5 text-white'
-                  : 'border-slate-200 bg-slate-100 text-slate-700'
+                : audioStatus === 'error'
+                  ? 'border-rose-400/50 bg-rose-500/10 text-rose-500'
+                  : darkMode
+                    ? 'border-white/10 bg-white/5 text-white hover:bg-white/10'
+                    : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200/70'
             }`}
           >
-            {isPlayingAudio ? (
-              <div className="flex items-end gap-0.5">
-                <span className="w-1 rounded-full bg-white eq-bar-1" />
-                <span className="w-1 rounded-full bg-white eq-bar-2" />
-                <span className="w-1 rounded-full bg-white eq-bar-3" />
-                <span className="w-1 rounded-full bg-white eq-bar-4" />
-              </div>
+            {audioStatus === 'loading' ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Loading…</span>
+              </>
+            ) : audioStatus === 'playing' ? (
+              <>
+                <Square className="h-3.5 w-3.5 fill-current" />
+                <span>Stop</span>
+              </>
+            ) : audioStatus === 'error' ? (
+              <>
+                <AlertCircle className="h-4 w-4" />
+                <span>Retry</span>
+              </>
             ) : (
-              <Volume2 className="h-5 w-5" />
+              <>
+                <Volume2 className="h-4 w-4" />
+                <span>Listen</span>
+              </>
             )}
           </motion.button>
 
@@ -330,6 +407,12 @@ export const CashflowReportScreen: React.FC<CashflowReportScreenProps> = ({
                 {currentLangObj.nativeName}
               </span>
             </div>
+
+            {audioStatus === 'error' && audioErrorMsg && (
+              <p role="alert" className="text-[11px] font-medium text-rose-500">
+                {audioErrorMsg}
+              </p>
+            )}
 
             {/* Quoting actual numbers back to the merchant */}
             <p className={`text-[12px] leading-relaxed sm:text-[13px] ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>

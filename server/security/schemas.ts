@@ -1,0 +1,83 @@
+import { z } from 'zod';
+
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
+
+export const parseStatementBodySchema = z.object({
+  rawText: z.string().trim().min(1, 'rawText is required (CSV or TXT statement).'),
+  fileName: z.string().trim().max(255).optional(),
+  mimeType: z.string().trim().max(120).optional(),
+});
+
+export const parsePdfStatementBodySchema = z.object({
+  fileBase64: z.string().trim().min(1, 'A PDF file is required.'),
+  fileName: z.string().trim().max(255).optional(),
+  mimeType: z.string().trim().max(120).optional(),
+});
+
+const nonNegativeFinite = (max: number) =>
+  z.coerce.number().finite().min(0).max(max);
+
+export const underwriteBodySchema = z.object({
+  monthlyInflow: nonNegativeFinite(1_000_000_000).default(85000),
+  monthlyOutflow: nonNegativeFinite(1_000_000_000).default(51000),
+  dailyTxnCount: nonNegativeFinite(100_000).default(48),
+  volatilityScore: nonNegativeFinite(1000).default(14.2),
+  lowBalanceDays: z.coerce.number().finite().min(0).max(366).default(1),
+  topCustomerConcentration: nonNegativeFinite(100).default(8.4),
+  category: z.string().trim().max(80).optional(),
+  merchantName: z.string().trim().max(80).optional(),
+  language: z.string().trim().max(30).optional(),
+});
+
+export const explainBodySchema = z.object({
+  merchantName: z.string().trim().max(80).optional(),
+  businessType: z.string().trim().max(80).optional(),
+  language: z.string().trim().min(1).max(30).default('English'),
+  analytics: z
+    .object({
+      avgMonthlyIncome: nonNegativeFinite(1_000_000_000).optional(),
+      avgMonthlyExpenses: nonNegativeFinite(1_000_000_000).optional(),
+      volatilityScore: z.union([z.string().max(30), nonNegativeFinite(1000)]).optional(),
+      volatilityLabel: z.string().trim().max(40).optional(),
+      lowBalanceDays: z.coerce.number().finite().min(0).max(366).optional(),
+      topCustomerConcentration: z.union([z.string().max(30), nonNegativeFinite(100)]).optional(),
+      eligibleAmount: nonNegativeFinite(1_000_000_000).optional(),
+      interestRate: z.union([z.string().max(30), nonNegativeFinite(100)]).optional(),
+      skimRate: z.union([z.string().max(30), nonNegativeFinite(100)]).optional(),
+    })
+    .optional(),
+});
+
+export const loanDisburseBodySchema = z.object({
+  merchantName: z.string().trim().min(1).max(80).default('Merchant'),
+  shopName: z.string().trim().min(1).max(120).default('Retail Shop'),
+  lenderName: z.string().trim().min(1).max(120).default('Northern Arc Capital'),
+  disbursedAmount: z.coerce.number().finite().gt(0).max(100_000_000).default(150000),
+  tenureMonths: z.coerce.number().int().min(1).max(120).default(9),
+  interestRateMonthly: z.coerce.number().finite().min(0).max(25).default(1.15),
+  skimPercentage: z.coerce.number().finite().min(0).max(100).default(6.0),
+  analytics: z
+    .object({
+      avgMonthlyIncome: nonNegativeFinite(1_000_000_000).optional(),
+      avgMonthlyExpenses: nonNegativeFinite(1_000_000_000).optional(),
+      volatilityScore: nonNegativeFinite(1000).optional(),
+      lowBalanceDays: z.coerce.number().finite().min(0).max(366).optional(),
+      topCustomerConcentration: nonNegativeFinite(100).optional(),
+    })
+    .optional(),
+});
+
+export const repaymentSkimBodySchema = z.object({
+  loanId: z.string().trim().min(1).max(64).optional(),
+  dbLoanId: z.string().trim().min(1).max(64).optional(),
+  incomingAmount: z.coerce.number().finite().gt(0).max(100_000_000).default(500),
+  customerName: z.string().trim().min(1).max(80).default('Customer QR'),
+  customerVpa: z.string().trim().min(1).max(120).default('customer@upi'),
+  skimRatePercent: z.coerce.number().finite().min(0).max(100).default(6.0),
+  repaymentType: z.enum(['AUTO_SKIM', 'DIRECT_REPAYMENT']).default('AUTO_SKIM'),
+});
+
+export const speakBodySchema = z.object({
+  text: z.string().trim().min(1, 'text is required.').max(1500, 'text must be at most 1500 characters.'),
+  language: z.enum(['en', 'hi', 'ta', 'bn', 'mr']),
+});

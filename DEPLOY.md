@@ -132,7 +132,36 @@ curl -i https://<CLOUDFRONT_DOMAIN>/api/health
 
 ---
 
-## 7. Deploying Updates
+## 7. CloudWatch Logs Agent (Optional / Recommended)
+
+To ship structured `pino` JSON logs from `udhaarai.service` (`journald`) to the CloudWatch log group **`udhaarai-app`**:
+
+```bash
+# Install the Amazon CloudWatch Agent on Amazon Linux 2023
+sudo dnf install -y amazon-cloudwatch-agent
+
+# Start the agent with the repository configuration
+sudo /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+  -a fetch-config \
+  -m ec2 \
+  -c file:/opt/udhaarai/deploy/cloudwatch-agent.json \
+  -s
+
+# Check agent status
+sudo /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a status
+```
+
+Suggested **CloudWatch Metric Filters** on the `udhaarai-app` log group:
+- **5xx error count**:
+  - Filter pattern: `{ $.status >= 500 }`
+  - Metric namespace: `UdhaarAI/API`, Metric name: `Http5xxCount`, Metric value: `1`, Unit: `Count`
+- **Request latency (ms)**:
+  - Filter pattern: `{ $.duration >= 0 }`
+  - Metric namespace: `UdhaarAI/API`, Metric name: `RequestDurationMs`, Metric value: `$.duration`, Unit: `Milliseconds`
+
+---
+
+## 8. Deploying Updates
 
 After pushing new commits to your branch:
 
@@ -142,7 +171,7 @@ sudo bash /opt/udhaarai/deploy/update.sh
 
 ---
 
-## 8. Troubleshooting
+## 9. Troubleshooting
 
 ### `nginx` returns `502 Bad Gateway`
 - Check whether `udhaarai` is running and listening on port `3000`:

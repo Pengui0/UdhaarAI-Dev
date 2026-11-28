@@ -1,8 +1,9 @@
-import express from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { PDFParse } from 'pdf-parse';
 import dotenv from 'dotenv';
+import type { z } from 'zod';
 import {
   parseRawStatement,
   parsePdfStatementText,
@@ -13,6 +14,25 @@ import {
 } from './statementParser';
 import { supabaseAdmin, getMerchantIdFromRequest } from './supabaseAdmin';
 import { createLlmProvider, getLlmHealthInfo, type LlmProvider } from './server/llm';
+import { PollyTtsError, PollyTtsService } from './server/tts/pollyService';
+import {
+  appLogger,
+  createCorsMiddleware,
+  createHelmetMiddleware,
+  createRouteRateLimiters,
+  requestLoggerMiddleware,
+  sendApiError,
+} from './server/security/middleware';
+import {
+  MAX_UPLOAD_BYTES,
+  explainBodySchema,
+  loanDisburseBodySchema,
+  parsePdfStatementBodySchema,
+  parseStatementBodySchema,
+  repaymentSkimBodySchema,
+  speakBodySchema,
+  underwriteBodySchema,
+} from './server/security/schemas';
 
 // Shared underwriting math so both /api/underwrite and the statement-parsing
 // endpoints (which persist these numbers to cashflow_reports) stay in sync.
@@ -77,27 +97,50 @@ interface StoredLoan {
 
 const activeLoansStore: Map<string, StoredLoan> = new Map();
 
+function validateBody<T extends z.ZodTypeAny>(
+  schema: T,
+  req: Request,
+  res: Response
+): z.infer<T> | null {
+  const parsed = schema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const field = issue?.path?.length ? `${issue.path.join('.')}: ` : '';
+    sendApiError(res, 400, 'VALIDATION_ERROR', `${field}${issue?.message || 'Invalid request body.'}`);
+    return null;
+  }
+  return parsed.data;
+}
+
+const ALLOWED_TEXT_STATEMENT_MIMES = new Set([
+  'text/csv',
+  'text/plain',
+  'application/csv',
+  'application/vnd.ms-excel',
+]);
+
 async function startServer() {
   const app = express();
   const requestedPort = Number(process.env.PORT) || 3000;
+  app.set('trust proxy', 1);
 
-  const listenOnPort = (port: number) => {
-    const server = app.listen(port, '0.0.0.0', () => {
-      console.log(`UdhaarAI server active on http://0.0.0.0:${port}`);
-    });
+  const isBundledServer = typeof __filename === 'string' && path.basename(__filename) === 'server.cjs';
+  const isProduction = process.env.NODE_ENV === 'production' || isBundledServer;
 
-    server.on('error', (error: NodeJS.ErrnoException) => {
-      console.error(`Failed to bind server on 0.0.0.0:${port}:`, error.message);
-      throw error;
-    });
-  };
-
+  if (isProduction) {
+    app.use(createHelmetMiddleware());
+  }
+  app.use(createCorsMiddleware());
+  app.use(requestLoggerMiddleware);
   app.use(express.json({ limit: '15mb' }));
 
+  const { uploadLimiter, llmLimiter, speakLimiter } = createRouteRateLimiters();
   const llmProvider: LlmProvider = createLlmProvider();
+  const pollyService = new PollyTtsService();
 
-  async function enrichTransactionsWithLlm(transactions: ParsedTxn[]): Promise<ParsedTxn[]> {
+  async function enrichTransactionsWithLlm(transactions: ParsedTxn[], res: Response): Promise<ParsedTxn[]> {
     if (llmProvider.name === 'deterministic' || transactions.length === 0) {
+      res.locals.providerUsed = 'deterministic';
       return transactions;
     }
     const memoInputs = transactions.map((t, index) => ({
@@ -106,7 +149,8 @@ async function startServer() {
       amount: t.amount,
       memo: t.memo,
     }));
-    const { items } = await llmProvider.parseTransactions(memoInputs);
+    const { items, providerUsed } = await llmProvider.parseTransactions(memoInputs);
+    res.locals.providerUsed = providerUsed;
     const byIndex = new Map(items.map((item) => [item.index, item]));
     return transactions.map((t, index) => {
       const classified = byIndex.get(index);
@@ -117,7 +161,7 @@ async function startServer() {
   }
 
   // 1. HEALTH & SYSTEM INSPECTION
-  app.get('/api/health', (req, res) => {
+  app.get('/api/health', (_req, res) => {
     const llmHealth = getLlmHealthInfo();
     res.json({
       status: 'ok',
@@ -128,6 +172,7 @@ async function startServer() {
       integrations: {
         bedrock: llmHealth.bedrockConfigured,
         gemini: llmHealth.geminiConfigured,
+        polly: pollyService.isConfigured(),
         supabaseAdmin: !!supabaseAdmin,
       },
       aiConfigured: llmHealth.activeProvider !== 'deterministic',
@@ -136,24 +181,35 @@ async function startServer() {
     });
   });
 
-  // 2A. REAL STATEMENT PARSING & CASHFLOW ANALYTICS (no hardcoded numbers)
-  app.post('/api/parse-statement', async (req, res) => {
+  // 2A. REAL STATEMENT PARSING & CASHFLOW ANALYTICS (in-memory only, max 10 MB CSV/TXT)
+  app.post('/api/parse-statement', uploadLimiter, async (req, res, next) => {
     try {
-      const merchantId = await getMerchantIdFromRequest(req.headers.authorization);
-      const { rawText } = req.body;
-      if (!rawText || typeof rawText !== 'string' || rawText.trim().length === 0) {
-        return res.status(400).json({ success: false, error: 'rawText is required (CSV: date,direction,amount,memo)' });
+      const body = validateBody(parseStatementBodySchema, req, res);
+      if (!body) return;
+
+      const { rawText, fileName, mimeType } = body;
+      if (fileName && !/\.(csv|txt)$/i.test(fileName)) {
+        return sendApiError(res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Only CSV and TXT statement files are supported.');
+      }
+      if (mimeType && !ALLOWED_TEXT_STATEMENT_MIMES.has(mimeType.toLowerCase().split(';')[0].trim())) {
+        return sendApiError(res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Only CSV and TXT statement MIME types are supported.');
+      }
+      if (Buffer.byteLength(rawText, 'utf8') > MAX_UPLOAD_BYTES) {
+        return sendApiError(res, 413, 'PAYLOAD_TOO_LARGE', 'Statement exceeds the 10 MB upload limit.');
       }
 
+      const merchantId = await getMerchantIdFromRequest(req.headers.authorization);
       const parsedTransactions = parseRawStatement(rawText);
       if (parsedTransactions.length < 5) {
-        return res.status(422).json({
-          success: false,
-          error: `Only parsed ${parsedTransactions.length} valid rows. Expected CSV columns: date (YYYY-MM-DD), direction (CREDIT/DEBIT), amount, memo. Check the file format.`,
-        });
+        return sendApiError(
+          res,
+          422,
+          'INSUFFICIENT_TRANSACTIONS',
+          `Only parsed ${parsedTransactions.length} valid rows. Expected CSV columns: date (YYYY-MM-DD), direction (CREDIT/DEBIT), amount, memo.`
+        );
       }
 
-      const transactions = await enrichTransactionsWithLlm(parsedTransactions);
+      const transactions = await enrichTransactionsWithLlm(parsedTransactions, res);
 
       const analytics = computeAnalytics(transactions);
       const scoreResult = computeCreditScoreWithEngine(analytics);
@@ -224,43 +280,52 @@ async function startServer() {
         savedReport: reportRow || null,
         scoringEngine: scoreResult.engine,
       });
-    } catch (err: any) {
-      console.error('Error in /api/parse-statement:', err);
-      res.status(500).json({ success: false, error: err.message });
+    } catch (err: unknown) {
+      next(err);
     }
   });
 
-  // 2B. PDF PASSBOOK PARSING. The browser sends base64 so the server can
-  // extract the document's real text before using the same analytics pipeline.
-  app.post('/api/parse-pdf-statement', async (req, res) => {
+  // 2B. PDF PASSBOOK PARSING (in-memory only, max 10 MB)
+  app.post('/api/parse-pdf-statement', uploadLimiter, async (req, res, next) => {
     let parser: PDFParse | null = null;
     try {
-      const merchantId = await getMerchantIdFromRequest(req.headers.authorization);
-      const { fileBase64 } = req.body;
-      if (!fileBase64 || typeof fileBase64 !== 'string') {
-        return res.status(400).json({ success: false, error: 'A PDF file is required.' });
+      const body = validateBody(parsePdfStatementBodySchema, req, res);
+      if (!body) return;
+
+      const { fileBase64, fileName, mimeType } = body;
+      if (fileName && !/\.pdf$/i.test(fileName)) {
+        return sendApiError(res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Only PDF files are supported on this endpoint.');
+      }
+      if (mimeType && mimeType.toLowerCase().split(';')[0].trim() !== 'application/pdf') {
+        return sendApiError(res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Only application/pdf MIME type is supported.');
+      }
+      if (fileBase64.startsWith('data:') && !fileBase64.startsWith('data:application/pdf;base64,')) {
+        return sendApiError(res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Only PDF data URLs are supported.');
       }
 
       const normalizedBase64 = fileBase64.replace(/^data:application\/pdf;base64,/, '');
       const pdfBytes = Buffer.from(normalizedBase64, 'base64');
-      if (pdfBytes.length === 0 || !pdfBytes.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
-        return res.status(400).json({ success: false, error: 'The uploaded file is not a valid PDF.' });
+      if (pdfBytes.length > MAX_UPLOAD_BYTES) {
+        return sendApiError(res, 413, 'PAYLOAD_TOO_LARGE', 'PDF exceeds the 10 MB upload limit.');
       }
-      if (pdfBytes.length > 8 * 1024 * 1024) {
-        return res.status(413).json({ success: false, error: 'PDF is too large. Upload a statement smaller than 8 MB.' });
+      if (pdfBytes.length === 0 || !pdfBytes.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+        return sendApiError(res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'The uploaded file is not a valid PDF.');
       }
 
+      const merchantId = await getMerchantIdFromRequest(req.headers.authorization);
       parser = new PDFParse({ data: pdfBytes });
       const extraction = await parser.getText();
       const parsedTransactions = parsePdfStatementText(extraction.text);
       if (parsedTransactions.length < 5) {
-        return res.status(422).json({
-          success: false,
-          error: 'We could not read enough transactions from this PDF. Upload a text-based bank statement with CR/DR entries, or export the statement as CSV. Scanned/image-only and password-protected PDFs are not supported yet.',
-        });
+        return sendApiError(
+          res,
+          422,
+          'INSUFFICIENT_TRANSACTIONS',
+          'We could not read enough transactions from this PDF. Upload a text-based bank statement with CR/DR entries, or export the statement as CSV.'
+        );
       }
 
-      const transactions = await enrichTransactionsWithLlm(parsedTransactions);
+      const transactions = await enrichTransactionsWithLlm(parsedTransactions, res);
 
       const analytics = computeAnalytics(transactions);
       const scoreResult = computeCreditScoreWithEngine(analytics);
@@ -332,18 +397,20 @@ async function startServer() {
         scoringEngine: scoreResult.engine,
       });
     } catch (err: any) {
-      console.error('Error in /api/parse-pdf-statement:', err?.message || err);
-      return res.status(422).json({
-        success: false,
-        error: 'We could not extract text from this PDF. If it is password-protected or scanned, export a CSV statement from your bank or UPI app instead.',
-      });
+      appLogger.warn({ reqId: res.locals.reqId, errName: err?.name }, 'PDF extraction failed');
+      return sendApiError(
+        res,
+        422,
+        'PDF_EXTRACTION_FAILED',
+        'We could not extract text from this PDF. If it is password-protected or scanned, export a CSV statement instead.'
+      );
     } finally {
       await parser?.destroy().catch(() => undefined);
     }
   });
 
   // 2C. FETCH LAST SAVED REPORT + ACTIVE LOAN FOR THIS MERCHANT (for auto-reload on login)
-  app.get('/api/my-latest-report', async (req, res) => {
+  app.get('/api/my-latest-report', async (req, res, next) => {
     try {
       const merchantId = await getMerchantIdFromRequest(req.headers.authorization);
       if (!merchantId || !supabaseAdmin) {
@@ -431,30 +498,25 @@ async function startServer() {
       }
 
       res.json({ success: true, report: reportRow || null, loan: loanRow || null, skimEvents: skimRows || [] });
-    } catch (err: any) {
-      console.error('Error in /api/my-latest-report:', err);
-      res.status(500).json({ success: false, error: err.message });
+    } catch (err: unknown) {
+      next(err);
     }
   });
 
   // 2. QUANTITATIVE CASHFLOW UNDERWRITING ENGINE
-  app.post('/api/underwrite', async (req, res) => {
+  app.post('/api/underwrite', async (req, res, next) => {
     try {
-      const raw = req.body || {};
-      const monthlyInflow = Number(raw.monthlyInflow ?? 85000);
-      const monthlyOutflow = Number(raw.monthlyOutflow ?? 51000);
-      const dailyTxnCount = Number(raw.dailyTxnCount ?? 48);
-      const volatilityScore = Number(raw.volatilityScore ?? 14.2);
-      const lowBalanceDays = Number(raw.lowBalanceDays ?? 1);
-      const topCustomerConcentration = Number(raw.topCustomerConcentration ?? 8.4);
+      const body = validateBody(underwriteBodySchema, req, res);
+      if (!body) return;
 
-      if (
-        ![monthlyInflow, monthlyOutflow, dailyTxnCount, volatilityScore, lowBalanceDays, topCustomerConcentration].every(
-          (n) => Number.isFinite(n) && n >= 0
-        )
-      ) {
-        return res.status(400).json({ success: false, error: 'All numeric underwriting inputs must be finite non-negative numbers.' });
-      }
+      const {
+        monthlyInflow,
+        monthlyOutflow,
+        dailyTxnCount,
+        volatilityScore,
+        lowBalanceDays,
+        topCustomerConcentration,
+      } = body;
 
       const {
         netMonthlyCashflow,
@@ -476,6 +538,8 @@ async function startServer() {
 
       res.json({
         success: true,
+        simulated: true,
+        disclaimer: 'This is a simulated demonstration offer for evaluation only, not a real loan offer.',
         underwritingId: `UND-${Date.now().toString(36).toUpperCase()}`,
         metrics: {
           monthlyInflow,
@@ -495,26 +559,18 @@ async function startServer() {
           creditScoreEstimate,
         },
       });
-    } catch (err: any) {
-      console.error('Error in /api/underwrite:', err);
-      res.status(500).json({ error: err.message });
+    } catch (err: unknown) {
+      next(err);
     }
   });
 
   // 3. VERNACULAR EXPLAINABILITY SERVICE WITH MULTILINGUAL RULES ENGINE
-  app.post('/api/explain', async (req, res) => {
+  app.post('/api/explain', llmLimiter, async (req, res, next) => {
     try {
-      const rawBody = req.body || {};
-      const merchantName = typeof rawBody.merchantName === 'string' && rawBody.merchantName.trim()
-        ? rawBody.merchantName.trim().slice(0, 80)
-        : undefined;
-      const businessType = typeof rawBody.businessType === 'string' && rawBody.businessType.trim()
-        ? rawBody.businessType.trim().slice(0, 80)
-        : undefined;
-      const language = typeof rawBody.language === 'string' && rawBody.language.trim()
-        ? rawBody.language.trim()
-        : 'English';
-      const analytics = rawBody.analytics || {};
+      const body = validateBody(explainBodySchema, req, res);
+      if (!body) return;
+
+      const { merchantName, businessType, language, analytics = {} } = body;
 
       const result = await llmProvider.explainUnderwriting(
         {
@@ -535,54 +591,60 @@ async function startServer() {
         language
       );
 
+      res.locals.providerUsed = result.providerUsed;
       return res.json({
         success: true,
         data: result.data,
         engine: result.engine,
         providerUsed: result.providerUsed,
       });
-    } catch (err: any) {
-      console.error('Error in /api/explain:', err);
-      res.status(500).json({ error: err.message });
+    } catch (err: unknown) {
+      next(err);
+    }
+  });
+
+  // 3B. AMAZON POLLY VERNACULAR SPEECH SYNTHESIS
+  app.post('/api/speak', speakLimiter, async (req, res, next) => {
+    try {
+      const body = validateBody(speakBodySchema, req, res);
+      if (!body) return;
+
+      const { audio, voiceId, cached } = await pollyService.synthesize(body.text, body.language);
+      res.locals.providerUsed = 'polly';
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Content-Length', String(audio.length));
+      res.setHeader('X-Polly-Voice', voiceId);
+      res.setHeader('X-Polly-Cache', cached ? 'HIT' : 'MISS');
+      return res.send(audio);
+    } catch (err: unknown) {
+      if (err instanceof PollyTtsError) {
+        return sendApiError(res, err.statusCode, err.code, err.message);
+      }
+      next(err);
     }
   });
 
   // 4. LOAN DISBURSAL & FACILITY CREATION
-  app.post('/api/loan/disburse', async (req, res) => {
+  app.post('/api/loan/disburse', async (req, res, next) => {
     try {
       const merchantId = await getMerchantIdFromRequest(req.headers.authorization);
       if (supabaseAdmin && !merchantId) {
-        return res.status(401).json({ error: 'Sign in is required to create a loan.' });
+        return sendApiError(res, 401, 'UNAUTHORIZED', 'Sign in is required to create a loan.');
       }
-      console.log('DISBURSE DEBUG — merchantId:', merchantId, '| auth header present:', !!req.headers.authorization);
+
+      const body = validateBody(loanDisburseBodySchema, req, res);
+      if (!body) return;
+
       const {
-        merchantName = 'Merchant',
-        shopName = 'Retail Shop',
-        lenderName = 'Northern Arc Capital',
-        disbursedAmount = 150000,
-        tenureMonths = 9,
-        interestRateMonthly = 1.15,
-        skimPercentage = 6.0,
-        analytics, // { avgMonthlyIncome, avgMonthlyExpenses, volatilityScore, lowBalanceDays, topCustomerConcentration }
-      } = req.body || {};
-
-      const numericDisbursedAmount = Number(disbursedAmount);
-      const numericTenureMonths = Number(tenureMonths);
-      const numericInterestRate = Number(interestRateMonthly);
-      const numericSkimPercentage = Number(skimPercentage);
-
-      if (!Number.isFinite(numericDisbursedAmount) || numericDisbursedAmount <= 0) {
-        return res.status(400).json({ success: false, error: 'disbursedAmount must be a positive number.' });
-      }
-      if (!Number.isFinite(numericTenureMonths) || numericTenureMonths <= 0) {
-        return res.status(400).json({ success: false, error: 'tenureMonths must be a positive number.' });
-      }
-      if (!Number.isFinite(numericInterestRate) || numericInterestRate < 0) {
-        return res.status(400).json({ success: false, error: 'interestRateMonthly must be a non-negative number.' });
-      }
-      if (!Number.isFinite(numericSkimPercentage) || numericSkimPercentage < 0 || numericSkimPercentage > 100) {
-        return res.status(400).json({ success: false, error: 'skimPercentage must be between 0 and 100.' });
-      }
+        merchantName,
+        shopName,
+        lenderName,
+        disbursedAmount: numericDisbursedAmount,
+        tenureMonths: numericTenureMonths,
+        interestRateMonthly: numericInterestRate,
+        skimPercentage: numericSkimPercentage,
+        analytics,
+      } = body;
 
       const totalInterest = Math.round(numericDisbursedAmount * (numericInterestRate / 100) * numericTenureMonths);
       const totalRepayable = numericDisbursedAmount + totalInterest;
@@ -603,9 +665,9 @@ async function startServer() {
 
       const newLoan: StoredLoan = {
         id: loanId,
-        merchantName: String(merchantName),
-        shopName: String(shopName),
-        lenderName: String(lenderName),
+        merchantName,
+        shopName,
+        lenderName,
         disbursedAmount: numericDisbursedAmount,
         totalRepayable,
         amountRepaid: 0,
@@ -645,7 +707,7 @@ async function startServer() {
           .select('id')
           .single();
         if (loanInsertError) {
-          console.error('LOAN INSERT ERROR:', loanInsertError.message);
+          appLogger.error({ reqId: res.locals.reqId, err: loanInsertError.message }, 'LOAN INSERT ERROR');
         }
         dbLoanId = loanRow?.id ?? null;
       }
@@ -654,48 +716,41 @@ async function startServer() {
         success: true,
         loan: { ...newLoan, dbLoanId },
       });
-    } catch (err: any) {
-      res.status(500).json({ error: err.message });
+    } catch (err: unknown) {
+      next(err);
     }
   });
 
   // 5. PAYMENT GATEWAY REPAYMENT AUTO-SKIM WEBHOOK
-  app.post('/api/repayment/skim', async (req, res) => {
+  app.post('/api/repayment/skim', async (req, res, next) => {
     try {
+      const body = validateBody(repaymentSkimBodySchema, req, res);
+      if (!body) return;
+
       const {
         loanId,
         dbLoanId,
-        incomingAmount = 500,
-        customerName = 'Customer QR',
-        customerVpa = 'customer@upi',
-        skimRatePercent = 6.0,
-        repaymentType = 'AUTO_SKIM',
-      } = req.body;
+        incomingAmount,
+        customerName,
+        customerVpa,
+        skimRatePercent,
+        repaymentType,
+      } = body;
 
-      if (!Number.isFinite(Number(incomingAmount)) || Number(incomingAmount) <= 0) {
-        return res.status(400).json({ success: false, error: 'Incoming payment must be a positive number.' });
-      }
-      if (!Number.isFinite(Number(skimRatePercent)) || Number(skimRatePercent) < 0 || Number(skimRatePercent) > 100) {
-        return res.status(400).json({ success: false, error: 'Skim rate must be between 0 and 100.' });
-      }
-      if (repaymentType !== 'AUTO_SKIM' && repaymentType !== 'DIRECT_REPAYMENT') {
-        return res.status(400).json({ success: false, error: 'repaymentType must be AUTO_SKIM or DIRECT_REPAYMENT.' });
-      }
-
-      const receivedAmount = Math.round(Number(incomingAmount) * 100) / 100;
+      const receivedAmount = Math.round(incomingAmount * 100) / 100;
       const isDirectRepayment = repaymentType === 'DIRECT_REPAYMENT';
-      const appliedSkimRate = isDirectRepayment ? 100 : Number(skimRatePercent);
+      const appliedSkimRate = isDirectRepayment ? 100 : skimRatePercent;
       const skimAmount = Math.round(receivedAmount * (appliedSkimRate / 100) * 100) / 100;
       const netMerchantSettled = Math.round((receivedAmount - skimAmount) * 100) / 100;
 
-      let stored = loanId ? activeLoansStore.get(loanId) : null;
+      const stored = loanId ? activeLoansStore.get(loanId) : null;
       let newBalance = 0;
       let skimEvent: any = null;
       let repaymentState: { amountRepaid: number; outstandingBalance: number; status: 'ACTIVE' | 'SETTLED' } | null = null;
 
       if (stored) {
         if (stored.status === 'CLOSED' || stored.outstandingBalance <= 0) {
-          return res.status(400).json({ success: false, error: 'Loan is already settled.' });
+          return sendApiError(res, 400, 'LOAN_SETTLED', 'Loan is already settled.');
         }
         stored.amountRepaid = Math.round((stored.amountRepaid + skimAmount) * 100) / 100;
         stored.outstandingBalance = Math.max(0, Math.round((stored.totalRepayable - stored.amountRepaid) * 100) / 100);
@@ -728,7 +783,7 @@ async function startServer() {
       if (dbLoanId && supabaseAdmin) {
         const merchantId = await getMerchantIdFromRequest(req.headers.authorization);
         if (!merchantId) {
-          return res.status(401).json({ success: false, error: 'Sign in is required to record a repayment.' });
+          return sendApiError(res, 401, 'UNAUTHORIZED', 'Sign in is required to record a repayment.');
         }
         const { data: loanRow, error: loanFetchError } = await supabaseAdmin
           .from('loans')
@@ -737,12 +792,12 @@ async function startServer() {
           .eq('merchant_id', merchantId)
           .single();
         if (loanFetchError) {
-          console.error('REPAYMENT LOAN FETCH ERROR:', loanFetchError.message);
+          appLogger.error({ reqId: res.locals.reqId, err: loanFetchError.message }, 'REPAYMENT LOAN FETCH ERROR');
         }
 
         if (loanRow) {
           if (loanRow.status === 'CLOSED' || Number(loanRow.outstanding_balance) <= 0) {
-            return res.status(400).json({ success: false, error: 'Loan is already settled.' });
+            return sendApiError(res, 400, 'LOAN_SETTLED', 'Loan is already settled.');
           }
           const newAmountRepaid = Math.round((Number(loanRow.amount_repaid) + skimAmount) * 100) / 100;
           const newOutstanding = Math.max(0, Math.round((Number(loanRow.total_repayable) - newAmountRepaid) * 100) / 100);
@@ -757,7 +812,7 @@ async function startServer() {
             })
             .eq('id', dbLoanId);
           if (loanUpdateError) {
-            console.error('REPAYMENT LOAN UPDATE ERROR:', loanUpdateError.message);
+            appLogger.error({ reqId: res.locals.reqId, err: loanUpdateError.message }, 'REPAYMENT LOAN UPDATE ERROR');
           }
 
           const { data: eventRow, error: eventInsertError } = await supabaseAdmin.from('skim_events').insert({
@@ -771,7 +826,7 @@ async function startServer() {
             loan_balance_after: newOutstanding,
           }).select('*').single();
           if (eventInsertError) {
-            console.error('REPAYMENT SKIM EVENT INSERT ERROR:', eventInsertError.message);
+            appLogger.error({ reqId: res.locals.reqId, err: eventInsertError.message }, 'REPAYMENT SKIM EVENT INSERT ERROR');
           }
           newBalance = newOutstanding;
           repaymentState = {
@@ -797,7 +852,7 @@ async function startServer() {
       }
 
       if (!skimEvent || !repaymentState) {
-        return res.status(404).json({ success: false, error: 'Active loan was not found.' });
+        return sendApiError(res, 404, 'LOAN_NOT_FOUND', 'Active loan was not found.');
       }
 
       res.json({
@@ -814,8 +869,8 @@ async function startServer() {
         skimEvent,
         loan: repaymentState,
       });
-    } catch (err: any) {
-      res.status(500).json({ error: err.message });
+    } catch (err: unknown) {
+      next(err);
     }
   });
 
@@ -840,13 +895,10 @@ async function startServer() {
   });
 
   app.all('/api/*', (_req, res) => {
-    res.status(404).json({ success: false, error: 'API route not found.' });
+    sendApiError(res, 404, 'NOT_FOUND', 'API route not found.');
   });
 
   // Serve built frontend in production or when running the bundled dist/server.cjs
-  const isBundledServer = typeof __filename === 'string' && path.basename(__filename) === 'server.cjs';
-  const isProduction = process.env.NODE_ENV === 'production' || isBundledServer;
-
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -872,7 +924,48 @@ async function startServer() {
     });
   }
 
-  listenOnPort(requestedPort);
+  // Global error handler — never leak stack traces
+  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+    if (err?.type === 'entity.too.large' || err?.status === 413) {
+      return sendApiError(res, 413, 'PAYLOAD_TOO_LARGE', 'Request payload exceeds the 10 MB upload limit.');
+    }
+    if (err instanceof SyntaxError && 'body' in err) {
+      return sendApiError(res, 400, 'INVALID_JSON', 'Malformed JSON request body.');
+    }
+
+    appLogger.error(
+      { reqId: res.locals?.reqId, errName: err?.name || 'Error', errMsg: err?.message },
+      'Unhandled API error'
+    );
+    return sendApiError(res, 500, 'INTERNAL_ERROR', 'An unexpected server error occurred.');
+  });
+
+  const server = app.listen(requestedPort, '0.0.0.0', () => {
+    console.log(`UdhaarAI server active on http://0.0.0.0:${requestedPort}`);
+  });
+
+  server.on('error', (error: NodeJS.ErrnoException) => {
+    appLogger.error({ port: requestedPort, errMsg: error.message }, 'Failed to bind server');
+    throw error;
+  });
+
+  const gracefulShutdown = (signal: string) => {
+    appLogger.info({ signal }, 'Received shutdown signal; closing server');
+    server.close(() => {
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 }
+
+process.on('unhandledRejection', (reason: unknown) => {
+  appLogger.error(
+    { errName: reason instanceof Error ? reason.name : 'UnhandledRejection' },
+    'Unhandled promise rejection'
+  );
+});
 
 startServer();
