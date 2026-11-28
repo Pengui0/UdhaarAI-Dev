@@ -15,7 +15,7 @@ This guide deploys UdhaarAI on a single Amazon Linux 2023 EC2 instance with:
    - `<AWS_REGION>` (e.g. `ap-south-1` or `us-east-1`)
    - `<AWS_ACCOUNT_ID>` (your 12-digit AWS account ID)
    - `<BEDROCK_MODEL_ID>` (e.g. `anthropic.claude-3-5-haiku-20241022-v1:0` or `amazon.nova-lite-v1:0`)
-   - Note: The Bedrock Converse API (`ConverseCommand`) requires **`bedrock:InvokeModel`** (non-streaming). Remove the `OptionalDynamoDBPersistence` statement if you are not using DynamoDB.
+   - Note: The Bedrock Converse API (`ConverseCommand`) requires **`bedrock:InvokeModel`** (non-streaming). Remove the `DynamoDBTableAccess` statement if you are not using DynamoDB.
 3. Name the policy `UdhaarAIEC2Policy` and create it.
 4. Open **IAM → Roles → Create role → AWS service → EC2**, attach `UdhaarAIEC2Policy`, and name the role `UdhaarAIEC2Role`.
 
@@ -63,14 +63,17 @@ For **zero-external-dependency demo mode**, set only:
 ```env
 PORT=3000
 NODE_ENV=production
+DATA_STORE=memory
 LLM_PROVIDER=deterministic
 ```
 
-For **Amazon Bedrock** (using the EC2 IAM role):
+For **Amazon Bedrock + Amazon Polly + Amazon DynamoDB** (using the EC2 IAM role):
 
 ```env
 PORT=3000
 NODE_ENV=production
+DATA_STORE=dynamodb
+DYNAMODB_TABLE_NAME=udhaarai-data
 LLM_PROVIDER=bedrock
 AWS_REGION=us-east-1
 BEDROCK_MODEL_ID=amazon.nova-lite-v1:0

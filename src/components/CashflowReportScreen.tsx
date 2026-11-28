@@ -240,7 +240,7 @@ export const CashflowReportScreen: React.FC<CashflowReportScreenProps> = ({
 
           {/* One line of supporting context in dim text */}
           <p className={`mt-4 text-[12px] sm:text-[13px] leading-relaxed ${darkMode ? 'text-slate-300' : 'text-slate-500'}`}>
-            Based on verified UPI QR soundbox & bank statement inflows
+            Based on parsed UPI QR &amp; bank statement inflows
           </p>
         </div>
       </motion.div>
@@ -351,7 +351,7 @@ export const CashflowReportScreen: React.FC<CashflowReportScreenProps> = ({
               Income vs Expenses
             </h3>
             <p className={`text-[11px] sm:text-[12px] ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-              {report.monthsCovered}-month verified cashflow breakdown
+              {report.monthsCovered}-month parsed cashflow breakdown
             </p>
           </div>
           <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-600">
@@ -523,7 +523,7 @@ export const CashflowReportScreen: React.FC<CashflowReportScreenProps> = ({
           <div className="flex items-center gap-2">
             <Receipt className={`h-4 w-4 ${darkMode ? 'text-slate-300' : 'text-slate-600'}`} />
             <span className={`text-[12px] font-bold sm:text-[13px] ${darkMode ? 'text-white' : 'text-slate-900'}`}>
-              Verified UPI Transactions ({persona.transactions.length})
+              Parsed UPI Transactions ({persona.transactions.length})
             </span>
           </div>
           <div className={`flex items-center gap-1 text-[11px] ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>

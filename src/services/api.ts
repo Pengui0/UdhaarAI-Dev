@@ -114,9 +114,9 @@ export function buildDataDerivedExplanation(
 
   const copy: Record<LanguageCode, CashflowReportData['explanation']> = {
     en: {
-      summary: `Your verified monthly income is ${income} and business expenses are ${expenses}, leaving ${surplus} before repayments. Based on this statement data, your eligible working-capital limit is ${limit}.`,
+      summary: `Your recorded monthly income is ${income} and business expenses are ${expenses}, leaving ${surplus} before repayments. Based on this statement data, the indicative working-capital limit is ${limit}.`,
       highlights: [`Cashflow volatility: ${volatility} (${report.volatilityLabel})`, `Top-customer concentration: ${concentration}; average ${scans} transactions daily.`, `${skim} of each eligible QR receipt is used for flexible repayment.`],
-      audioTranscript: `Your verified income is ${income}, expenses are ${expenses}, and your eligible limit is ${limit}.`,
+      audioTranscript: `Your recorded income is ${income}, expenses are ${expenses}, and the indicative limit is ${limit}.`,
     },
     hi: {
       summary: `आपकी सत्यापित मासिक आय ${income} और व्यावसायिक खर्च ${expenses} हैं, जिससे भुगतान से पहले ${surplus} की शुद्ध बचत रहती है। इसी स्टेटमेंट डेटा के आधार पर आपकी कार्यशील पूंजी सीमा ${limit} है।`,

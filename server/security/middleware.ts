@@ -58,6 +58,7 @@ export function requestLoggerMiddleware(
     const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
     appLogger.info({
       reqId,
+      ip: req.ip,
       method: req.method,
       path: req.path,
       status: res.statusCode,

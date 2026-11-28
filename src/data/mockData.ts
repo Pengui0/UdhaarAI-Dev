@@ -53,14 +53,14 @@ export const MERCHANT_PERSONAS: MerchantPersona[] = [
     ],
     explanation: {
       en: {
-        summary: 'Your verified monthly income averages ₹85,000 against ₹61,200 in business expenses, creating a healthy net operating cashflow of ₹23,800. You recorded 4 low-balance days and a 31% top-customer concentration, qualifying you for instant micro-credit.',
+        summary: 'Your recorded monthly income averages ₹85,000 against ₹61,200 in business expenses, creating a healthy net operating cashflow of ₹23,800. You recorded 4 low-balance days and a 31% top-customer concentration.',
         highlights: [
           'Average monthly income: ₹85,000 with steady UPI QR inflow growth of 12%.',
           'Monthly expenses of ₹61,200 leaving consistent surplus working capital.',
           '4 low-balance days and 31% concentration well within acceptable safety thresholds.',
-          'Eligible for ₹1,50,000 credit limit with 6% auto-skim: on days you earn ₹2,000, only ₹120 goes to loan repayment.',
+          'Simulated ₹1,50,000 credit limit with 6% auto-skim: on days you earn ₹2,000, ₹120 goes to loan repayment.',
         ],
-        audioTranscript: 'Hello Ramesh bhai! Your verified cashflow shows ₹85,000 monthly income and ₹61,200 expenses, leaving a reliable surplus of ₹23,800. Even with 4 low-balance days and 31% customer concentration, your steady QR sales qualify you for an instant ₹1,50,000 loan with flexible 6% daily micro-skim repayment.',
+        audioTranscript: 'Hello Ramesh bhai! Your sample cashflow shows ₹85,000 monthly income and ₹61,200 expenses, leaving a reliable surplus of ₹23,800. Based on monthly inflow and volatility, this demo models a ₹1,50,000 facility with 6% daily micro-skim repayment.',
       },
       hi: {
         summary: 'आपकी प्रमाणित औसत मासिक आय ₹85,000 और व्यापारिक खर्च ₹61,200 हैं, जिससे हर महीने ₹23,800 का शुद्ध मुनाफा बचता है। 4 लो-बैलेंस दिनों और 31% ग्राहक संकेंद्रण के बावजूद आपका दैनिक QR व्यापार बेहद मजबूत है।',
@@ -360,9 +360,9 @@ export const MERCHANT_PERSONAS: MerchantPersona[] = [
 ];
 
 export const LENDING_PARTNERS = [
-  { name: 'Northern Arc Capital', rating: '4.9 ★', rbiReg: 'RBI Reg: N-07.00762', logo: '🏛️' },
-  { name: 'Tata Capital Financial', rating: '4.8 ★', rbiReg: 'RBI Reg: B-13.00392', logo: '🏢' },
-  { name: 'DMI Finance Private Ltd', rating: '4.8 ★', rbiReg: 'RBI Reg: N-14.03211', logo: '🏦' },
+  { name: 'Partner lender (simulated)', rating: 'Preset A', subtitle: 'Simulated demo preset', logo: '🏛️' },
+  { name: 'Partner lender B (simulated)', rating: 'Preset B', subtitle: 'Simulated demo preset', logo: '🏢' },
+  { name: 'Partner lender C (simulated)', rating: 'Preset C', subtitle: 'Simulated demo preset', logo: '🏦' },
 ];
 
 export const BACKEND_ARCHITECTURE_SPEC = {

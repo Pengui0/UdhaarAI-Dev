@@ -442,7 +442,7 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
                 </p>
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] bg-white/10 text-white/80 dark:text-white/80 text-slate-700 mt-3 border border-white/15">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#23D18B]" />
-                  <span>256-bit encrypted &bull; RBI data privacy compliant</span>
+                  <span>Parsed in memory &bull; Max 10 MB (CSV, TXT, or PDF)</span>
                 </div>
                 <p className="text-[10px] text-white/40 dark:text-white/40 text-slate-400 mt-2">
                   PDF text statements and CSV/TXT exports are parsed securely. Scanned or password-protected PDFs need a CSV export.
@@ -515,7 +515,7 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
               <div className="flex items-center justify-between mb-2.5">
                 <span className="text-[12px] font-bold text-white/80 dark:text-white/80 text-slate-700 flex items-center gap-1.5">
                   <Terminal className="w-3.5 h-3.5 text-[#4C8BFF]" />
-                  <span>Try Verified Merchant Statements (1-Click)</span>
+                  <span>Try Sample Merchant Profiles (1-Click)</span>
                 </span>
                 <span className="text-[10px] font-semibold text-[#23D18B]">Instant Analysis</span>
               </div>

@@ -101,7 +101,7 @@ export default function App() {
             monthlyData: restoredMonthlyData,
           };
 
-          const restoredSummary = `Your verified monthly cashflow is ₹${Math.round(report.avg_monthly_income).toLocaleString('en-IN')}, with average expenses of ₹${Math.round(report.avg_monthly_expenses).toLocaleString('en-IN')}. You're eligible for ₹${Math.round(eligibleAmount).toLocaleString('en-IN')} at ${interestRate}% per month.`;
+          const restoredSummary = `Your recorded monthly cashflow is ₹${Math.round(report.avg_monthly_income).toLocaleString('en-IN')}, with average expenses of ₹${Math.round(report.avg_monthly_expenses).toLocaleString('en-IN')}. Indicative limit: ₹${Math.round(eligibleAmount).toLocaleString('en-IN')} at ${interestRate}% per month.`;
 
           setReportData({
             reportId: report.id,

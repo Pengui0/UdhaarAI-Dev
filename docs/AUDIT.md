@@ -1,5 +1,7 @@
 # UdhaarAI Repository Audit
 
+> **Historical Baseline Snapshot:** This document was recorded at commit `50628d1` (pre-AWS-migration baseline) prior to adding Amazon Bedrock, Amazon Polly, `ml/train.py`, security/rate-limit middleware, and Amazon DynamoDB support. For the current architecture, see [README.md](../README.md) and [docs/BUILD_SUMMARY.md](BUILD_SUMMARY.md).
+
 ## 1. Architecture
 
 ### Development (`npm run dev`)

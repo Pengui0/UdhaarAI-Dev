@@ -119,7 +119,7 @@ export function buildDeterministicExplanation(
   }
 
   return {
-    summary: `Your verified monthly cashflow of ₹${avgIncome} indicates steady daily retail footfall with low volatility. You qualify for an instant working capital facility of ₹${eligible}.`,
+    summary: `Your recorded monthly cashflow of ₹${avgIncome} indicates steady daily retail footfall with low volatility. Based on monthly inflow and cashflow volatility, you have an indicative working capital limit of ₹${eligible}.`,
     keyHighlights: [
       'Predictable morning & evening UPI payment inflows',
       'Diversified customer footfall (<10% top customer dependency)',

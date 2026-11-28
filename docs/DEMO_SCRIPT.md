@@ -25,7 +25,7 @@
 - **Persona 2 — Vegetable Vendor (`1:05 – 1:25`, `Sita Sabzi Mandi`):**
   - Return to **Upload**, click **Sita Sabzi Mandi (`demo-vegetable-vendor.csv`)** (or switch language to **Tamil (`ta`)** on Cashflow and tap **Listen** to show seamless browser TTS fallback when Polly returns `422` for unsupported regional languages).
   - Advance to **Offer** tab: point out the slim *"Demonstration with synthetic data. Not a real loan offer."* banner, adjust the borrow slider and repayment window, and click **Accept & Disburse**.
-  - **Narration:** "Next, Sita's vegetable business—high daily frequency with mandi supplier outflows. Because loan terms depend on cashflow stability rather than one fixed bracket, the Offer tab simulates her credit limit, interest rate, and Auto-Skim percentage."
+  - **Narration:** "Next, Sita's vegetable business—high daily frequency with mandi supplier outflows. Because eligible credit limit and daily Auto-Skim rate scale directly with her monthly inflow and cashflow volatility rather than a one-size-fits-all slab, the Offer tab simulates her limit and Auto-Skim split alongside baseline demo rate and tenure."
 
 - **Persona 3 — Mobile Repair Shop (`1:25 – 1:45`, `Vikram Mobile Care`) & Auto-Skim:**
   - Show **Auto-Skim** dashboard (`RepaymentDashboard`): trigger/watch an incoming customer UPI payment (`POST /api/repayment/skim`), or run `mobile-repair.csv` showing higher ticket repairs + spare-parts suppliers flowing into the same pipeline.

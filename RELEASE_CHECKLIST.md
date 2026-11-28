@@ -1,25 +1,27 @@
 # UdhaarAI Pre-Submission Release Checklist
 
-Verified at commit `2fe2a98` (`2026-11-28`) prior to submission. Every status mark reflects observed local verification or explicitly calls out what has not been verified in a live AWS/browser environment.
+Updated after fixing Item 8 discrepancies, UI compliance/lender wording, scoring consistency, reverse-proxy `trust proxy = 2`, `.gitattributes` LF rules, and `supabaseAdmin.ts` debug logging. Every status mark reflects observed local output; live AWS deployments stay marked **NOT VERIFIED**.
 
 | # | Check | Status | Summary |
 |---|---|---|---|
-| 1 | Fresh clone zero-env build, tests & demo startup | **PASS** | `npm ci`, `npm run lint`, `npm test` (`17/17`), `npm run build`, `npm run dev`, and `npm run start` (`node dist/server.cjs`) all passed with zero env vars. *(Browser visual walkthrough on localhost: NOT VERIFIED in headless/real browser here; API flow verified via HTTP requests.)* |
-| 2 | Evaluation harness (`npm run eval`) | **PASS** *(0 labelled rows)* | Harness runs cleanly and writes `eval/results.json` + `eval/RESULTS.md`; currently `evaluated=0` (`5` `EXAMPLE_*` rows excluded), so accuracy metrics are `N/A`. |
-| 3 | Every API route tested (valid & invalid) | **PASS** *(23 probes)* | All Express routes in `server.ts` returned expected status codes on valid and invalid inputs (`DATA_STORE=memory`, `LLM_PROVIDER=deterministic`). Live AWS Bedrock/Polly (`200 audio/mpeg`) and live DynamoDB/Supabase paths marked **NOT VERIFIED** locally (verified via unit mocks only). |
-| 4 | Secrets scan (working tree + full git history + `.env` ignore) | **PASS** | Zero AWS keys, Gemini keys, or JWT/Supabase service-role secrets found in tracked files or git history; `.env*` is ignored by `.gitignore`; `.env.example` and `deploy/etc-udhaarai.env.example` contain empty secret values. |
-| 5 | Statement/memo redaction in logs | **PASS** | Server stdout/stderr logs verified free of raw memos, UPI VPAs, phone numbers, and speak text (`Contains CANARY_SECRET_MEMO_99881: false`, etc.). |
-| 6 | README commands verified as written | **PASS** *(except `nvm use` / EC2 deploy)* | `npm ci`, `npm run dev`, `npm run build`, `npm run start`, `npm run lint`, `npm test`, `npm run eval`, `python ml/train.py`, and `curl` probes verified locally. EC2 `deploy/ec2-setup.sh` / CloudFront runtime marked **NOT VERIFIED** on live AWS. |
-| 7 | `TODO` / `FIXME` / `console.log` / dead code inventory | **PASS** | Zero `TODO`/`FIXME` comments; four non-secret auth debug `console.log` calls in `supabaseAdmin.ts`; unused repo methods `getMerchant`/`upsertMerchant` noted below. |
-| 8 | Documentation vs. code discrepancies audited | **FAIL** *(minor drift noted)* | Legacy doc/UI items still diverge from code in minor ways (listed in Section 8 below). |
-| 9 | Open demo risks ranked | **DOCUMENTED** | Ranked table included in Section 9 below. |
+| 1 | Zero-env build, tests & demo startup | **PASS** | `npm ci` (verified in fresh clone at `2fe2a98`), plus post-fix `npm run lint`, `npm test` (`17/17`), `npm run build`, and `node dist/server.cjs` with empty env vars all passed. *(Interactive desktop/mobile browser walkthrough and EC2 runtime remain NOT VERIFIED locally.)* |
+| 2 | Evaluation harness (`npm run eval`) | **PASS** *(0 labelled rows)* | Exited `0` and wrote `eval/results.json` + `eval/RESULTS.md` (`evaluated=0`, `excluded_examples=5`, `deterministic` metrics `N/A` pending manual labels). |
+| 3 | API route verification (valid, invalid & forged proxy headers) | **PASS** *(local mode)* | All Express routes verified on `memory` + `deterministic`; `/api/parse-statement`, `/api/underwrite`, and `/api/loan/disburse` now return matching ML score (`527`, `ml-logistic-regression`). Forged `X-Forwarded-For` test proved `trust proxy = 2` resolves client IP (`203.0.113.50`) with zero `express-rate-limit` warnings. Live AWS Bedrock/Polly/DynamoDB/Supabase paths are **NOT VERIFIED** locally. |
+| 4 | Secrets scan (working tree + git history + `.env` ignore) | **PASS** | Zero AWS/Gemini/JWT secret patterns in tracked files or git history; `.env*` ignored by `.gitignore`; `.env.example` & `deploy/etc-udhaarai.env.example` hold empty secret values. |
+| 5 | Statement/memo redaction & clean logs | **PASS** | Server logs emitted during canary CSV (`CANARY_SECRET_MEMO_99881`, `canary99@okaxis`, `9876543210`) and `/api/speak` contained zero raw memo/PII leakage; `supabaseAdmin.ts` debug logs moved to `appLogger.debug` (`NO SUPABASE/GETMERCHANT DEBUG NOISE: true`). |
+| 6 | README & deploy script hygiene | **PASS** *(local)* / **NOT VERIFIED** *(AWS)* | `.gitattributes` enforces `eol=lf` on `*.sh`, `*.service`, `*.conf`; all 8 files in `deploy/` verified `hasCRLF=false`. Live EC2/nginx/CloudFront runtime is **NOT VERIFIED** here. |
+| 7 | `TODO` / `FIXME` / `console.log` / dead code inventory | **PASS** | Zero `TODO`/`FIXME` comments; zero unredacted `console.log` calls in `supabaseAdmin.ts`; unused repo methods `getMerchant`/`upsertMerchant` noted below. |
+| 8 | Documentation vs. code discrepancies | **PASS** | Fixed `DEPLOY.md`, `docs/AUDIT.md` baseline notice, `mlScorer.ts` comment, UI compliance/placeholder lender wording in `src/` & `schemas.ts`, and scoring engine alignment across endpoints. |
+| 9 | Open demo risks ranked | **DOCUMENTED** | Updated risk table in Section 9 below. |
 
 ---
 
-## 1. Fresh Clone Build, Test & Zero-Env Demo Startup — **PASS**
+## 1. Fresh Clone Build, Lint, Test & Zero-Env Startup — **PASS**
 
-- **Commands run in fresh clone (`git clone "d:/UdhaarAi" "%TEMP%\udhaarai-verify-clone"` with empty env vars):**
+- **Fresh clone verification (`git clone` -> `%TEMP%\udhaarai-verify-clone` at `2fe2a98`):**
   - `npm ci` -> exit `0` (`added 318 packages, and audited 319 packages in 43s`)
+  - `npm run start` with empty env -> `200 OK` across `/`, `/api/health`, `/api/parse-statement`, `/api/parse-pdf-statement`, `/api/underwrite`, `/api/explain`, `/api/loan/disburse`, `/api/repayment/skim`, `/api/stream/random-tx`.
+- **Post-fix local verification (after all fixes on working tree):**
   - `npm run lint` (`tsc --noEmit`) -> exit `0`
   - `npm test` (`tsx --test server/llm/*.test.ts server/tts/*.test.ts server/db/*.test.ts ml/*.test.ts`) -> exit `0`:
     ```text
@@ -28,106 +30,90 @@ Verified at commit `2fe2a98` (`2026-11-28`) prior to submission. Every status ma
     ℹ fail 0
     ℹ skipped 0
     ```
-  - `npm run build` (`vite build && esbuild server.ts ...`) -> exit `0` (`dist/index.html 1.46 kB`, `dist/server.cjs`)
-  - `npm run start` (`node dist/server.cjs`) with empty env -> started on port `3000`, served SPA HTML (`GET /` -> HTTP `200`) and full demo flow (`/api/health` -> `/api/parse-statement` -> `/api/underwrite` -> `/api/explain` -> `/api/loan/disburse` -> `/api/repayment/skim` -> `200`).
-  - **Not Verified:** Interactive click-through in a real desktop/mobile browser from the fresh clone (verified via HTTP probes only).
+  - `npm run build` (`vite build && esbuild server.ts ...`) -> exit `0` (`dist/index.html 1.43 kB`, `dist/server.cjs 115.6kb`)
+- **Not Verified:** Visual walkthrough in a real mobile/desktop browser UI against EC2/CloudFront.
 
 ---
 
 ## 2. Evaluation Harness (`npm run eval`) — **PASS** *(pending human labels)*
 
-- **Command:** `npm run eval` (run in fresh clone at commit `2fe2a98`)
+- **Command:** `npm run eval`
 - **Output:**
   ```text
-  Statement Parsing Eval | date=2026-11-28T16:34:42.075Z | commit=2fe2a98 | evaluated=0 | excluded_examples=5
+  Statement Parsing Eval | date=2026-11-28T16:51:24.470Z | commit=8a9e130 | evaluated=0 | excluded_examples=5
   provider='deterministic', modelId='rules-engine', rows=0, dirAcc='N/A', amtAcc='N/A', catAcc='N/A', cpTypeAcc='N/A', jsonValid='N/A', fallback='N/A', p50='N/A', p95='N/A'
-  Wrote ...\eval\RESULTS.md and ...\eval\results.json
+  Wrote D:\UdhaarAi\eval\RESULTS.md and D:\UdhaarAi\eval\results.json
   ```
 
 ---
 
-## 3. API Route Verification (Valid & Invalid Requests) — **PASS** *(local default mode)*
+## 3. Scoring Consistency, Route Probes & Reverse Proxy Verification — **PASS** *(local default mode)*
 
-Executed against `node dist/server.cjs` with zero environment variables (`DATA_STORE=memory`, `LLM_PROVIDER=deterministic`, `polly=false`):
+### Scoring Consistency Before vs. After (`samples/tea-stall.csv`)
+- **Before (`dist/server.cjs` pre-fix):**
+  - `POST /api/parse-statement` -> `creditScoreEstimate: 527`, `scoringEngine: "ml-logistic-regression"`
+  - `POST /api/underwrite` -> `creditScoreEstimate: 668`, `scoringEngine: null`
+  - `POST /api/loan/disburse` -> `creditScore: 632`, `scoringEngine: null`, `lenderName: "Northern Arc Capital"`
+- **After (`dist/server.cjs` post-fix):**
+  - `POST /api/parse-statement` -> `creditScoreEstimate: 527`, `scoringEngine: "ml-logistic-regression"`
+  - `curl.exe -sS -X POST http://127.0.0.1:3036/api/underwrite ...` -> `creditScoreEstimate: 527`, `scoringEngine: "ml-logistic-regression"`
+  - `curl.exe -sS -X POST http://127.0.0.1:3036/api/loan/disburse ...` -> `creditScore: 527`, `scoringEngine: "ml-logistic-regression"`, `lenderName: "Partner lender (simulated)"`
 
-| Route | Valid Case -> Status | Invalid / Fallback Case -> Status |
-|---|---|---|
-| `GET /` (SPA fallback) | `GET /` -> **200** (`<!doctype html>...`) | N/A |
-| `GET /api/health` | `GET /api/health` -> **200** (`dataStore:"memory"`, `llmProvider:"deterministic"`) | N/A |
-| `GET /api/eval-results` | `GET /api/eval-results` -> **200** (`exists:true`, `evaluatedRows:0`) | **NOT VERIFIED** (`404 EVAL_RESULTS_NOT_FOUND` branch when `eval/results.json` removed) |
-| `POST /api/parse-statement` | `samples/tea-stall.csv` + canary row -> **200** (`transactionCount:30`) | Empty `rawText` -> **400** (`VALIDATION_ERROR`); `.exe` / `application/octet-stream` -> **415** (`UNSUPPORTED_MEDIA_TYPE`) |
-| `POST /api/parse-pdf-statement` | Minimal synthetic PDF with 6 CR/DR lines -> **200** (`transactionCount:6`) | Non-PDF bytes -> **415** (`UNSUPPORTED_MEDIA_TYPE`); `{}` -> **400** (`VALIDATION_ERROR`) |
-| `GET /api/my-latest-report` | `GET /api/my-latest-report` (unauthenticated memory) -> **200** (`report:null,loan:null`) | Live DynamoDB without AWS creds/table (`DATA_STORE=dynamodb`) -> sets `HttpOnly` `udhaarai_sid` cookie & returns safe **500** (`INTERNAL_ERROR`) |
-| `POST /api/underwrite` | `{monthlyInflow:85000,monthlyOutflow:61200,...}` -> **200** (`eligibleAmount:125000`, `creditScoreEstimate:663`) | `{monthlyInflow:-500}` -> **400** (`VALIDATION_ERROR`) |
-| `POST /api/explain` | `{merchantName:'Ramesh Patel',language:'Hindi',...}` -> **200** | `{language:''}` -> **400** (`VALIDATION_ERROR`) |
-| `POST /api/speak` | `ta` (unsupported by Polly) -> **422** (`UNSUPPORTED_LANGUAGE`); `en` without `AWS_REGION` -> **503** (`POLLY_NOT_CONFIGURED`) | `{text:'Test',language:'fr'}` -> **400** (`VALIDATION_ERROR`); Live AWS Polly `200 audio/mpeg` covered by mocked unit tests (**NOT VERIFIED** against live AWS Polly) |
-| `POST /api/loan/disburse` | Valid ₹50,000 loan payload -> **200** (`totalRepayable:54500`) | `{disbursedAmount:-10}` -> **400** (`VALIDATION_ERROR`) |
-| `POST /api/repayment/skim` | Active loanId + ₹1,000 QR inflow -> **200** (`autoSkimDeduction:100`, `loanBalanceAfter:54400`) | Unknown `loanId` -> **404** (`LOAN_NOT_FOUND`) |
-| `GET /api/stream/random-tx` | `GET /api/stream/random-tx` -> **200** (`{success:true,transaction:{...}}`) | N/A |
-| `ALL /api/*` | Known routes handled above | `GET /api/does-not-exist` -> **404** (`NOT_FOUND`) |
-
----
-
-## 4. Secrets & Environment Hygiene Scan — **PASS**
-
-- **Working tree scan:** `git grep -n -E "(AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|sb_secret_[A-Za-z0-9_-]+|eyJhbGciOi)"` -> exit `1` (0 matches).
-- **Git history diff scan:** `git log -p --all -G "(AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|sb_secret_|eyJhbGciOi)" --oneline` -> exit `0` (empty output, 0 matches across all commits).
-- **Tracked `.env*` check:** `git log --all --name-only --pretty=format:"" | findstr /I "env"` returned only `.env.example`, `deploy/etc-udhaarai.env.example`, and `src/vite-env.d.ts`.
-- **Git ignore check:** `git check-ignore -v .env .env.local .env.production` confirmed rule `.gitignore:7:.env*` ignores all `.env*` files.
-- **Example templates:** Inspected [.env.example](.env.example) and [deploy/etc-udhaarai.env.example](deploy/etc-udhaarai.env.example) — all credential/key variables (`GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `VITE_SUPABASE_ANON_KEY`, `BEDROCK_MODEL_ID`) have empty values.
+### Forged `X-Forwarded-For` Test (`app.set('trust proxy', 2)`)
+Simulating `Client -> CloudFront (13.32.0.1) -> nginx (127.0.0.1) -> Express`:
+- `curl.exe ... -H "X-Forwarded-For: 9.9.9.9, 203.0.113.50, 13.32.0.1"` -> `RateLimit-Remaining: 29`, Pino log `"ip":"203.0.113.50"`
+- `curl.exe ... -H "X-Forwarded-For: 8.8.4.4, 203.0.113.50, 13.32.0.1"` -> `RateLimit-Remaining: 28`, Pino log `"ip":"203.0.113.50"` (attacker rotating forged leftmost IP `8.8.4.4` could not reset the rate-limit bucket)
+- `curl.exe ... -H "X-Forwarded-For: 9.9.9.9, 198.51.100.77, 13.32.0.1"` -> `RateLimit-Remaining: 29`, Pino log `"ip":"198.51.100.77"`
+- `stderr`: `(empty)` (no `express-rate-limit` `ValidationError` warnings).
+- **Live AWS Integrations:** Live AWS Bedrock (`ConverseCommand`), live AWS Polly (`200 audio/mpeg`), live DynamoDB (`DATA_STORE=dynamodb`), and live Supabase Postgres remain **NOT VERIFIED** locally (verified via mocked unit tests).
 
 ---
 
-## 5. Log Privacy Check (No Raw Memos / PII in Logs) — **PASS**
+## 4. Secrets Scan & `.gitattributes` / LF Check — **PASS**
 
-Sent `samples/tea-stall.csv` appended with canary row `2026-03-26,CREDIT,555.00,CANARY_SECRET_MEMO_99881/canary99@okaxis/9876543210` to `POST /api/parse-statement` and `CANARY_SPEAK_TEXT_77123` to `POST /api/speak`, while capturing all `stdout`/`stderr`:
-- `Contains CANARY_SECRET_MEMO_99881: false`
-- `Contains canary99@okaxis: false`
-- `Contains 9876543210: false`
-- `Contains CANARY_SPEAK_TEXT_77123: false`
-- `Contains Amul Dairy: false`
-- Pino emitted only structured metadata (`service`, `reqId`, `method`, `path`, `status`, `duration`, optional `providerUsed`).
+- **Secret scan:** Zero `AKIA`/`ASIA`, `AIza`, `sb_secret_`, or `eyJhbGciOi` matches in tracked files or git history; `.env*` ignored by `.gitignore`.
+- **Line endings check (`deploy/`):** Verified via Node byte check after adding `.gitattributes` (`*.sh`, `*.service`, `*.conf` -> `eol=lf`):
+  ```text
+  cloudwatch-agent.json hasCRLF=false
+  create-dynamodb-table.sh hasCRLF=false
+  ec2-setup.sh hasCRLF=false
+  etc-udhaarai.env.example hasCRLF=false
+  iam-policy.json hasCRLF=false
+  nginx.conf hasCRLF=false
+  udhaarai.service hasCRLF=false
+  update.sh hasCRLF=false
+  ```
 
 ---
 
-## 6. README Commands Verification — **PASS** *(local commands)* / **NOT VERIFIED** *(EC2 deploy)*
+## 5. Log Privacy & Quiet Auth Logging — **PASS**
 
-| Command in `README.md` | Result |
-|---|---|
-| `npm ci` | **PASS** (exit `0` in fresh clone) |
-| `npm run dev` | **PASS** (`GET /api/health` HTTP `200` on local probe) |
-| `npm run build` | **PASS** (exit `0`) |
-| `npm run start` | **PASS** (`GET /api/health` HTTP `200` on port `3000`) |
-| `npm run lint` | **PASS** (`tsc --noEmit` exit `0`) |
-| `npm test` | **PASS** (`17/17` tests passing) |
-| `npm run eval` | **PASS** (wrote `eval/results.json` & `eval/RESULTS.md`) |
-| `python ml/train.py` | **PASS** (trained 12,000 synthetic profiles, `seed=42`, wrote `ml_weights.json` & `ml/parity_fixtures.json`) |
-| `curl -sS http://127.0.0.1:3000/api/health` | **PASS** (HTTP `200`) |
-| `curl -sS -X POST http://127.0.0.1:3000/api/underwrite ...` | **PASS** (`200`, verified via `fetch` on port `3000` with identical payload) |
-| `DEPLOY.md` EC2/nginx/CloudFront steps | **NOT VERIFIED** on a live EC2 instance in this local check |
+- Canary memos/VPAs/phones never appeared in `stdout`/`stderr` request logs.
+- `supabaseAdmin.ts` 4 `console.log` calls moved to `appLogger.debug(...)`; runtime check confirmed `NO SUPABASE/GETMERCHANT DEBUG NOISE: true` at default log level.
+
+---
+
+## 6. UI Claims Audit (`git grep` on `src/`) — **PASS**
+
+Command: `git grep -ni -E "RBI|compliant|encrypted|certified|NBFC|verified|bank-grade|Northern Arc" -- src/`
+- Result after fixes: Only `Binary file src/assets/udhaarai-logo-icon.png matches` (`0` source-code hits).
 
 ---
 
 ## 7. `TODO`, `FIXME`, `console.log`, and Dead Code Inventory — **PASS**
 
-- **`TODO` / `FIXME`:** `git grep -n -E "TODO|FIXME"` across source dirs returned **0 matches**.
-- **`console.log` calls:**
-  - `server.ts:844`: startup bind notice (`UdhaarAI server active on http://0.0.0.0:${requestedPort}`) — safe.
-  - `eval/run_eval.ts:323,344,346,405`: CLI evaluation summary output — safe.
-  - `supabaseAdmin.ts:9,18,22,28`: Debug logs (`SUPABASEADMIN DEBUG — url present: ...`, `GETMERCHANTID DEBUG — no Bearer prefix...`, `supabaseAdmin is null...`, `getUser error: ...`). **No secrets, bearer tokens, or statement memos are logged**, though these bypass `pino` JSON formatting.
-- **Dead / unused code:**
-  - `DataStoreRepository.getMerchant` & `upsertMerchant` ([server/db/types.ts](server/db/types.ts), [inMemoryRepo.ts](server/db/inMemoryRepo.ts), [supabaseRepo.ts](server/db/supabaseRepo.ts), [dynamoRepo.ts](server/db/dynamoRepo.ts)) are implemented and unit-tested (`dynamoRepo.test.ts`), but no Express route in `server.ts` invokes them yet (profile edits stay client-side in `useAuth.ts`).
+- **`TODO` / `FIXME`:** `0` matches.
+- **`console.log` calls remaining:** Only Express startup bind banner (`server.ts`) and CLI output (`eval/run_eval.ts`).
+- **Unused repository methods:** `DataStoreRepository.getMerchant` & `upsertMerchant` in `server/db/` remain implemented and unit-tested (`dynamoRepo.test.ts`), awaiting server-side merchant profile endpoints if needed later.
 
 ---
 
-## 8. Documentation vs. Code Mismatches — **FAIL** *(minor discrepancies identified)*
+## 8. Documentation vs. Code Alignment — **PASS**
 
-1. **[DEPLOY.md](DEPLOY.md#L18)** mentions removing `"OptionalDynamoDBPersistence"` from `deploy/iam-policy.json`; the actual Sid in [deploy/iam-policy.json](deploy/iam-policy.json#L36) is `"DynamoDBTableAccess"` (updated in `5925940`).
-2. **[DEPLOY.md](DEPLOY.md#L69-L77)** `/etc/udhaarai.env` snippets omit `DATA_STORE` and `DYNAMODB_TABLE_NAME` (present in [deploy/etc-udhaarai.env.example](deploy/etc-udhaarai.env.example)).
-3. **[docs/AUDIT.md](docs/AUDIT.md)** is a point-in-time baseline audit captured at `50628d1` prior to Bedrock, Polly, `ml/train.py`, security middleware, and DynamoDB additions.
-4. **[mlScorer.ts](mlScorer.ts#L2)** top comment still references `train_credit_model.py`; the actual training script is [ml/train.py](ml/train.py).
-5. **[UploadScreen.tsx](src/components/UploadScreen.tsx#L445)** displays prototype UI text `"256-bit encrypted • RBI data privacy compliant"` (and line 518 `"Try Verified Merchant Statements"`), and **[mockData.ts](src/data/mockData.ts#L362-L366)** includes sample NBFC names with placeholder RBI registration numbers (`Northern Arc Capital`, etc.)—this should be presented strictly as UI mockup copy during the demo.
-6. **[server.ts](server.ts#L482,L604)**: `/api/underwrite` and `/api/loan/disburse` still call rules-based `computeCreditScore(...)` instead of `computeCreditScoreWithEngine(...)` (`mlScorer.ts`), whereas `/api/parse-statement` and `/api/parse-pdf-statement` call `computeCreditScoreWithEngine(...)`.
+- [DEPLOY.md](DEPLOY.md) updated (`DynamoDBTableAccess` Sid + `DATA_STORE` / `DYNAMODB_TABLE_NAME` env snippets).
+- [docs/AUDIT.md](docs/AUDIT.md) prefixed with `50628d1` historical baseline banner.
+- [mlScorer.ts](mlScorer.ts#L2) comment updated from `train_credit_model.py` -> `ml/train.py`.
+- [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) and UI/schema copy aligned with actual `computeUnderwriting` logic (`eligibleAmount` & `recommendedSkimRate` scale with inflow & volatility; interest rate `1.15%/mo` and tenure `9 months` are fixed demo baselines; ML score is consistent across parse, underwrite, and disburse).
 
 ---
 
@@ -135,8 +121,6 @@ Sent `samples/tea-stall.csv` appended with canary row `2026-03-26,CREDIT,555.00,
 
 | Rank | Risk | Impact in Demo | Mitigation |
 |---|---|---|---|
-| **1 (High)** | Demoing `eval` card on Cashflow tab shows **`0` evaluated rows** | Judges see `0 rows / N/A` unless real rows are added to `eval/labelled_statements.csv` | Populate ≥ 30 manually labelled rows in `eval/labelled_statements.csv` and re-run `npm run eval` before judging, OR explain clearly that `eval/` awaits human labels. |
-| **2 (High)** | Running `DATA_STORE=dynamodb` without pre-creating the `udhaarai-data` table or EC2 IAM permission | Every `/api/my-latest-report` or `/api/loan/disburse` fails with HTTP `500` | Run `deploy/create-dynamodb-table.sh` first and verify `curl -i https://<domain>/api/my-latest-report` returns `200`, or stick to `DATA_STORE=memory` if table isn't ready. |
-| **3 (Medium)** | Calling out `"RBI data privacy compliant"` / placeholder NBFC Reg IDs in `UploadScreen` / `LoanOfferScreen` | Fintech/compliance judges may challenge unverified regulatory claims | Proactively frame UI badges/lenders as synthetic UX placeholders matching the demo banner. |
-| **4 (Medium)** | Calling out `mlScorer` inconsistency between tabs | `/api/parse-statement` uses ML logistic regression (`663` vs rules), while Custom Builder `/api/underwrite` and `/api/loan/disburse` call deterministic rules `computeCreditScore` | Stick to CSV statement personas in the demo, or note custom slider builder uses simplified rules. |
-| **5 (Low)** | Live Bedrock throttling/credentials failure or Tamil/Bengali/Marathi Polly `422` | Latency or missing mobile browser TTS voice for `ta`/`bn`/`mr` | Both have automatic fallbacks (`BedrockProvider` -> deterministic rules; Polly `422` -> browser `speechSynthesis`), and LRU cache makes repeated `en`/`hi` clicks instant. Test device audio once beforehand. |
+| **1 (High)** | Cashflow Evaluation card displays **`0` evaluated rows / `N/A`** | Judges see empty accuracy metrics on the Cashflow screen | Add >= 30 manually labelled rows to `eval/labelled_statements.csv` and re-run `npm run eval`, or explain clearly that `eval/` awaits human ground-truth labels. |
+| **2 (High)** | Enabling `DATA_STORE=dynamodb` on EC2 without running `deploy/create-dynamodb-table.sh` first | Report/loan endpoints return HTTP `500` | Run `deploy/create-dynamodb-table.sh` and attach updated `deploy/iam-policy.json` before switching `DATA_STORE=dynamodb`, or run in `DATA_STORE=memory`. |
+| **3 (Low)** | Live Bedrock throttling/network issue or `ta`/`bn`/`mr` mobile browser `speechSynthesis` voice absence | Delayed explanation or missing regional browser voice pack | BedrockProvider automatically falls back to deterministic rules; Polly `422` automatically triggers browser `speechSynthesis`, and `en`/`hi` hit Polly LRU cache. Test target demo device beforehand. |

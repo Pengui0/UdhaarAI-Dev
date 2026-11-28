@@ -30,7 +30,7 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
   const [isApplying, setIsApplying] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
   const [showHowItWorks, setShowHowItWorks] = useState(true);
-  const [selectedPartner, setSelectedPartner] = useState('Northern Arc Capital');
+  const [selectedPartner, setSelectedPartner] = useState('Partner lender (simulated)');
 
   useEffect(() => {
     setLoanAmount(report.eligibleAmount);
@@ -101,11 +101,11 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
       >
         <div className="flex items-center justify-between gap-2 mb-1">
           <div className="text-[13px] sm:text-[14px] font-medium text-white/70 dark:text-white/70 text-slate-600">
-            Pre-Approved Credit Limit
+            Simulated Credit Limit
           </div>
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#23D18B]/15 text-[#23D18B] border border-[#23D18B]/30">
             <Sparkles className="w-3 h-3" />
-            <span>Instant Approval</span>
+            <span>Simulated Offer</span>
           </span>
         </div>
 
@@ -117,7 +117,7 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
         </div>
 
         <p className="mt-2 text-[12px] sm:text-[13px] text-white/60 dark:text-white/60 text-slate-500">
-          Tailored to your monthly verified cashflow of ₹{report.avgMonthlyIncome.toLocaleString('en-IN')}
+          Computed from your monthly inflow (₹{report.avgMonthlyIncome.toLocaleString('en-IN')}) and cashflow volatility (interest rate and tenure are fixed demo baselines).
         </p>
 
         {/* Quick Rate & Skim Metrics */}
@@ -313,9 +313,9 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
         <div className="flex items-center justify-between mb-3">
           <div className="text-[13px] font-bold text-white dark:text-white text-slate-900 flex items-center gap-1.5">
             <Building2 className="w-4 h-4 text-white/70" />
-            <span>Select RBI Regulated Lending Partner</span>
+            <span>Select Partner Lender (Simulated)</span>
           </div>
-          <span className="text-[10px] font-semibold text-[#23D18B]">100% Digital e-KYC</span>
+          <span className="text-[10px] font-semibold text-[#23D18B]">Demo Flow Only</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -338,7 +338,7 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
                   <span className="text-[10px] font-bold opacity-85">{p.rating}</span>
                 </div>
                 <div className="text-[12px] font-bold mt-1.5 truncate">{p.name}</div>
-                <div className="text-[9px] opacity-70 mt-0.5">{p.rbiReg}</div>
+                <div className="text-[9px] opacity-70 mt-0.5">{p.subtitle}</div>
               </button>
             );
           })}

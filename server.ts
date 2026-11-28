@@ -9,7 +9,6 @@ import {
   parseRawStatement,
   parsePdfStatementText,
   computeAnalytics,
-  computeCreditScore,
   computeCreditScoreWithEngine,
   type ParsedAnalytics,
   type ParsedTxn,
@@ -143,7 +142,10 @@ const ALLOWED_TEXT_STATEMENT_MIMES = new Set([
 async function startServer() {
   const app = express();
   const requestedPort = Number(process.env.PORT) || 3000;
-  app.set('trust proxy', 1);
+  // 2 trusted reverse-proxy hops: Amazon CloudFront -> local nginx -> Express.
+  // Express stops after trusting those 2 rightmost hops so client-forged
+  // X-Forwarded-For entries cannot spoof rate limits.
+  app.set('trust proxy', 2);
 
   const isBundledServer = typeof __filename === 'string' && path.basename(__filename) === 'server.cjs';
   const isProduction = process.env.NODE_ENV === 'production' || isBundledServer;
@@ -479,19 +481,21 @@ async function startServer() {
         riskTier,
       } = computeUnderwriting({ monthlyInflow, monthlyOutflow, volatilityScore, lowBalanceDays });
 
-      const creditScoreEstimate = computeCreditScore({
+      const scoreResult = computeCreditScoreWithEngine({
         avgMonthlyIncome: monthlyInflow,
         avgMonthlyExpenses: monthlyOutflow,
         volatilityScore,
         lowBalanceDays,
         topCustomerConcentration,
       });
+      const creditScoreEstimate = scoreResult.creditScore;
 
       res.json({
         success: true,
         simulated: true,
         disclaimer: 'This is a simulated demonstration offer for evaluation only, not a real loan offer.',
         underwritingId: `UND-${Date.now().toString(36).toUpperCase()}`,
+        scoringEngine: scoreResult.engine,
         metrics: {
           monthlyInflow,
           monthlyOutflow,
@@ -508,6 +512,7 @@ async function startServer() {
           topCustomerConcentration,
           volatilityScore,
           creditScoreEstimate,
+          scoringEngine: scoreResult.engine,
         },
       });
     } catch (err: unknown) {
@@ -600,18 +605,19 @@ async function startServer() {
       const totalInterest = Math.round(numericDisbursedAmount * (numericInterestRate / 100) * numericTenureMonths);
       const totalRepayable = numericDisbursedAmount + totalInterest;
 
-      // Real credit score computed from this borrower's actual underwriting
-      // metrics — falls back to a neutral mid-range estimate only if the
-      // client genuinely sent no analytics at all.
-      const creditScore = analytics
-        ? computeCreditScore({
-            avgMonthlyIncome: Number(analytics.avgMonthlyIncome) || numericDisbursedAmount / 1.75,
-            avgMonthlyExpenses: Number(analytics.avgMonthlyExpenses) || numericDisbursedAmount / 2.5,
-            volatilityScore: Number(analytics.volatilityScore) || 20,
-            lowBalanceDays: Number(analytics.lowBalanceDays) || 3,
-            topCustomerConcentration: Number(analytics.topCustomerConcentration) || 20,
+      // Use the same ML scorer as /api/parse-statement and /api/underwrite;
+      // fall back to neutral 620 only when the caller omits analytics.
+      const scoreResult = analytics
+        ? computeCreditScoreWithEngine({
+            avgMonthlyIncome: Number(analytics.avgMonthlyIncome ?? numericDisbursedAmount / 1.75),
+            avgMonthlyExpenses: Number(analytics.avgMonthlyExpenses ?? numericDisbursedAmount / 2.5),
+            volatilityScore: Number(analytics.volatilityScore ?? 20),
+            lowBalanceDays: Number(analytics.lowBalanceDays ?? 3),
+            topCustomerConcentration: Number(analytics.topCustomerConcentration ?? 20),
           })
-        : 620; // neutral, clearly-labeled default — not a fabricated "good" score
+        : null;
+      const creditScore = scoreResult ? scoreResult.creditScore : 620;
+      const scoringEngine = scoreResult ? scoreResult.engine : 'neutral-default';
 
       const effectiveMerchantId = merchantId || 'demo-merchant';
       const createdLoan = await dataRepo.createLoan(
@@ -654,6 +660,7 @@ async function startServer() {
           interestRateMonthly: createdLoan.interest_rate_monthly,
           tenureMonths: createdLoan.tenure_months,
           creditScore: createdLoan.credit_score,
+          scoringEngine,
           disbursedDate,
           status: 'ACTIVE',
           skimHistory: [],

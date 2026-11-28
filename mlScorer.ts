@@ -1,5 +1,5 @@
 // Trained ML credit scorer: logistic regression, weights loaded from
-// ml_weights.json (produced by train_credit_model.py). No native
+// ml_weights.json (produced by ml/train.py). No native
 // dependencies -- pure JS math, so it can never fail to install or run.
 //
 // IMPORTANT: trained on synthetic data structured around published

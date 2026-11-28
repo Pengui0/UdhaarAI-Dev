@@ -51,7 +51,7 @@ export const explainBodySchema = z.object({
 export const loanDisburseBodySchema = z.object({
   merchantName: z.string().trim().min(1).max(80).default('Merchant'),
   shopName: z.string().trim().min(1).max(120).default('Retail Shop'),
-  lenderName: z.string().trim().min(1).max(120).default('Northern Arc Capital'),
+  lenderName: z.string().trim().min(1).max(120).default('Partner lender (simulated)'),
   disbursedAmount: z.coerce.number().finite().gt(0).max(100_000_000).default(150000),
   tenureMonths: z.coerce.number().int().min(1).max(120).default(9),
   interestRateMonthly: z.coerce.number().finite().min(0).max(25).default(1.15),
