@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -10,9 +11,11 @@ import {
   computeAnalytics,
   computeCreditScore,
   computeCreditScoreWithEngine,
+  type ParsedAnalytics,
   type ParsedTxn,
 } from './statementParser';
 import { supabaseAdmin, getMerchantIdFromRequest } from './supabaseAdmin';
+import { createDataStoreRepository, type DataStoreMode } from './server/db';
 import { createLlmProvider, getLlmHealthInfo, type LlmProvider } from './server/llm';
 import { PollyTtsError, PollyTtsService } from './server/tts/pollyService';
 import {
@@ -66,36 +69,54 @@ function computeUnderwriting(params: {
 
 dotenv.config();
 
-// In-Memory Loan Store for session management
-interface StoredLoan {
-  id: string;
-  merchantName: string;
-  shopName: string;
-  lenderName: string;
-  disbursedAmount: number;
-  totalRepayable: number;
-  amountRepaid: number;
-  outstandingBalance: number;
-  skimPercentage: number;
-  interestRateMonthly: number;
-  tenureMonths: number;
-  creditScore: number;
-  disbursedDate: string;
-  status: 'ACTIVE' | 'CLOSED';
-  skimHistory: Array<{
-    id: string;
-    timestamp: string;
-    customerName: string;
-    customerVpa: string;
-    paymentAmount: number;
-    skimAmount: number;
-    netSettlement: number;
-    skimPercentage: number;
-    loanBalanceAfter: number;
-  }>;
+const ANON_COOKIE_NAME = 'udhaarai_sid';
+const ANON_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+function readCookie(req: Request, name: string): string | null {
+  const header = req.headers.cookie;
+  if (!header) return null;
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    if (key === name) {
+      return decodeURIComponent(part.slice(idx + 1).trim());
+    }
+  }
+  return null;
 }
 
-const activeLoansStore: Map<string, StoredLoan> = new Map();
+async function resolveMerchantContext(
+  req: Request,
+  res: Response,
+  storeMode: DataStoreMode
+): Promise<{ merchantId: string | null; ttlEpoch?: number; isAnonymous: boolean }> {
+  const authedId = await getMerchantIdFromRequest(req.headers.authorization);
+  if (authedId) {
+    return { merchantId: authedId, isAnonymous: false };
+  }
+
+  if (storeMode === 'dynamodb') {
+    const existing = readCookie(req, ANON_COOKIE_NAME);
+    const sid = existing && /^[a-zA-Z0-9_-]{16,64}$/.test(existing)
+      ? existing
+      : crypto.randomUUID();
+    if (sid !== existing) {
+      const isHttps = req.secure || req.get('x-forwarded-proto') === 'https';
+      res.setHeader(
+        'Set-Cookie',
+        `${ANON_COOKIE_NAME}=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${ANON_TTL_SECONDS}${isHttps ? '; Secure' : ''}`
+      );
+    }
+    return {
+      merchantId: `anon_${sid}`,
+      ttlEpoch: Math.floor(Date.now() / 1000) + ANON_TTL_SECONDS,
+      isAnonymous: true,
+    };
+  }
+
+  return { merchantId: null, isAnonymous: false };
+}
 
 function validateBody<T extends z.ZodTypeAny>(
   schema: T,
@@ -135,8 +156,33 @@ async function startServer() {
   app.use(express.json({ limit: '15mb' }));
 
   const { uploadLimiter, llmLimiter, speakLimiter } = createRouteRateLimiters();
+  const dataRepo = createDataStoreRepository({ supabaseAdmin });
   const llmProvider: LlmProvider = createLlmProvider();
   const pollyService = new PollyTtsService();
+
+  async function persistParsedStatement(
+    merchantId: string | null,
+    analytics: ParsedAnalytics,
+    creditScoreEstimate: number,
+    underwriting: ReturnType<typeof computeUnderwriting>,
+    transactions: ParsedTxn[],
+    ttlEpoch?: number
+  ) {
+    if (!merchantId) return null;
+    if (dataRepo.mode === 'memory') return null;
+
+    const reportRow = await dataRepo.saveCashflowReport(
+      merchantId,
+      analytics,
+      creditScoreEstimate,
+      underwriting,
+      ttlEpoch
+    );
+    if (reportRow) {
+      await dataRepo.saveTransactions(merchantId, reportRow.id, transactions, ttlEpoch);
+    }
+    return reportRow;
+  }
 
   async function enrichTransactionsWithLlm(transactions: ParsedTxn[], res: Response): Promise<ParsedTxn[]> {
     if (llmProvider.name === 'deterministic' || transactions.length === 0) {
@@ -168,15 +214,17 @@ async function startServer() {
       service: 'UdhaarAI Cashflow Underwriting Engine',
       version: '2.0.0',
       uptime: Math.round(process.uptime()),
+      dataStore: dataRepo.mode,
       llmProvider: llmHealth.activeProvider,
       integrations: {
         bedrock: llmHealth.bedrockConfigured,
         gemini: llmHealth.geminiConfigured,
         polly: pollyService.isConfigured(),
+        dynamodb: dataRepo.mode === 'dynamodb',
         supabaseAdmin: !!supabaseAdmin,
       },
       aiConfigured: llmHealth.activeProvider !== 'deterministic',
-      activeLoansCount: activeLoansStore.size,
+      activeLoansCount: dataRepo.getActiveLoansCount(),
       timestamp: new Date().toISOString(),
     });
   });
@@ -218,7 +266,7 @@ async function startServer() {
         return sendApiError(res, 413, 'PAYLOAD_TOO_LARGE', 'Statement exceeds the 10 MB upload limit.');
       }
 
-      const merchantId = await getMerchantIdFromRequest(req.headers.authorization);
+      const { merchantId, ttlEpoch } = await resolveMerchantContext(req, res, dataRepo.mode);
       const parsedTransactions = parseRawStatement(rawText);
       if (parsedTransactions.length < 5) {
         return sendApiError(
@@ -241,54 +289,14 @@ async function startServer() {
         lowBalanceDays: analytics.lowBalanceDays,
       });
 
-      let reportRow: any = null;
-      if (merchantId && supabaseAdmin) {
-        const { data, error: reportInsertError } = await supabaseAdmin
-          .from('cashflow_reports')
-          .insert({
-            merchant_id: merchantId,
-            avg_monthly_income: analytics.avgMonthlyIncome,
-            avg_monthly_expenses: analytics.avgMonthlyExpenses,
-            volatility_score: analytics.volatilityScore,
-            volatility_label: analytics.volatilityLabel,
-            low_balance_days: analytics.lowBalanceDays,
-            top_customer_concentration: analytics.topCustomerConcentration,
-            top_customer_name: analytics.topCustomerName,
-            daily_txn_count: analytics.dailyTxnCount,
-            months_covered: analytics.monthsCovered,
-            credit_score: creditScoreEstimate,
-            monthly_data: analytics.monthlyData,
-            eligible_amount: underwriting.eligibleAmount,
-            interest_rate: underwriting.interestRateMonthly,
-            tenure_months: underwriting.recommendedTenureMonths,
-            skim_rate_percent: underwriting.recommendedSkimRate,
-          })
-          .select('*')
-          .single();
-        reportRow = data;
-
-        if (reportInsertError) {
-          console.error('CASHFLOW_REPORTS INSERT ERROR:', reportInsertError.message, reportInsertError.details, reportInsertError.hint);
-        }
-
-        if (reportRow) {
-          const { error: txnInsertError } = await supabaseAdmin.from('transactions').insert(
-            transactions.map((t) => ({
-              merchant_id: merchantId,
-              report_id: reportRow.id,
-              txn_date: t.date,
-              direction: t.direction,
-              amount: t.amount,
-              memo: t.memo,
-              counterparty: t.counterparty,
-              category: t.category,
-            }))
-          );
-          if (txnInsertError) {
-            console.error('TRANSACTIONS INSERT ERROR:', txnInsertError.message);
-          }
-        }
-      }
+      const reportRow = await persistParsedStatement(
+        merchantId,
+        analytics,
+        creditScoreEstimate,
+        underwriting,
+        transactions,
+        ttlEpoch
+      );
 
       res.json({
         success: true,
@@ -332,7 +340,7 @@ async function startServer() {
         return sendApiError(res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'The uploaded file is not a valid PDF.');
       }
 
-      const merchantId = await getMerchantIdFromRequest(req.headers.authorization);
+      const { merchantId, ttlEpoch } = await resolveMerchantContext(req, res, dataRepo.mode);
       parser = new PDFParse({ data: pdfBytes });
       const extraction = await parser.getText();
       const parsedTransactions = parsePdfStatementText(extraction.text);
@@ -357,54 +365,14 @@ async function startServer() {
         lowBalanceDays: analytics.lowBalanceDays,
       });
 
-      let reportRow: any = null;
-      if (merchantId && supabaseAdmin) {
-        const { data, error: reportInsertError } = await supabaseAdmin
-          .from('cashflow_reports')
-          .insert({
-            merchant_id: merchantId,
-            avg_monthly_income: analytics.avgMonthlyIncome,
-            avg_monthly_expenses: analytics.avgMonthlyExpenses,
-            volatility_score: Math.round(analytics.volatilityScore),
-            volatility_label: analytics.volatilityLabel,
-            low_balance_days: analytics.lowBalanceDays,
-            top_customer_concentration: Math.round(analytics.topCustomerConcentration),
-            top_customer_name: analytics.topCustomerName,
-            daily_txn_count: Math.round(analytics.dailyTxnCount),
-            months_covered: analytics.monthsCovered,
-            credit_score: creditScoreEstimate,
-            monthly_data: analytics.monthlyData,
-            eligible_amount: underwriting.eligibleAmount,
-            interest_rate: underwriting.interestRateMonthly,
-            tenure_months: underwriting.recommendedTenureMonths,
-            skim_rate_percent: underwriting.recommendedSkimRate,
-          })
-          .select('*')
-          .single();
-        reportRow = data;
-
-        if (reportInsertError) {
-          console.error('CASHFLOW_REPORTS INSERT ERROR:', reportInsertError.message, reportInsertError.details, reportInsertError.hint);
-        }
-
-        if (reportRow) {
-          const { error: txnInsertError } = await supabaseAdmin.from('transactions').insert(
-            transactions.map((t) => ({
-              merchant_id: merchantId,
-              report_id: reportRow.id,
-              txn_date: t.date,
-              direction: t.direction,
-              amount: t.amount,
-              memo: t.memo,
-              counterparty: t.counterparty,
-              category: t.category,
-            }))
-          );
-          if (txnInsertError) {
-            console.error('TRANSACTIONS INSERT ERROR:', txnInsertError.message);
-          }
-        }
-      }
+      const reportRow = await persistParsedStatement(
+        merchantId,
+        analytics,
+        creditScoreEstimate,
+        underwriting,
+        transactions,
+        ttlEpoch
+      );
 
       return res.json({
         success: true,
@@ -429,24 +397,15 @@ async function startServer() {
     }
   });
 
-  // 2C. FETCH LAST SAVED REPORT + ACTIVE LOAN FOR THIS MERCHANT (for auto-reload on login)
+  // 2C. FETCH LAST SAVED REPORT + ACTIVE LOAN FOR THIS MERCHANT (for auto-reload on login or DynamoDB anonymous session)
   app.get('/api/my-latest-report', async (req, res, next) => {
     try {
-      const merchantId = await getMerchantIdFromRequest(req.headers.authorization);
-      if (!merchantId || !supabaseAdmin) {
-        return res.json({ success: true, report: null, loan: null });
+      const { merchantId } = await resolveMerchantContext(req, res, dataRepo.mode);
+      if (!merchantId || dataRepo.mode === 'memory') {
+        return res.json({ success: true, report: null, loan: null, skimEvents: [] });
       }
 
-      const { data: reportRow, error: reportFetchError } = await supabaseAdmin
-        .from('cashflow_reports')
-        .select('*')
-        .eq('merchant_id', merchantId)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (reportFetchError) {
-        console.error('MY_LATEST_REPORT FETCH ERROR:', reportFetchError.message);
-      }
+      const reportRow = await dataRepo.getLatestCashflowReport(merchantId);
 
       // Professional migration path for reports created before underwriting
       // fields existed: calculate from the merchant's saved cashflow, then
@@ -459,65 +418,37 @@ async function startServer() {
           lowBalanceDays: Number(reportRow.low_balance_days) || 0,
         });
         if (Number(reportRow.avg_monthly_income) > 0) {
-          const { data: refreshedReport } = await supabaseAdmin
-            .from('cashflow_reports')
-            .update({
-              eligible_amount: underwriting.eligibleAmount,
-              interest_rate: underwriting.interestRateMonthly,
-              tenure_months: underwriting.recommendedTenureMonths,
-              skim_rate_percent: underwriting.recommendedSkimRate,
-            })
-            .eq('id', reportRow.id)
-            .select('*')
-            .single();
+          const refreshedReport = await dataRepo.updateCashflowReportOffer(merchantId, reportRow.id, underwriting);
           if (refreshedReport) Object.assign(reportRow, refreshedReport);
         }
       }
 
-      const { data: loanRow, error: loanFetchError } = await supabaseAdmin
-        .from('loans')
-        .select('*')
-        .eq('merchant_id', merchantId)
-        .eq('status', 'ACTIVE')
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (loanFetchError) {
-        console.error('MY_LATEST_LOAN FETCH ERROR:', loanFetchError.message);
-      }
-
-      const { data: skimRows, error: skimFetchError } = loanRow
-        ? await supabaseAdmin
-            .from('skim_events')
-            .select('*')
-            .eq('loan_id', loanRow.id)
-            .order('created_at', { ascending: false })
-            .limit(100)
-        : { data: [], error: null };
-      if (skimFetchError) {
-        console.error('MY_LATEST_SKIM FETCH ERROR:', skimFetchError.message);
-      }
+      const loanRow = await dataRepo.getActiveLoan(merchantId);
+      const skimRows = loanRow
+        ? await dataRepo.listSkimEvents(merchantId, loanRow.id, 100)
+        : [];
 
       // The ledger is the audit trail. Reconcile legacy rows whose aggregate
       // loan columns were not updated correctly, so a refresh cannot erase
       // repayments that are already recorded as skim events.
-      if (loanRow && skimRows && skimRows.length > 0) {
+      if (loanRow && skimRows.length > 0) {
         const ledgerRepaid = skimRows.reduce((sum, event) => sum + (Number(event.skim_amount) || 0), 0);
         const recordedRepaid = Number(loanRow.amount_repaid) || 0;
         if (ledgerRepaid > recordedRepaid) {
           const outstandingBalance = Math.max(0, Number(loanRow.total_repayable) - ledgerRepaid);
           const status = outstandingBalance <= 0 ? 'CLOSED' : 'ACTIVE';
-          await supabaseAdmin
-            .from('loans')
-            .update({ amount_repaid: ledgerRepaid, outstanding_balance: outstandingBalance, status })
-            .eq('id', loanRow.id);
+          await dataRepo.updateLoanBalance(merchantId, loanRow.id, {
+            amount_repaid: ledgerRepaid,
+            outstanding_balance: outstandingBalance,
+            status,
+          });
           loanRow.amount_repaid = ledgerRepaid;
           loanRow.outstanding_balance = outstandingBalance;
           loanRow.status = status;
         }
       }
 
-      res.json({ success: true, report: reportRow || null, loan: loanRow || null, skimEvents: skimRows || [] });
+      res.json({ success: true, report: reportRow || null, loan: loanRow || null, skimEvents: skimRows });
     } catch (err: unknown) {
       next(err);
     }
@@ -647,8 +578,8 @@ async function startServer() {
   // 4. LOAN DISBURSAL & FACILITY CREATION
   app.post('/api/loan/disburse', async (req, res, next) => {
     try {
-      const merchantId = await getMerchantIdFromRequest(req.headers.authorization);
-      if (supabaseAdmin && !merchantId) {
+      const { merchantId, ttlEpoch } = await resolveMerchantContext(req, res, dataRepo.mode);
+      if (dataRepo.mode === 'supabase' && !merchantId) {
         return sendApiError(res, 401, 'UNAUTHORIZED', 'Sign in is required to create a loan.');
       }
 
@@ -668,7 +599,6 @@ async function startServer() {
 
       const totalInterest = Math.round(numericDisbursedAmount * (numericInterestRate / 100) * numericTenureMonths);
       const totalRepayable = numericDisbursedAmount + totalInterest;
-      const loanId = `LN-${Date.now().toString(36).toUpperCase()}`;
 
       // Real credit score computed from this borrower's actual underwriting
       // metrics — falls back to a neutral mid-range estimate only if the
@@ -683,58 +613,52 @@ async function startServer() {
           })
         : 620; // neutral, clearly-labeled default — not a fabricated "good" score
 
-      const newLoan: StoredLoan = {
-        id: loanId,
-        merchantName,
-        shopName,
-        lenderName,
-        disbursedAmount: numericDisbursedAmount,
-        totalRepayable,
-        amountRepaid: 0,
-        outstandingBalance: totalRepayable,
-        skimPercentage: numericSkimPercentage,
-        interestRateMonthly: numericInterestRate,
-        tenureMonths: numericTenureMonths,
-        creditScore,
-        disbursedDate: new Date().toLocaleDateString('en-IN', {
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-        }),
-        status: 'ACTIVE',
-        skimHistory: [],
-      };
+      const effectiveMerchantId = merchantId || 'demo-merchant';
+      const createdLoan = await dataRepo.createLoan(
+        effectiveMerchantId,
+        {
+          merchant_name: merchantName,
+          shop_name: shopName,
+          lender_name: lenderName,
+          disbursed_amount: numericDisbursedAmount,
+          total_repayable: totalRepayable,
+          amount_repaid: 0,
+          outstanding_balance: totalRepayable,
+          interest_rate_monthly: numericInterestRate,
+          skim_percentage: numericSkimPercentage,
+          tenure_months: numericTenureMonths,
+          credit_score: creditScore,
+          status: 'ACTIVE',
+        },
+        ttlEpoch
+      );
 
-      activeLoansStore.set(loanId, newLoan);
-
-      let dbLoanId: string | null = null;
-      if (merchantId && supabaseAdmin) {
-        const { data: loanRow, error: loanInsertError } = await supabaseAdmin
-          .from('loans')
-          .insert({
-            merchant_id: merchantId,
-            lender_name: newLoan.lenderName,
-            disbursed_amount: numericDisbursedAmount,
-            total_repayable: totalRepayable,
-            amount_repaid: 0,
-            outstanding_balance: totalRepayable,
-            interest_rate_monthly: numericInterestRate,
-            skim_percentage: numericSkimPercentage,
-            tenure_months: numericTenureMonths,
-            credit_score: creditScore,
-            status: 'ACTIVE',
-          })
-          .select('id')
-          .single();
-        if (loanInsertError) {
-          appLogger.error({ reqId: res.locals.reqId, err: loanInsertError.message }, 'LOAN INSERT ERROR');
-        }
-        dbLoanId = loanRow?.id ?? null;
-      }
+      const disbursedDate = new Date(createdLoan.created_at).toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
 
       res.json({
         success: true,
-        loan: { ...newLoan, dbLoanId },
+        loan: {
+          id: createdLoan.id,
+          merchantName,
+          shopName,
+          lenderName: createdLoan.lender_name,
+          disbursedAmount: createdLoan.disbursed_amount,
+          totalRepayable: createdLoan.total_repayable,
+          amountRepaid: createdLoan.amount_repaid,
+          outstandingBalance: createdLoan.outstanding_balance,
+          skimPercentage: createdLoan.skim_percentage,
+          interestRateMonthly: createdLoan.interest_rate_monthly,
+          tenureMonths: createdLoan.tenure_months,
+          creditScore: createdLoan.credit_score,
+          disbursedDate,
+          status: 'ACTIVE',
+          skimHistory: [],
+          dbLoanId: dataRepo.mode === 'memory' ? null : createdLoan.id,
+        },
       });
     } catch (err: unknown) {
       next(err);
@@ -757,123 +681,75 @@ async function startServer() {
         repaymentType,
       } = body;
 
+      const { merchantId, ttlEpoch } = await resolveMerchantContext(req, res, dataRepo.mode);
+      if (dataRepo.mode === 'supabase' && !merchantId) {
+        return sendApiError(res, 401, 'UNAUTHORIZED', 'Sign in is required to record a repayment.');
+      }
+
+      const targetLoanId = dbLoanId || loanId;
+      if (!targetLoanId) {
+        return sendApiError(res, 404, 'LOAN_NOT_FOUND', 'Active loan was not found.');
+      }
+
+      const effectiveMerchantId = merchantId || 'demo-merchant';
+      const loanRow = await dataRepo.getLoanById(effectiveMerchantId, targetLoanId);
+      if (!loanRow) {
+        return sendApiError(res, 404, 'LOAN_NOT_FOUND', 'Active loan was not found.');
+      }
+
+      if (loanRow.status === 'CLOSED' || Number(loanRow.outstanding_balance) <= 0) {
+        return sendApiError(res, 400, 'LOAN_SETTLED', 'Loan is already settled.');
+      }
+
       const receivedAmount = Math.round(incomingAmount * 100) / 100;
       const isDirectRepayment = repaymentType === 'DIRECT_REPAYMENT';
       const appliedSkimRate = isDirectRepayment ? 100 : skimRatePercent;
       const skimAmount = Math.round(receivedAmount * (appliedSkimRate / 100) * 100) / 100;
       const netMerchantSettled = Math.round((receivedAmount - skimAmount) * 100) / 100;
 
-      const stored = loanId ? activeLoansStore.get(loanId) : null;
-      let newBalance = 0;
-      let skimEvent: any = null;
-      let repaymentState: { amountRepaid: number; outstandingBalance: number; status: 'ACTIVE' | 'SETTLED' } | null = null;
+      const newAmountRepaid = Math.round((Number(loanRow.amount_repaid) + skimAmount) * 100) / 100;
+      const newOutstanding = Math.max(0, Math.round((Number(loanRow.total_repayable) - newAmountRepaid) * 100) / 100);
+      const nextStatus: 'ACTIVE' | 'CLOSED' = newOutstanding <= 0 ? 'CLOSED' : 'ACTIVE';
 
-      if (stored) {
-        if (stored.status === 'CLOSED' || stored.outstandingBalance <= 0) {
-          return sendApiError(res, 400, 'LOAN_SETTLED', 'Loan is already settled.');
-        }
-        stored.amountRepaid = Math.round((stored.amountRepaid + skimAmount) * 100) / 100;
-        stored.outstandingBalance = Math.max(0, Math.round((stored.totalRepayable - stored.amountRepaid) * 100) / 100);
-        if (stored.outstandingBalance <= 0) {
-          stored.status = 'CLOSED';
-        }
-        newBalance = stored.outstandingBalance;
+      await dataRepo.updateLoanBalance(effectiveMerchantId, loanRow.id, {
+        amount_repaid: newAmountRepaid,
+        outstanding_balance: newOutstanding,
+        status: nextStatus,
+      });
 
-        skimEvent = {
-          id: `SKM-${Date.now().toString(36).toUpperCase()}`,
-          timestamp: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
-          customerName,
-          customerVpa,
-          paymentAmount: receivedAmount,
-          skimAmount,
-          netSettlement: netMerchantSettled,
-          skimPercentage: appliedSkimRate,
-          loanBalanceAfter: newBalance,
-          repaymentType: isDirectRepayment ? 'DIRECT_REPAYMENT' : 'AUTO_SKIM',
-        };
+      const savedEvent = await dataRepo.addSkimEvent(
+        effectiveMerchantId,
+        loanRow.id,
+        {
+          customer_name: customerName,
+          customer_vpa: customerVpa,
+          payment_amount: receivedAmount,
+          skim_amount: skimAmount,
+          net_settlement: netMerchantSettled,
+          skim_percentage: appliedSkimRate,
+          loan_balance_after: newOutstanding,
+          repayment_type: isDirectRepayment ? 'DIRECT_REPAYMENT' : 'AUTO_SKIM',
+        },
+        ttlEpoch
+      );
 
-        stored.skimHistory.unshift(skimEvent);
-        repaymentState = {
-          amountRepaid: stored.amountRepaid,
-          outstandingBalance: stored.outstandingBalance,
-          status: stored.outstandingBalance <= 0 ? 'SETTLED' : 'ACTIVE',
-        };
-      }
-
-      if (dbLoanId && supabaseAdmin) {
-        const merchantId = await getMerchantIdFromRequest(req.headers.authorization);
-        if (!merchantId) {
-          return sendApiError(res, 401, 'UNAUTHORIZED', 'Sign in is required to record a repayment.');
-        }
-        const { data: loanRow, error: loanFetchError } = await supabaseAdmin
-          .from('loans')
-          .select('amount_repaid, total_repayable, outstanding_balance, status')
-          .eq('id', dbLoanId)
-          .eq('merchant_id', merchantId)
-          .single();
-        if (loanFetchError) {
-          appLogger.error({ reqId: res.locals.reqId, err: loanFetchError.message }, 'REPAYMENT LOAN FETCH ERROR');
-        }
-
-        if (loanRow) {
-          if (loanRow.status === 'CLOSED' || Number(loanRow.outstanding_balance) <= 0) {
-            return sendApiError(res, 400, 'LOAN_SETTLED', 'Loan is already settled.');
-          }
-          const newAmountRepaid = Math.round((Number(loanRow.amount_repaid) + skimAmount) * 100) / 100;
-          const newOutstanding = Math.max(0, Math.round((Number(loanRow.total_repayable) - newAmountRepaid) * 100) / 100);
-
-          const nextStatus = newOutstanding <= 0 ? 'CLOSED' : 'ACTIVE';
-          const { error: loanUpdateError } = await supabaseAdmin
-            .from('loans')
-            .update({
-              amount_repaid: newAmountRepaid,
-              outstanding_balance: newOutstanding,
-              status: nextStatus,
-            })
-            .eq('id', dbLoanId);
-          if (loanUpdateError) {
-            appLogger.error({ reqId: res.locals.reqId, err: loanUpdateError.message }, 'REPAYMENT LOAN UPDATE ERROR');
-          }
-
-          const { data: eventRow, error: eventInsertError } = await supabaseAdmin.from('skim_events').insert({
-            loan_id: dbLoanId,
-            customer_name: customerName,
-            customer_vpa: customerVpa,
-            payment_amount: receivedAmount,
-            skim_amount: skimAmount,
-            net_settlement: netMerchantSettled,
-            skim_percentage: appliedSkimRate,
-            loan_balance_after: newOutstanding,
-          }).select('*').single();
-          if (eventInsertError) {
-            appLogger.error({ reqId: res.locals.reqId, err: eventInsertError.message }, 'REPAYMENT SKIM EVENT INSERT ERROR');
-          }
-          newBalance = newOutstanding;
-          repaymentState = {
-            amountRepaid: newAmountRepaid,
-            outstandingBalance: newOutstanding,
-            status: newOutstanding <= 0 ? 'SETTLED' : 'ACTIVE',
-          };
-          skimEvent = {
-            id: eventRow?.id || `SKM-${Date.now().toString(36).toUpperCase()}`,
-            timestamp: eventRow?.created_at
-              ? new Date(eventRow.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-              : new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
-            customerName: eventRow?.customer_name || customerName,
-            customerVpa: eventRow?.customer_vpa || customerVpa,
-            paymentAmount: Number(eventRow?.payment_amount ?? receivedAmount),
-            skimAmount: Number(eventRow?.skim_amount ?? skimAmount),
-            netSettlement: Number(eventRow?.net_settlement ?? netMerchantSettled),
-            skimPercentage: Number(eventRow?.skim_percentage ?? appliedSkimRate),
-            loanBalanceAfter: Number(eventRow?.loan_balance_after ?? newOutstanding),
-            repaymentType: isDirectRepayment ? 'DIRECT_REPAYMENT' : 'AUTO_SKIM',
-          };
-        }
-      }
-
-      if (!skimEvent || !repaymentState) {
-        return sendApiError(res, 404, 'LOAN_NOT_FOUND', 'Active loan was not found.');
-      }
+      const skimEvent = {
+        id: savedEvent.id,
+        timestamp: new Date(savedEvent.created_at).toLocaleString('en-IN', {
+          day: 'numeric',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+        customerName: savedEvent.customer_name,
+        customerVpa: savedEvent.customer_vpa,
+        paymentAmount: Number(savedEvent.payment_amount),
+        skimAmount: Number(savedEvent.skim_amount),
+        netSettlement: Number(savedEvent.net_settlement),
+        skimPercentage: Number(savedEvent.skim_percentage),
+        loanBalanceAfter: Number(savedEvent.loan_balance_after),
+        repaymentType: savedEvent.repayment_type || (isDirectRepayment ? 'DIRECT_REPAYMENT' : 'AUTO_SKIM'),
+      };
 
       res.json({
         success: true,
@@ -884,10 +760,14 @@ async function startServer() {
           autoSkimDeduction: skimAmount,
           netMerchantBankSettled: netMerchantSettled,
           skimRatePercent: appliedSkimRate,
-          loanBalanceAfter: newBalance,
+          loanBalanceAfter: newOutstanding,
         },
         skimEvent,
-        loan: repaymentState,
+        loan: {
+          amountRepaid: newAmountRepaid,
+          outstandingBalance: newOutstanding,
+          status: nextStatus === 'CLOSED' ? 'SETTLED' : 'ACTIVE',
+        },
       });
     } catch (err: unknown) {
       next(err);
