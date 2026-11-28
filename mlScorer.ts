@@ -24,7 +24,13 @@ let cachedWeights: MlWeights | null = null;
 
 function loadWeights(): MlWeights {
   if (cachedWeights) return cachedWeights;
-  const weightsPath = path.join(process.cwd(), 'ml_weights.json');
+  const candidateDirs = [
+    ...(typeof __dirname === 'string' ? [__dirname, path.resolve(__dirname, '..')] : []),
+    process.cwd(),
+  ];
+  const weightsPath =
+    candidateDirs.map((dir) => path.join(dir, 'ml_weights.json')).find((p) => fs.existsSync(p)) ||
+    path.join(process.cwd(), 'ml_weights.json');
   const raw = fs.readFileSync(weightsPath, 'utf-8');
   cachedWeights = JSON.parse(raw) as MlWeights;
   return cachedWeights;

@@ -2,21 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { LENDING_PARTNERS } from '../data/mockData';
 import {
-  ShieldCheck,
-  CheckCircle2,
-  Percent,
-  Calendar,
-  Zap,
   ArrowRight,
   Sparkles,
-  Info,
   ChevronDown,
-  ChevronUp,
   Building2,
-  Lock,
-  QrCode,
-  FileCheck2,
-  Coins,
   Umbrella,
 } from 'lucide-react';
 import { CashflowReportData, ActiveLoan } from '../types';
@@ -57,7 +46,6 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
   const skimPercentage = report.skimRatePercent ?? 0;
   const avgDailyIncome = Math.round(report.avgMonthlyIncome / 30);
   const estDailySkim = Math.round(avgDailyIncome * (skimPercentage / 100));
-  const estDaysToRepay = Math.round(totalRepayable / estDailySkim);
 
   const handleApply = async () => {
     setIsApplying(true);

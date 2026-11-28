@@ -1,5 +1,4 @@
 import { LanguageInfo, MerchantPersona } from '../types';
-import { ActiveLoan } from '../types';
 export const SUPPORTED_LANGUAGES: LanguageInfo[] = [
   { code: 'en', name: 'English', nativeName: 'English', flag: '🇮🇳', greeting: 'Welcome' },
   { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', flag: '🇮🇳', greeting: 'नमस्ते' },
@@ -365,28 +364,6 @@ export const LENDING_PARTNERS = [
   { name: 'Tata Capital Financial', rating: '4.8 ★', rbiReg: 'RBI Reg: B-13.00392', logo: '🏢' },
   { name: 'DMI Finance Private Ltd', rating: '4.8 ★', rbiReg: 'RBI Reg: N-14.03211', logo: '🏦' },
 ];
-
-export const MOCK_ACTIVE_LOAN: ActiveLoan = {
-  id: 'LN-DEMO-882',
-  lenderName: 'Northern Arc Capital',
-  lenderLogo: '🏛️',
-  disbursedAmount: 150000,
-  totalRepayable: 165000,
-  amountRepaid: 62700,
-  outstandingBalance: 108000,
-  interestRateMonthly: 1.15,
-  skimPercentage: 6.0,
-  tenureMonths: 9,
-  disbursedDate: '12 Feb 2026',
-  status: 'ACTIVE',
-  skimHistory: [
-    { id: 'SKM-101', timestamp: 'Today, 08:30 AM', customerName: 'Rahul S.', customerVpa: 'rahul@okaxis', paymentAmount: 850, skimAmount: 51, netSettlement: 799, skimPercentage: 6, loanBalanceAfter: 92949 },
-    { id: 'SKM-102', timestamp: 'Yesterday, 06:15 PM', customerName: 'Vikas K.', customerVpa: 'vikas@ybl', paymentAmount: 420, skimAmount: 25.2, netSettlement: 394.8, skimPercentage: 6, loanBalanceAfter: 93000 },
-  ],
-  creditScore: 785,
-  creditScoreChange: 35,
-  nextUnlockAmount: 250000,
-};
 
 export const BACKEND_ARCHITECTURE_SPEC = {
   title: 'UdhaarAI Backend System Architecture & API Pipeline',

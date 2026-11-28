@@ -2,14 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Volume2,
-  VolumeX,
   ArrowRight,
   TrendingUp,
   AlertTriangle,
   ChevronDown,
   Receipt,
-  Sparkles,
-  Info,
   CheckCircle2,
 } from 'lucide-react';
 import {
@@ -21,7 +18,7 @@ import {
   Tooltip,
   CartesianGrid,
 } from 'recharts';
-import { CashflowReportData, LanguageCode, UPITransaction } from '../types';
+import { CashflowReportData, LanguageCode } from '../types';
 import { apiService, buildDataDerivedExplanation } from '../services/api';
 import { SUPPORTED_LANGUAGES } from '../data/mockData';
 
@@ -61,8 +58,7 @@ export const CashflowReportScreen: React.FC<CashflowReportScreenProps> = ({
         selectedLanguage,
         () => setIsPlayingAudio(true),
         () => setIsPlayingAudio(false),
-        () => setIsPlayingAudio(false),
-        buildDataDerivedExplanation(report, 'en').audioTranscript
+        () => setIsPlayingAudio(false)
       );
     }
   };

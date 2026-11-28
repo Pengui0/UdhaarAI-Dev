@@ -1,30 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  ShieldCheck,
   CheckCircle2,
-  Percent,
-  QrCode,
-  ArrowRight,
   Sparkles,
-  TrendingUp,
   Coins,
-  CreditCard,
-  Building2,
-  Calendar,
-  Clock,
-  ArrowDownLeft,
-  ArrowUpRight,
   Zap,
   Volume2,
   VolumeX,
   Radio,
-  Play,
   Pause,
 } from 'lucide-react';
 import { ActiveLoan, SkimEvent, LanguageCode } from '../types';
 import { apiService } from '../services/api';
-import { SoundboxAudioService } from '../services/soundboxAudio';
 
 interface RepaymentDashboardProps {
   darkMode: boolean;
@@ -42,7 +29,7 @@ export const RepaymentDashboard: React.FC<RepaymentDashboardProps> = ({
   const [incomingAmount, setIncomingAmount] = useState('500');
   const [paymentMode, setPaymentMode] = useState<'AUTO_SKIM' | 'DIRECT_REPAYMENT'>('AUTO_SKIM');
   const [customerName, setCustomerName] = useState('Anand Kumar');
-  const [customerVpa, setCustomerVpa] = useState('anand@okhdfcbank');
+  const [customerVpa] = useState('anand@okhdfcbank');
   const [isSimulating, setIsSimulating] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [lastSkimEvent, setLastSkimEvent] = useState<SkimEvent | null>(null);
@@ -50,6 +37,9 @@ export const RepaymentDashboard: React.FC<RepaymentDashboardProps> = ({
   const [isLiveStreamRunning, setIsLiveStreamRunning] = useState(false);
 
   const liveStreamIntervalRef = useRef<any>(null);
+  const inFlightRef = useRef(false);
+  const activeLoanRef = useRef(activeLoan);
+  activeLoanRef.current = activeLoan;
 
   const totalRepayable = Number(activeLoan.totalRepayable) || 0;
   const amountRepaid = Number(activeLoan.amountRepaid) || 0;
@@ -59,38 +49,41 @@ export const RepaymentDashboard: React.FC<RepaymentDashboardProps> = ({
   const percentRepaidLabel = rawPercentRepaid > 0 && rawPercentRepaid < 0.1 ? '<0.1' : rawPercentRepaid.toFixed(1);
 
   const processPayment = async (amt: number, cName: string, cVpa: string) => {
+    if (inFlightRef.current) return;
+    const currentLoan = activeLoanRef.current;
+    inFlightRef.current = true;
     setIsSimulating(true);
     setPaymentError(null);
     try {
       const result = await apiService.processSkimPayment(
-      activeLoan.id,
-      cName || 'Customer QR',
-      cVpa || 'customer@upi',
-      amt,
-      paymentMode === 'DIRECT_REPAYMENT' ? 100 : activeLoan.skimPercentage,
-      activeLoan.outstandingBalance,
-      soundboxAudioEnabled,
-      selectedLanguage,
-      activeLoan.dbLoanId,
-      paymentMode,
-    );
+        currentLoan.id,
+        cName || 'Customer QR',
+        cVpa || 'customer@upi',
+        amt,
+        paymentMode === 'DIRECT_REPAYMENT' ? 100 : currentLoan.skimPercentage,
+        soundboxAudioEnabled,
+        selectedLanguage,
+        currentLoan.dbLoanId,
+        paymentMode
+      );
 
       const { skimEvent } = result;
 
       const updatedLoan: ActiveLoan = {
-      ...activeLoan,
-      amountRepaid: Number(result.loan.amountRepaid),
-      outstandingBalance: Number(result.loan.outstandingBalance),
-      status: result.loan.status,
-      creditScore: activeLoan.creditScore,
-      skimHistory: [skimEvent, ...activeLoan.skimHistory],
-    };
+        ...currentLoan,
+        amountRepaid: Number(result.loan.amountRepaid),
+        outstandingBalance: Number(result.loan.outstandingBalance),
+        status: result.loan.status,
+        creditScore: currentLoan.creditScore,
+        skimHistory: [skimEvent, ...currentLoan.skimHistory],
+      };
 
       onUpdateLoan(updatedLoan);
       setLastSkimEvent(skimEvent);
     } catch (error: any) {
       setPaymentError(error?.message || 'Payment could not be recorded.');
     } finally {
+      inFlightRef.current = false;
       setIsSimulating(false);
     }
   };
@@ -108,21 +101,22 @@ export const RepaymentDashboard: React.FC<RepaymentDashboardProps> = ({
   useEffect(() => {
     if (isLiveStreamRunning) {
       liveStreamIntervalRef.current = setInterval(async () => {
+        if (inFlightRef.current) return;
         const tx = await apiService.fetchRandomTransaction();
         await processPayment(tx.amt, tx.name, tx.vpa);
       }, 4500);
-    } else {
-      if (liveStreamIntervalRef.current) {
-        clearInterval(liveStreamIntervalRef.current);
-      }
+    } else if (liveStreamIntervalRef.current) {
+      clearInterval(liveStreamIntervalRef.current);
+      liveStreamIntervalRef.current = null;
     }
 
     return () => {
       if (liveStreamIntervalRef.current) {
         clearInterval(liveStreamIntervalRef.current);
+        liveStreamIntervalRef.current = null;
       }
     };
-  }, [isLiveStreamRunning, activeLoan, soundboxAudioEnabled, selectedLanguage]);
+  }, [isLiveStreamRunning, soundboxAudioEnabled, selectedLanguage, paymentMode]);
 
   return (
     <div className="relative z-10 max-w-xl md:max-w-2xl lg:max-w-4xl mx-auto px-4 md:px-6 pt-2 pb-28 space-y-4 sm:space-y-5">

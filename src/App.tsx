@@ -1,23 +1,8 @@
-export interface AuthMerchant {
-  id: string;
-  email: string;
-  name: string;
-  shopName: string;
-  category: string;
-  city: string;
-  state: string;
-  vpa: string;
-  qrProvider: string;
-  establishedYear: number;
-  avatar: string;
-  accentColor: string;
-}
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { LogOut } from 'lucide-react';
 import { Navbar } from './components/Navbar';
 import { BackgroundMesh } from './components/BackgroundMesh';
-import { OnboardingScreen } from './components/OnboardingScreen';
 import { UploadScreen } from './components/UploadScreen';
 import { CashflowReportScreen } from './components/CashflowReportScreen';
 import { LoanOfferScreen } from './components/LoanOfferScreen';
@@ -27,7 +12,6 @@ import { AppScreen, LanguageCode, MerchantPersona, CashflowReportData, ActiveLoa
 import { MERCHANT_PERSONAS } from './data/mockData';
 import { apiService } from './services/api';
 import { useAuth } from './hooks/useAuth';
-import { isSupabaseConfigured } from './lib/supabaseClient';
 import { EditProfileModal } from './components/EditProfileModal';
 import { AuthPage } from './pages/AuthPage';
 
@@ -218,16 +202,6 @@ export default function App() {
       .finally(() => setIsLoadingReport(false));
   }, [analysisInput, hasAnalysis, selectedLanguage, selectedPersona.id]);
 
-  const handleQuickDemo = (personaId: string) => {
-    loadedFromServerRef.current = false;
-    const persona = MERCHANT_PERSONAS.find((p) => p.id === personaId) || MERCHANT_PERSONAS[0];
-    setSelectedPersona(persona);
-    setAnalysisInput(null);
-    setHasAnalysis(true);
-    setIsLoadingReport(true);
-    setCurrentScreen('cashflow');
-  };
-
   const handleAnalysisComplete = (customData?: Partial<MerchantPersona>) => {
     loadedFromServerRef.current = false;
     setAnalysisInput(customData || null);
@@ -239,17 +213,6 @@ export default function App() {
   const handleLoanApproved = (loan: ActiveLoan) => {
     setActiveLoan(loan);
     setCurrentScreen('repayment');
-  };
-
-  const handleResetDemo = () => {
-    setSelectedPersona(MERCHANT_PERSONAS[0]);
-    setActiveLoan(null);
-    setAnalysisInput(null);
-    setHasAnalysis(false);
-    setCurrentScreen('upload');
-    if (!isSupabaseConfigured && merchant) {
-      localStorage.removeItem(`udhaarai-state:${merchant.id}`);
-    }
   };
 
   if (authLoading) {
@@ -287,7 +250,6 @@ export default function App() {
         onOpenArchitecture={() => setIsArchitectureOpen(true)}
         onSignOut={signOut}
         onOpenEditProfile={() => setIsEditProfileOpen(true)}
-        merchantName={selectedPersona ? `${selectedPersona.shopName} (${selectedPersona.name})` : undefined}
         merchant={merchant}
       />
 
@@ -342,25 +304,6 @@ export default function App() {
 
       <main className="relative z-10 flex flex-1 flex-col">
         <AnimatePresence mode="wait">
-          {currentScreen === 'onboarding' && (
-            <motion.div
-              key="onboarding"
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -15 }}
-              transition={{ duration: 0.25 }}
-              className="flex flex-1 flex-col justify-center"
-            >
-              <OnboardingScreen
-                darkMode={darkMode}
-                selectedLanguage={selectedLanguage}
-                onSelectLanguage={(lang) => setSelectedLanguage(lang)}
-                onContinue={() => setCurrentScreen('upload')}
-                onQuickDemo={handleQuickDemo}
-              />
-            </motion.div>
-          )}
-
           {currentScreen === 'upload' && (
             <motion.div
               key="upload"
@@ -372,7 +315,6 @@ export default function App() {
               <UploadScreen
                 darkMode={darkMode}
                 selectedPersona={selectedPersona}
-                selectedLanguage={selectedLanguage}
                 onSelectPersona={(p) => setSelectedPersona(p)}
                 onAnalysisComplete={handleAnalysisComplete}
               />

@@ -78,9 +78,9 @@ The app has four tabs, unlocked in sequence as a merchant progresses:
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 20 LTS (pinned in [`.nvmrc`](.nvmrc); run `nvm use`)
 - A Supabase project (optional for local demo mode, required for persistence/auth)
-- A Google Gemini API key (optional — falls back to deterministic local logic if omitted)
+- An LLM provider (optional — `LLM_PROVIDER=deterministic` by default; supports `bedrock` or `gemini`)
 
 ### Installation
 

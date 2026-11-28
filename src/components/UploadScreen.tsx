@@ -13,7 +13,7 @@ import {
   Sliders,
   Store,
 } from 'lucide-react';
-import { MerchantPersona, LanguageCode } from '../types';
+import { MerchantPersona } from '../types';
 import { MERCHANT_PERSONAS } from '../data/mockData';
 import { apiService, ParsedStatementResult } from '../services/api';
 import sampleStatementRaw from '../data/sample-transaction-export.csv?raw';
@@ -21,7 +21,6 @@ import sampleStatementRaw from '../data/sample-transaction-export.csv?raw';
 interface UploadScreenProps {
   darkMode: boolean;
   selectedPersona: MerchantPersona;
-  selectedLanguage: LanguageCode;
   onSelectPersona: (persona: MerchantPersona) => void;
   onAnalysisComplete: (customData?: Partial<MerchantPersona>) => void;
 }
@@ -29,7 +28,6 @@ interface UploadScreenProps {
 export const UploadScreen: React.FC<UploadScreenProps> = ({
   darkMode,
   selectedPersona,
-  selectedLanguage,
   onSelectPersona,
   onAnalysisComplete,
 }) => {

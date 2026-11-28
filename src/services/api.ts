@@ -4,6 +4,9 @@ import { SoundboxAudioService } from './soundboxAudio';
 import { supabase } from '../lib/supabaseClient';
 
 async function authHeaders(): Promise<Record<string, string>> {
+  if (!supabase) {
+    return { 'Content-Type': 'application/json' };
+  }
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   return {
@@ -45,25 +48,6 @@ export interface ParsedStatementResult {
   /** The report created from this exact upload, if it was persisted. */
   savedReport?: { id: string } | null;
   error?: string;
-}
-
-// Local (client-side) fallback score — used ONLY if the /api/parse-statement
-// or /api/loan/disburse network call fails outright. Mirrors the server
-// formula so we never silently fall back to a fabricated "good" number.
-function localCreditScoreFallback(m: {
-  avgMonthlyIncome: number;
-  avgMonthlyExpenses: number;
-  volatilityScore: number;
-  lowBalanceDays: number;
-  topCustomerConcentration: number;
-}): number {
-  const savingsRate = m.avgMonthlyIncome > 0 ? Math.max(0, (m.avgMonthlyIncome - m.avgMonthlyExpenses) / m.avgMonthlyIncome) : 0;
-  const savingsComponent = Math.min(200, savingsRate * 400);
-  const volatilityComponent = Math.max(0, 150 - m.volatilityScore * 3.5);
-  const lowBalanceComponent = Math.max(0, 150 - m.lowBalanceDays * 12);
-  const concentrationComponent = Math.max(0, 100 - m.topCustomerConcentration * 1.2);
-  const raw = 300 + savingsComponent + volatilityComponent + lowBalanceComponent + concentrationComponent;
-  return Math.round(Math.min(900, Math.max(300, raw)));
 }
 
 /**
@@ -289,8 +273,6 @@ export const apiService = {
       topCustomerConcentration: number;
     }
   ): Promise<ActiveLoan> {
-    const totalInterest = Math.round(amount * (monthlyRate / 100) * tenureMonths);
-    const totalRepayable = amount + totalInterest;
     const res = await fetch('/api/loan/disburse', {
         method: 'POST',
         headers: await authHeaders(),
@@ -328,7 +310,6 @@ export const apiService = {
     customerVpa: string,
     paymentAmount: number,
     skimPercentage: number,
-    currentLoanBalance: number,
     playAudioNotification: boolean = true,
     languageCode: LanguageCode | string = 'hi',
     dbLoanId?: string | null,
@@ -401,8 +382,7 @@ export const apiService = {
     languageCode: LanguageCode = 'hi',
     onStart?: () => void,
     onEnd?: () => void,
-    onError?: (err: any) => void,
-    fallbackText?: string
+    onError?: (err: any) => void
   ) {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       if (onEnd) onEnd();

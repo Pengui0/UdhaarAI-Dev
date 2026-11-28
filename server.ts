@@ -1,6 +1,6 @@
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
-import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI } from '@google/genai';
 import { PDFParse } from 'pdf-parse';
 import dotenv from 'dotenv';
@@ -80,12 +80,7 @@ async function startServer() {
     });
 
     server.on('error', (error: NodeJS.ErrnoException) => {
-      if (error.code === 'EADDRINUSE') {
-        console.warn(`Port ${port} is busy. Retrying on ${port + 1}...`);
-        listenOnPort(port + 1);
-        return;
-      }
-
+      console.error(`Failed to bind server on 0.0.0.0:${port}:`, error.message);
       throw error;
     });
   };
@@ -111,6 +106,11 @@ async function startServer() {
       status: 'ok',
       service: 'UdhaarAI Cashflow Underwriting Engine',
       version: '2.0.0',
+      uptime: Math.round(process.uptime()),
+      integrations: {
+        gemini: !!ai,
+        supabaseAdmin: !!supabaseAdmin,
+      },
       aiConfigured: !!ai,
       activeLoansCount: activeLoansStore.size,
       timestamp: new Date().toISOString(),
@@ -175,7 +175,7 @@ async function startServer() {
         }
 
         if (reportRow) {
-          await supabaseAdmin.from('transactions').insert(
+          const { error: txnInsertError } = await supabaseAdmin.from('transactions').insert(
             transactions.map((t) => ({
               merchant_id: merchantId,
               report_id: reportRow.id,
@@ -187,6 +187,9 @@ async function startServer() {
               category: t.category,
             }))
           );
+          if (txnInsertError) {
+            console.error('TRANSACTIONS INSERT ERROR:', txnInsertError.message);
+          }
         }
       }
 
@@ -277,7 +280,7 @@ async function startServer() {
         }
 
         if (reportRow) {
-          await supabaseAdmin.from('transactions').insert(
+          const { error: txnInsertError } = await supabaseAdmin.from('transactions').insert(
             transactions.map((t) => ({
               merchant_id: merchantId,
               report_id: reportRow.id,
@@ -289,6 +292,9 @@ async function startServer() {
               category: t.category,
             }))
           );
+          if (txnInsertError) {
+            console.error('TRANSACTIONS INSERT ERROR:', txnInsertError.message);
+          }
         }
       }
 
@@ -321,13 +327,16 @@ async function startServer() {
         return res.json({ success: true, report: null, loan: null });
       }
 
-      const { data: reportRow } = await supabaseAdmin
+      const { data: reportRow, error: reportFetchError } = await supabaseAdmin
         .from('cashflow_reports')
         .select('*')
         .eq('merchant_id', merchantId)
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
+      if (reportFetchError) {
+        console.error('MY_LATEST_REPORT FETCH ERROR:', reportFetchError.message);
+      }
 
       // Professional migration path for reports created before underwriting
       // fields existed: calculate from the merchant's saved cashflow, then
@@ -355,7 +364,7 @@ async function startServer() {
         }
       }
 
-      const { data: loanRow } = await supabaseAdmin
+      const { data: loanRow, error: loanFetchError } = await supabaseAdmin
         .from('loans')
         .select('*')
         .eq('merchant_id', merchantId)
@@ -363,15 +372,21 @@ async function startServer() {
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
+      if (loanFetchError) {
+        console.error('MY_LATEST_LOAN FETCH ERROR:', loanFetchError.message);
+      }
 
-      const { data: skimRows } = loanRow
+      const { data: skimRows, error: skimFetchError } = loanRow
         ? await supabaseAdmin
             .from('skim_events')
             .select('*')
             .eq('loan_id', loanRow.id)
             .order('created_at', { ascending: false })
             .limit(100)
-        : { data: [] };
+        : { data: [], error: null };
+      if (skimFetchError) {
+        console.error('MY_LATEST_SKIM FETCH ERROR:', skimFetchError.message);
+      }
 
       // The ledger is the audit trail. Reconcile legacy rows whose aggregate
       // loan columns were not updated correctly, so a refresh cannot erase
@@ -402,17 +417,21 @@ async function startServer() {
   // 2. QUANTITATIVE CASHFLOW UNDERWRITING ENGINE
   app.post('/api/underwrite', async (req, res) => {
     try {
-      const {
-        monthlyInflow = 85000,
-        monthlyOutflow = 51000,
-        dailyTxnCount = 48,
-        volatilityScore = 14.2,
-        lowBalanceDays = 1,
-        topCustomerConcentration = 8.4,
-        category = 'Tea Stall / F&B',
-        merchantName = 'Merchant',
-        language = 'Hindi',
-      } = req.body;
+      const raw = req.body || {};
+      const monthlyInflow = Number(raw.monthlyInflow ?? 85000);
+      const monthlyOutflow = Number(raw.monthlyOutflow ?? 51000);
+      const dailyTxnCount = Number(raw.dailyTxnCount ?? 48);
+      const volatilityScore = Number(raw.volatilityScore ?? 14.2);
+      const lowBalanceDays = Number(raw.lowBalanceDays ?? 1);
+      const topCustomerConcentration = Number(raw.topCustomerConcentration ?? 8.4);
+
+      if (
+        ![monthlyInflow, monthlyOutflow, dailyTxnCount, volatilityScore, lowBalanceDays, topCustomerConcentration].every(
+          (n) => Number.isFinite(n) && n >= 0
+        )
+      ) {
+        return res.status(400).json({ success: false, error: 'All numeric underwriting inputs must be finite non-negative numbers.' });
+      }
 
       const {
         netMonthlyCashflow,
@@ -442,7 +461,7 @@ async function startServer() {
           savingsRate,
           eligibleAmount,
           interestRateMonthly,
-          annualInterestRate: '13.8% p.a.',
+          annualInterestRate: `${(Math.round(interestRateMonthly * 12 * 10) / 10).toFixed(1)}% p.a.`,
           recommendedTenureMonths,
           recommendedSkimRate,
           riskTier,
@@ -462,7 +481,17 @@ async function startServer() {
   // 3. VERNACULAR EXPLAINABILITY SERVICE WITH MULTILINGUAL RULES ENGINE
   app.post('/api/explain', async (req, res) => {
     try {
-      const { merchantName, businessType, language = 'English', analytics } = req.body;
+      const rawBody = req.body || {};
+      const merchantName = typeof rawBody.merchantName === 'string' && rawBody.merchantName.trim()
+        ? rawBody.merchantName.trim().slice(0, 80)
+        : undefined;
+      const businessType = typeof rawBody.businessType === 'string' && rawBody.businessType.trim()
+        ? rawBody.businessType.trim().slice(0, 80)
+        : undefined;
+      const language = typeof rawBody.language === 'string' && rawBody.language.trim()
+        ? rawBody.language.trim()
+        : 'English';
+      const analytics = rawBody.analytics;
 
       if (ai) {
         const prompt = `You are UdhaarAI's credit underwriting assistant for small Indian informal retail businesses.
@@ -513,11 +542,14 @@ Return JSON in this format:
       const isBengali = language.toLowerCase().includes('bengali') || language === 'bn';
       const isMarathi = language.toLowerCase().includes('marathi') || language === 'mr';
 
+      const rawSkim = analytics?.skimRate ?? '6%';
+      const skimLabel = String(rawSkim).includes('%') ? String(rawSkim) : `${rawSkim}%`;
+
       let fallbackSummary = `Your verified monthly cashflow of ₹${(analytics?.avgMonthlyIncome || 85000).toLocaleString('en-IN')} indicates steady daily retail footfall with low volatility. You qualify for an instant working capital facility of ₹${(analytics?.eligibleAmount || 150000).toLocaleString('en-IN')}.`;
       let fallbackHighlights = [
         'Predictable morning & evening UPI payment inflows',
         'Diversified customer footfall (<10% top customer dependency)',
-        'Automatic 6% micro-repayment per QR transaction with zero fixed monthly EMI pressure',
+        `Automatic ${skimLabel} micro-repayment per QR transaction with zero fixed monthly EMI pressure`,
       ];
       let fallbackAudio = `Hello ${merchantName || 'partner'}! Your shop shows steady daily UPI QR collections. We approved ₹${(analytics?.eligibleAmount || 150000).toLocaleString('en-IN')} with flexible daily micro-repayments.`;
 
@@ -526,15 +558,15 @@ Return JSON in this format:
         fallbackHighlights = [
           'सुबह और शाम की नियमित QR बिक्री से मजबूत दैनिक कैशफ्लो',
           'किसी एक ग्राहक पर निर्भरता नहीं (<10% निर्भरता दर)',
-          'हर आने वाले QR भुगतान से 6% का स्वतः आसान भुगतान — कोई बउंस चार्ज या फिक्स्ड EMI का तनाव नहीं',
+          `हर आने वाले QR भुगतान से ${skimLabel} का स्वतः आसान भुगतान — कोई बउंस चार्ज या फिक्स्ड EMI का तनाव नहीं`,
         ];
-        fallbackAudio = `नमस्ते ${merchantName || 'जी'}! आपकी दुकान पर रोज़ाना लगातार UPI पेमेंट आ रहे हैं। आपको ₹${(analytics?.eligibleAmount || 150000).toLocaleString('en-IN')} का लोन 6% आसान ऑटो-कटौती के साथ स्वीकृत किया गया है।`;
+        fallbackAudio = `नमस्ते ${merchantName || 'जी'}! आपकी दुकान पर रोज़ाना लगातार UPI पेमेंट आ रहे हैं। आपको ₹${(analytics?.eligibleAmount || 150000).toLocaleString('en-IN')} का लोन ${skimLabel} आसान ऑटो-कटौती के साथ स्वीकृत किया गया है।`;
       } else if (isTamil) {
         fallbackSummary = `வணக்கம் ${merchantName || 'வணிகர்'} அவர்களே! உங்கள் UPI QR மூலம் மாதம் சராசரியாக ₹${(analytics?.avgMonthlyIncome || 85000).toLocaleString('en-IN')} சீரான வருமானம் வருகிறது. உங்கள் நிலையான பணப்புழக்கத்தை அடிப்படையாகக் கொண்டு ₹${(analytics?.eligibleAmount || 150000).toLocaleString('en-IN')} உடனடி கடன் அங்கீகரிக்கப்பட்டுள்ளது.`;
         fallbackHighlights = [
           'தினசரி நிலையான QR பரிவர்த்தனைகள்',
           'வாடிக்கையாளர் பன்முகத்தன்மை மற்றும் குறைந்த ஆபத்து',
-          'வரும் ஒவ்வொரு QR தொகையிலிருந்தும் 6% எளிய தானியங்கி பிடித்தம்',
+          `வரும் ஒவ்வொரு QR தொகையிலிருந்தும் ${skimLabel} எளிய தானியங்கி பிடித்தம்`,
         ];
         fallbackAudio = `வணக்கம் ${merchantName || 'அவர்களே'}! உங்கள் வணிகத்திற்கு ₹${(analytics?.eligibleAmount || 150000).toLocaleString('en-IN')} கடன் எளிய தானியங்கி தவணையுடன் ஒப்புதல் அளிக்கப்பட்டுள்ளது.`;
       } else if (isBengali) {
@@ -542,7 +574,7 @@ Return JSON in this format:
         fallbackHighlights = [
           'নিয়মিত দৈনিক গ্রাহক লেনদেন ও স্বাস্থ্যকর ক্যাশফ্লো',
           'ঝুঁকিমুক্ত বৈচিত্র্যময় গ্রাহক সংখ্যা',
-          'প্রতিটি QR পেমেন্ট থেকে মাত্র ৬% সহজ অটো-স্কিম পরিশোধ',
+          `প্রতিটি QR পেমেন্ট থেকে মাত্র ${skimLabel} সহজ অটো-স্কিম পরিশোধ`,
         ];
         fallbackAudio = `নমস্কার ${merchantName || 'মহাশয়'}! আপনার ব্যবসার জন্য ₹${(analytics?.eligibleAmount || 150000).toLocaleString('en-IN')} এর দ্রুত ঋণ অনুমোদন করা হয়েছে।`;
       } else if (isMarathi) {
@@ -550,7 +582,7 @@ Return JSON in this format:
         fallbackHighlights = [
           'सकाळ-संध्याकाळ नियमित QR ग्राहकांची गर्दी व स्थिर कॅशफ्लो',
           'कमी जोखीम आणि विविध ग्राहकांचा विश्वास',
-          'येणाऱ्या प्रत्येक QR पेमेंटमधून ६% ऑटो-कपात — कोणतीही फिक्स EMI नाही',
+          `येणाऱ्या प्रत्येक QR पेमेंटमधून ${skimLabel} ऑटो-कपात — कोणतीही फिक्स EMI नाही`,
         ];
         fallbackAudio = `नमस्कार! आपल्या दुकानाच्या सततच्या UPI व्यवहारांमुळे ₹${(analytics?.eligibleAmount || 150000).toLocaleString('en-IN')} चे कर्ज मंजूर झाले आहे.`;
       }
@@ -587,10 +619,28 @@ Return JSON in this format:
         interestRateMonthly = 1.15,
         skimPercentage = 6.0,
         analytics, // { avgMonthlyIncome, avgMonthlyExpenses, volatilityScore, lowBalanceDays, topCustomerConcentration }
-      } = req.body;
+      } = req.body || {};
 
-      const totalInterest = Math.round(disbursedAmount * (interestRateMonthly / 100) * tenureMonths);
-      const totalRepayable = disbursedAmount + totalInterest;
+      const numericDisbursedAmount = Number(disbursedAmount);
+      const numericTenureMonths = Number(tenureMonths);
+      const numericInterestRate = Number(interestRateMonthly);
+      const numericSkimPercentage = Number(skimPercentage);
+
+      if (!Number.isFinite(numericDisbursedAmount) || numericDisbursedAmount <= 0) {
+        return res.status(400).json({ success: false, error: 'disbursedAmount must be a positive number.' });
+      }
+      if (!Number.isFinite(numericTenureMonths) || numericTenureMonths <= 0) {
+        return res.status(400).json({ success: false, error: 'tenureMonths must be a positive number.' });
+      }
+      if (!Number.isFinite(numericInterestRate) || numericInterestRate < 0) {
+        return res.status(400).json({ success: false, error: 'interestRateMonthly must be a non-negative number.' });
+      }
+      if (!Number.isFinite(numericSkimPercentage) || numericSkimPercentage < 0 || numericSkimPercentage > 100) {
+        return res.status(400).json({ success: false, error: 'skimPercentage must be between 0 and 100.' });
+      }
+
+      const totalInterest = Math.round(numericDisbursedAmount * (numericInterestRate / 100) * numericTenureMonths);
+      const totalRepayable = numericDisbursedAmount + totalInterest;
       const loanId = `LN-${Date.now().toString(36).toUpperCase()}`;
 
       // Real credit score computed from this borrower's actual underwriting
@@ -598,26 +648,26 @@ Return JSON in this format:
       // client genuinely sent no analytics at all.
       const creditScore = analytics
         ? computeCreditScore({
-            avgMonthlyIncome: analytics.avgMonthlyIncome ?? disbursedAmount / 1.75,
-            avgMonthlyExpenses: analytics.avgMonthlyExpenses ?? disbursedAmount / 2.5,
-            volatilityScore: analytics.volatilityScore ?? 20,
-            lowBalanceDays: analytics.lowBalanceDays ?? 3,
-            topCustomerConcentration: analytics.topCustomerConcentration ?? 20,
+            avgMonthlyIncome: Number(analytics.avgMonthlyIncome) || numericDisbursedAmount / 1.75,
+            avgMonthlyExpenses: Number(analytics.avgMonthlyExpenses) || numericDisbursedAmount / 2.5,
+            volatilityScore: Number(analytics.volatilityScore) || 20,
+            lowBalanceDays: Number(analytics.lowBalanceDays) || 3,
+            topCustomerConcentration: Number(analytics.topCustomerConcentration) || 20,
           })
         : 620; // neutral, clearly-labeled default — not a fabricated "good" score
 
       const newLoan: StoredLoan = {
         id: loanId,
-        merchantName,
-        shopName,
-        lenderName,
-        disbursedAmount,
+        merchantName: String(merchantName),
+        shopName: String(shopName),
+        lenderName: String(lenderName),
+        disbursedAmount: numericDisbursedAmount,
         totalRepayable,
         amountRepaid: 0,
         outstandingBalance: totalRepayable,
-        skimPercentage,
-        interestRateMonthly,
-        tenureMonths,
+        skimPercentage: numericSkimPercentage,
+        interestRateMonthly: numericInterestRate,
+        tenureMonths: numericTenureMonths,
         creditScore,
         disbursedDate: new Date().toLocaleDateString('en-IN', {
           day: 'numeric',
@@ -631,24 +681,27 @@ Return JSON in this format:
       activeLoansStore.set(loanId, newLoan);
 
       let dbLoanId: string | null = null;
-      if (merchantId) {
-        const { data: loanRow } = await supabaseAdmin
+      if (merchantId && supabaseAdmin) {
+        const { data: loanRow, error: loanInsertError } = await supabaseAdmin
           .from('loans')
           .insert({
             merchant_id: merchantId,
-            lender_name: lenderName,
-            disbursed_amount: disbursedAmount,
+            lender_name: newLoan.lenderName,
+            disbursed_amount: numericDisbursedAmount,
             total_repayable: totalRepayable,
             amount_repaid: 0,
             outstanding_balance: totalRepayable,
-            interest_rate_monthly: interestRateMonthly,
-            skim_percentage: skimPercentage,
-            tenure_months: tenureMonths,
+            interest_rate_monthly: numericInterestRate,
+            skim_percentage: numericSkimPercentage,
+            tenure_months: numericTenureMonths,
             credit_score: creditScore,
             status: 'ACTIVE',
           })
           .select('id')
           .single();
+        if (loanInsertError) {
+          console.error('LOAN INSERT ERROR:', loanInsertError.message);
+        }
         dbLoanId = loanRow?.id ?? null;
       }
 
@@ -680,6 +733,9 @@ Return JSON in this format:
       if (!Number.isFinite(Number(skimRatePercent)) || Number(skimRatePercent) < 0 || Number(skimRatePercent) > 100) {
         return res.status(400).json({ success: false, error: 'Skim rate must be between 0 and 100.' });
       }
+      if (repaymentType !== 'AUTO_SKIM' && repaymentType !== 'DIRECT_REPAYMENT') {
+        return res.status(400).json({ success: false, error: 'repaymentType must be AUTO_SKIM or DIRECT_REPAYMENT.' });
+      }
 
       const receivedAmount = Math.round(Number(incomingAmount) * 100) / 100;
       const isDirectRepayment = repaymentType === 'DIRECT_REPAYMENT';
@@ -693,8 +749,14 @@ Return JSON in this format:
       let repaymentState: { amountRepaid: number; outstandingBalance: number; status: 'ACTIVE' | 'SETTLED' } | null = null;
 
       if (stored) {
-        stored.amountRepaid += skimAmount;
-        stored.outstandingBalance = Math.max(0, stored.totalRepayable - stored.amountRepaid);
+        if (stored.status === 'CLOSED' || stored.outstandingBalance <= 0) {
+          return res.status(400).json({ success: false, error: 'Loan is already settled.' });
+        }
+        stored.amountRepaid = Math.round((stored.amountRepaid + skimAmount) * 100) / 100;
+        stored.outstandingBalance = Math.max(0, Math.round((stored.totalRepayable - stored.amountRepaid) * 100) / 100);
+        if (stored.outstandingBalance <= 0) {
+          stored.status = 'CLOSED';
+        }
         newBalance = stored.outstandingBalance;
 
         skimEvent = {
@@ -718,24 +780,30 @@ Return JSON in this format:
         };
       }
 
-      if (dbLoanId) {
+      if (dbLoanId && supabaseAdmin) {
         const merchantId = await getMerchantIdFromRequest(req.headers.authorization);
-        if (supabaseAdmin && !merchantId) {
+        if (!merchantId) {
           return res.status(401).json({ success: false, error: 'Sign in is required to record a repayment.' });
         }
-        let loanQuery = supabaseAdmin
+        const { data: loanRow, error: loanFetchError } = await supabaseAdmin
           .from('loans')
-          .select('amount_repaid, total_repayable')
-          .eq('id', dbLoanId);
-        if (merchantId) loanQuery = loanQuery.eq('merchant_id', merchantId);
-        const { data: loanRow } = await loanQuery.single();
+          .select('amount_repaid, total_repayable, outstanding_balance, status')
+          .eq('id', dbLoanId)
+          .eq('merchant_id', merchantId)
+          .single();
+        if (loanFetchError) {
+          console.error('REPAYMENT LOAN FETCH ERROR:', loanFetchError.message);
+        }
 
         if (loanRow) {
-          const newAmountRepaid = Number(loanRow.amount_repaid) + skimAmount;
-          const newOutstanding = Math.max(0, Number(loanRow.total_repayable) - newAmountRepaid);
+          if (loanRow.status === 'CLOSED' || Number(loanRow.outstanding_balance) <= 0) {
+            return res.status(400).json({ success: false, error: 'Loan is already settled.' });
+          }
+          const newAmountRepaid = Math.round((Number(loanRow.amount_repaid) + skimAmount) * 100) / 100;
+          const newOutstanding = Math.max(0, Math.round((Number(loanRow.total_repayable) - newAmountRepaid) * 100) / 100);
 
           const nextStatus = newOutstanding <= 0 ? 'CLOSED' : 'ACTIVE';
-          await supabaseAdmin
+          const { error: loanUpdateError } = await supabaseAdmin
             .from('loans')
             .update({
               amount_repaid: newAmountRepaid,
@@ -743,8 +811,11 @@ Return JSON in this format:
               status: nextStatus,
             })
             .eq('id', dbLoanId);
+          if (loanUpdateError) {
+            console.error('REPAYMENT LOAN UPDATE ERROR:', loanUpdateError.message);
+          }
 
-          const { data: eventRow } = await supabaseAdmin.from('skim_events').insert({
+          const { data: eventRow, error: eventInsertError } = await supabaseAdmin.from('skim_events').insert({
             loan_id: dbLoanId,
             customer_name: customerName,
             customer_vpa: customerVpa,
@@ -754,6 +825,9 @@ Return JSON in this format:
             skim_percentage: appliedSkimRate,
             loan_balance_after: newOutstanding,
           }).select('*').single();
+          if (eventInsertError) {
+            console.error('REPAYMENT SKIM EVENT INSERT ERROR:', eventInsertError.message);
+          }
           newBalance = newOutstanding;
           repaymentState = {
             amountRepaid: newAmountRepaid,
@@ -820,8 +894,16 @@ Return JSON in this format:
     });
   });
 
-  // Vite Middleware Mounting
-  if (process.env.NODE_ENV !== 'production') {
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({ success: false, error: 'API route not found.' });
+  });
+
+  // Serve built frontend in production or when running the bundled dist/server.cjs
+  const isBundledServer = typeof __filename === 'string' && path.basename(__filename) === 'server.cjs';
+  const isProduction = process.env.NODE_ENV === 'production' || isBundledServer;
+
+  if (!isProduction) {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
@@ -831,7 +913,14 @@ Return JSON in this format:
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), 'dist');
+    const candidateDistPaths = [
+      ...(typeof __dirname === 'string' ? [__dirname, path.resolve(__dirname, '..')] : []),
+      process.cwd(),
+    ].map((dir) => (path.basename(dir) === 'dist' ? dir : path.join(dir, 'dist')));
+    const distPath =
+      candidateDistPaths.find((p) => fs.existsSync(path.join(p, 'index.html'))) ||
+      path.join(process.cwd(), 'dist');
+
     app.use(express.static(distPath));
     app.get('*', (req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));

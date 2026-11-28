@@ -25,7 +25,7 @@ interface NavbarProps {
   onToggleDarkMode: () => void;
   onOpenArchitecture: () => void;
   onSignOut: () => Promise<void>;
-  merchantName?: string;
+  onOpenEditProfile?: () => void;
   merchant?: {
     name: string;
     shopName: string;
@@ -50,7 +50,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenArchitecture,
   onSignOut,
   onOpenEditProfile,
-  merchantName,
   merchant,
 }) => {
   const [langMenuOpen, setLangMenuOpen] = useState(false);
@@ -237,7 +236,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       type="button"
                       onClick={() => {
                         setProfileMenuOpen(false);
-                        onOpenEditProfile();
+                        onOpenEditProfile?.();
                       }}
                       className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-[11px] font-semibold transition-colors ${
                         darkMode

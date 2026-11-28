@@ -66,6 +66,10 @@ export function useAuth() {
   const [state, setState] = useState<AuthState>({ merchant: null, loading: true, isAuthenticated: false });
 
   const loadProfile = useCallback(async (userId: string) => {
+    if (!supabase) {
+      setState({ merchant: DEMO_MERCHANT, loading: false, isAuthenticated: true });
+      return;
+    }
     try {
       const { data, error } = await withAuthTimeout(
         supabase.from('merchants').select('*').eq('id', userId).single()
@@ -81,7 +85,7 @@ export function useAuth() {
   }, []);
 
   useEffect(() => {
-    if (!isSupabaseConfigured) {
+    if (!isSupabaseConfigured || !supabase) {
       setState({ merchant: DEMO_MERCHANT, loading: false, isAuthenticated: true });
       return;
     }
@@ -102,7 +106,7 @@ export function useAuth() {
   }, [loadProfile]);
 
   const signIn = async (email: string, password: string) => {
-    if (!isSupabaseConfigured) {
+    if (!isSupabaseConfigured || !supabase) {
       return { success: true };
     }
 
@@ -125,7 +129,7 @@ export function useAuth() {
     state: string;
     vpa: string;
   }) => {
-    if (!isSupabaseConfigured) {
+    if (!isSupabaseConfigured || !supabase) {
       return { success: true, merchant: DEMO_MERCHANT };
     }
 
@@ -152,36 +156,42 @@ export function useAuth() {
   };
 
   const updateProfile = async (updates: Partial<Omit<AuthMerchant, 'id' | 'email'>>) => {
-    if (!isSupabaseConfigured || !state.merchant) {
+    if (!isSupabaseConfigured || !supabase || !state.merchant) {
       return { success: false, error: 'Not signed in.' };
     }
-    const { error } = await supabase
-      .from('merchants')
-      .update({
-        name: updates.name,
-        shop_name: updates.shopName,
-        category: updates.category,
-        city: updates.city,
-        state: updates.state,
-        vpa: updates.vpa,
-        qr_provider: updates.qrProvider,
-        established_year: updates.establishedYear,
-        avatar: updates.avatar,
-        accent_color: updates.accentColor,
-      })
-      .eq('id', state.merchant.id);
+    try {
+      const { error } = await withAuthTimeout(
+        supabase
+          .from('merchants')
+          .update({
+            name: updates.name,
+            shop_name: updates.shopName,
+            category: updates.category,
+            city: updates.city,
+            state: updates.state,
+            vpa: updates.vpa,
+            qr_provider: updates.qrProvider,
+            established_year: updates.establishedYear,
+            avatar: updates.avatar,
+            accent_color: updates.accentColor,
+          })
+          .eq('id', state.merchant.id)
+      );
 
-    if (error) return { success: false, error: error.message };
+      if (error) return { success: false, error: error.message };
 
-    setState((prev) => ({
-      ...prev,
-      merchant: prev.merchant ? { ...prev.merchant, ...updates } : prev.merchant,
-    }));
-    return { success: true };
+      setState((prev) => ({
+        ...prev,
+        merchant: prev.merchant ? { ...prev.merchant, ...updates } : prev.merchant,
+      }));
+      return { success: true };
+    } catch {
+      return { success: false, error: 'Could not reach the authentication service. Please try again.' };
+    }
   };
 
   const signOut = async () => {
-    if (!isSupabaseConfigured) {
+    if (!isSupabaseConfigured || !supabase) {
       setState({ merchant: DEMO_MERCHANT, loading: false, isAuthenticated: true });
       return;
     }

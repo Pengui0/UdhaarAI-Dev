@@ -68,8 +68,7 @@ export class SoundboxAudioService {
    */
   static async announcePayment(
     amount: number,
-    languageCode: string = 'hi',
-    brandName: string = 'UdhaarAI Soundbox'
+    languageCode: string = 'hi'
   ) {
     // 1. Play signature hardware chime
     await this.playChime();
@@ -79,7 +78,7 @@ export class SoundboxAudioService {
 
     window.speechSynthesis.cancel();
 
-    let announcement = `${brandName} par ₹${amount} prapt hue`;
+    let announcement = '';
     let lang = 'hi-IN';
 
     if (languageCode === 'hi') {

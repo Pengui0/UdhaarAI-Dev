@@ -1,16 +1,12 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  Code2,
   Database,
-  Server,
   Layers,
   Webhook,
-  Sparkles,
   X,
   Copy,
   Check,
-  Zap,
   Terminal,
   ShieldCheck,
 } from 'lucide-react';

@@ -145,4 +145,4 @@ export interface ActiveLoan {
   nextUnlockAmount: number;
 }
 
-export type AppScreen = 'onboarding' | 'upload' | 'cashflow' | 'loan-offer' | 'repayment';
+export type AppScreen = 'upload' | 'cashflow' | 'loan-offer' | 'repayment';
