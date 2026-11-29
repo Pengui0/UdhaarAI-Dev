@@ -226,6 +226,11 @@ export default function App() {
     setCurrentScreen('repayment');
   };
 
+  const handleExpiredDemoLoan = () => {
+    setActiveLoan(null);
+    setCurrentScreen('loan-offer');
+  };
+
   if (authLoading) {
     return <div className="min-h-screen flex items-center justify-center text-slate-500">Loading…</div>;
   }
@@ -423,6 +428,7 @@ export default function App() {
                 selectedLanguage={selectedLanguage}
                 activeLoan={activeLoan}
                 onUpdateLoan={(updated) => setActiveLoan(updated)}
+                onRecoverExpiredDemoLoan={handleExpiredDemoLoan}
               />
             </motion.div>
           )}

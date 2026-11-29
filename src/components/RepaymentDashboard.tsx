@@ -11,13 +11,14 @@ import {
   Pause,
 } from 'lucide-react';
 import { ActiveLoan, SkimEvent, LanguageCode } from '../types';
-import { apiService } from '../services/api';
+import { ApiServiceError, apiService } from '../services/api';
 
 interface RepaymentDashboardProps {
   darkMode: boolean;
   activeLoan: ActiveLoan;
   selectedLanguage?: LanguageCode;
   onUpdateLoan: (loan: ActiveLoan) => void;
+  onRecoverExpiredDemoLoan: () => void;
 }
 
 export const RepaymentDashboard: React.FC<RepaymentDashboardProps> = ({
@@ -25,6 +26,7 @@ export const RepaymentDashboard: React.FC<RepaymentDashboardProps> = ({
   activeLoan,
   selectedLanguage = 'hi',
   onUpdateLoan,
+  onRecoverExpiredDemoLoan,
 }) => {
   const [incomingAmount, setIncomingAmount] = useState('500');
   const [paymentMode, setPaymentMode] = useState<'AUTO_SKIM' | 'DIRECT_REPAYMENT'>('AUTO_SKIM');
@@ -32,6 +34,7 @@ export const RepaymentDashboard: React.FC<RepaymentDashboardProps> = ({
   const [customerVpa] = useState('anand@okhdfcbank');
   const [isSimulating, setIsSimulating] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [demoLoanExpired, setDemoLoanExpired] = useState(false);
   const [lastSkimEvent, setLastSkimEvent] = useState<SkimEvent | null>(null);
   const [soundboxAudioEnabled, setSoundboxAudioEnabled] = useState(true);
   const [isLiveStreamRunning, setIsLiveStreamRunning] = useState(false);
@@ -82,6 +85,10 @@ export const RepaymentDashboard: React.FC<RepaymentDashboardProps> = ({
       setLastSkimEvent(skimEvent);
     } catch (error: any) {
       setPaymentError(error?.message || 'Payment could not be recorded.');
+      if (error instanceof ApiServiceError && error.code === 'DEMO_LOAN_EXPIRED') {
+        setDemoLoanExpired(true);
+        setIsLiveStreamRunning(false);
+      }
     } finally {
       inFlightRef.current = false;
       setIsSimulating(false);
@@ -369,10 +376,16 @@ export const RepaymentDashboard: React.FC<RepaymentDashboardProps> = ({
             <span>{paymentError}</span>
             <button
               type="button"
-              onClick={() => void handleManualSimulate()}
+              onClick={() => {
+                if (demoLoanExpired) {
+                  onRecoverExpiredDemoLoan();
+                } else {
+                  void handleManualSimulate();
+                }
+              }}
               className="min-h-[44px] px-2 font-bold underline cursor-pointer"
             >
-              Retry
+              {demoLoanExpired ? 'Start new demo loan' : 'Retry'}
             </button>
           </div>
         )}

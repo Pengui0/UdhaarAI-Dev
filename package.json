@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test server/llm/*.test.ts server/tts/*.test.ts server/db/*.test.ts ml/*.test.ts",
+    "test": "tsx --test server/llm/*.test.ts server/tts/*.test.ts server/db/*.test.ts server/security/*.test.ts ml/*.test.ts",
     "eval": "tsx eval/run_eval.ts"
   },
   "dependencies": {

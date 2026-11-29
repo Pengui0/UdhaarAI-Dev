@@ -25,6 +25,13 @@ function extractApiError(json: any, fallback: string): string {
   return fallback;
 }
 
+export class ApiServiceError extends Error {
+  constructor(message: string, public readonly code?: string) {
+    super(message);
+    this.name = 'ApiServiceError';
+  }
+}
+
 async function fetchWithTimeout(
   url: string,
   options: RequestInit = {},
@@ -397,7 +404,7 @@ export const apiService = {
         headers: await authHeaders(),
         body: JSON.stringify({
           loanId,
-          dbLoanId,
+          dbLoanId: dbLoanId ?? undefined,
           incomingAmount: paymentAmount,
           customerName,
           customerVpa,
@@ -407,7 +414,16 @@ export const apiService = {
     });
     const json = await res.json();
     if (!res.ok || !json.skimEvent || !json.loan) {
-      throw new Error(extractApiError(json, 'Payment could not be recorded.'));
+      if (json?.error?.code === 'LOAN_NOT_FOUND' && dbLoanId == null) {
+        throw new ApiServiceError(
+          'This demo loan was lost when the in-memory server restarted. Start a new demo loan to continue; previous demo repayments cannot be recovered.',
+          'DEMO_LOAN_EXPIRED'
+        );
+      }
+      throw new ApiServiceError(
+        extractApiError(json, 'Payment could not be recorded.'),
+        json?.error?.code
+      );
     }
 
     if (playAudioNotification) {

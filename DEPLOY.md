@@ -67,6 +67,8 @@ DATA_STORE=memory
 LLM_PROVIDER=deterministic
 ```
 
+`DATA_STORE=memory` keeps loans and repayments only for the lifetime of the server process. A service restart or redeploy discards them, although a browser may still display its cached demo loan; after a restart, start a new demo loan. Use DynamoDB or Supabase when loan state must survive server restarts.
+
 For **Amazon Bedrock + Amazon Polly + Amazon DynamoDB** (using the EC2 IAM role):
 
 ```env
@@ -104,6 +106,15 @@ sudo systemctl restart udhaarai
    - **Allowed HTTP methods**: **`GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE`** (CloudFront **must** forward all HTTP methods so `POST` underwriting, parsing, loan disbursal, and skim calls succeed)
    - **Cache policy**: **`CachingDisabled`** (AWS managed policy ID `4135ea2d-6df8-44a3-9df3-4b5a84be39ad` — CloudFront **must not** cache `/api/*`)
    - **Origin request policy**: **`AllViewerExceptHostHeader`** (forwards `Authorization`, `Content-Type`, and client headers without breaking nginx virtual host matching)
+
+After creating the distribution, set `ALLOWED_ORIGINS` in `/etc/udhaarai.env` to its HTTPS domain, then restart the service:
+
+```bash
+ALLOWED_ORIGINS=https://<distribution>.cloudfront.net
+sudo systemctl restart udhaarai
+```
+
+Replace `<distribution>` with the distribution hostname. If `ALLOWED_ORIGINS` is missing or stale, requests for assets through CloudFront can return **403**.
 
 ---
 

@@ -69,7 +69,7 @@ export const loanDisburseBodySchema = z.object({
 
 export const repaymentSkimBodySchema = z.object({
   loanId: z.string().trim().min(1).max(64).optional(),
-  dbLoanId: z.string().trim().min(1).max(64).optional(),
+  dbLoanId: z.string().trim().min(1).max(64).nullable().optional(),
   incomingAmount: z.coerce.number().finite().gt(0).max(100_000_000).default(500),
   customerName: z.string().trim().min(1).max(80).default('Customer QR'),
   customerVpa: z.string().trim().min(1).max(120).default('customer@upi'),

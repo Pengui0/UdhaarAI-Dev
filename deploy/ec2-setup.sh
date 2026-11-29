@@ -17,9 +17,9 @@ if [[ "${EUID}" -ne 0 ]]; then
   exit 1
 fi
 
-# 2. Update OS packages and install git, nginx, and curl
+# 2. Update OS packages and install git and nginx
 dnf update -y
-dnf install -y git nginx curl
+dnf install -y git nginx
 
 # 3. Install Node.js 20 LTS if missing or not major version 20
 if ! command -v node >/dev/null 2>&1 || [[ "$(node -v)" != v20.* ]]; then
