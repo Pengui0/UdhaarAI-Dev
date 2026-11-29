@@ -59,8 +59,11 @@ export const en = {
   'health.moneyOut': 'Money out',
   'health.safeDays': 'Safe days',
   'health.daysValue': '{days} days',
+  'health.leftThisMonth': 'Left each month: {amount}',
+  'health.shortThisMonth': 'Short each month: {amount}',
+  'health.cardSpoken': '{label}: {value}',
   'health.spokenSummary': 'Your business health is {word}. Money in is {moneyIn}. Money out is {moneyOut}.',
-  'health.seeOffer': 'See loan you can get',
+  'health.seeOffer': 'Next: your loan offer',
 
   'offer.title': 'Your loan offer',
   'offer.loanYouCanGet': 'Loan you can get',
@@ -84,6 +87,23 @@ export const en = {
   'repay.saleReceived': 'Customer paid {amount}. {skim} went to your loan.',
   'repay.presetAmount': 'Pay {amount}',
   'repay.spokenSummary': 'Still to pay is {amount}. Tap a button to try a customer payment.',
+
+  'voice.micIdle': 'Speak',
+  'voice.micListening': 'Listening...',
+  'voice.listeningCue': 'I am listening',
+  'voice.heardPrefix': 'Heard: {text}',
+  'voice.notUnderstood': 'Did not catch that. Please try again.',
+  'voice.permissionDenied': 'Mic is blocked. Use the buttons on screen.',
+  'voice.offline': 'No internet for voice. Use the buttons.',
+  'voice.vocab.next': 'next,continue,ahead,forward',
+  'voice.vocab.back': 'back,previous,return',
+  'voice.vocab.repeat': 'repeat,listen,again,speak',
+  'voice.vocab.yes': 'yes,yeah,ok,okay,sure,confirm',
+  'voice.vocab.no': 'no,cancel,stop',
+  'voice.vocab.help': 'help,guide,support',
+  'voice.vocab.tea': 'tea,chai,tea stall',
+  'voice.vocab.vegetable': 'vegetable,veg,sabzi,mandi',
+  'voice.vocab.mobile': 'mobile,phone,repair',
 } as const;
 
 export type SimpleStringKey = keyof typeof en;
