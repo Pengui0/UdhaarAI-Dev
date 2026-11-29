@@ -69,6 +69,15 @@ export interface EvalResultsSummary {
 export interface ParsedStatementResult {
   success: boolean;
   transactionCount: number;
+  transactions?: Array<{
+    id: string;
+    date: string;
+    direction: 'CREDIT' | 'DEBIT';
+    amount: number;
+    memo: string;
+    counterparty: string;
+    category: MerchantPersona['transactions'][number]['category'];
+  }>;
   analytics: {
     avgMonthlyIncome: number;
     avgMonthlyExpenses: number;
@@ -169,7 +178,7 @@ export const apiService = {
       },
       30_000
     );
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.success) {
       throw new Error(extractApiError(json, 'Failed to parse statement'));
     }
@@ -192,7 +201,7 @@ export const apiService = {
       },
       30_000
     );
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.success) {
       throw new Error(extractApiError(json, 'Failed to parse PDF statement'));
     }

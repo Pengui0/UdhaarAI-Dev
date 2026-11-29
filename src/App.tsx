@@ -22,6 +22,8 @@ function hasUsableCashflowReport(report: any): boolean {
   return Number.isFinite(income) && income > 0 && Number.isFinite(months) && months > 0;
 }
 
+const REPORT_GENERATION_TIMEOUT_MS = 35_000;
+
 export default function App() {
   const { isAuthenticated, loading: authLoading, merchant, signOut, updateProfile } = useAuth();
   const [currentScreen, setCurrentScreen] = useState<AppScreen>('upload');
@@ -199,23 +201,43 @@ export default function App() {
     if (!hasAnalysis) return;
     if (loadedFromServerRef.current) return;
 
+    let requestIsCurrent = true;
+    let timedOut = false;
+    const timeoutId = window.setTimeout(() => {
+      timedOut = true;
+      setReportError('Cashflow analysis is taking longer than expected. Please retry.');
+      setIsLoadingReport(false);
+    }, REPORT_GENERATION_TIMEOUT_MS);
+
     setIsLoadingReport(true);
     setReportError(null);
     apiService
       .generateFullReport(selectedPersona.id, selectedLanguage, analysisInput || undefined)
       .then((res) => {
+        if (!requestIsCurrent || timedOut) return;
         setReportData(res);
         setReportError(null);
       })
       .catch((err) => {
+        if (!requestIsCurrent || timedOut) return;
         setReportError(err?.message || 'Could not generate your cashflow report. Please try again.');
       })
-      .finally(() => setIsLoadingReport(false));
+      .finally(() => {
+        window.clearTimeout(timeoutId);
+        if (requestIsCurrent && !timedOut) setIsLoadingReport(false);
+      });
+
+    return () => {
+      requestIsCurrent = false;
+      window.clearTimeout(timeoutId);
+    };
   }, [analysisInput, hasAnalysis, selectedLanguage, selectedPersona.id, reportRetryNonce]);
 
   const handleAnalysisComplete = (customData?: Partial<MerchantPersona>) => {
     loadedFromServerRef.current = false;
     setAnalysisInput(customData || null);
+    setReportData(null);
+    setReportError(null);
     setHasAnalysis(true);
     setIsLoadingReport(true);
     setCurrentScreen('cashflow');

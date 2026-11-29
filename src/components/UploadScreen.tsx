@@ -104,49 +104,43 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
     setProcessingStage(0);
     setProgressPercent(15);
 
-    const timer1 = setTimeout(() => {
+    const timers = [
+      setTimeout(() => {
       setProcessingStage(1);
       setProgressPercent(38);
-    }, 500);
-
-    const timer2 = setTimeout(() => {
+      }, 500),
+      setTimeout(() => {
       setProcessingStage(2);
       setProgressPercent(62);
-    }, 1100);
-
-    const timer3 = setTimeout(() => {
+      }, 1100),
+      setTimeout(() => {
       setProcessingStage(3);
       setProgressPercent(84);
-    }, 1700);
-
-    const timer4 = setTimeout(() => {
+      }, 1700),
+      setTimeout(() => {
       setProcessingStage(4);
-      setProgressPercent(100);
-    }, 2300);
+      setProgressPercent(90);
+      }, 2300),
+    ];
 
-    const timer5 = setTimeout(async () => {
-      if (resolveCustomData) {
-        try {
-          const customData = await resolveCustomData();
-          setIsProcessing(false);
-          onAnalysisComplete(customData);
-        } catch (err: any) {
-          setIsProcessing(false);
-          setParseError(err?.message || 'Could not parse this file. Try a CSV/TXT export, or use the sample dataset below.');
-        }
-      } else {
+    // Start parsing right away. Progress animation must not delay the actual
+    // network request, which was especially noticeable on larger statements.
+    const clearProgressTimers = () => timers.forEach(clearTimeout);
+    const finish = async () => {
+      try {
+        const customData = resolveCustomData ? await resolveCustomData() : undefined;
+        clearProgressTimers();
+        setProcessingStage(processingSteps.length - 1);
+        setProgressPercent(100);
         setIsProcessing(false);
-        onAnalysisComplete();
+        onAnalysisComplete(customData);
+      } catch (err: any) {
+        clearProgressTimers();
+        setIsProcessing(false);
+        setParseError(err?.message || 'Could not parse this file. Try a CSV/TXT export, or use the sample dataset below.');
       }
-    }, 2800);
-
-    return () => {
-      clearTimeout(timer1);
-      clearTimeout(timer2);
-      clearTimeout(timer3);
-      clearTimeout(timer4);
-      clearTimeout(timer5);
     };
+    void finish();
   };
 
   // Turns a real parsed statement into the same shape the rest of the app
@@ -168,6 +162,17 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
   ): Partial<MerchantPersona> & { reportId?: string } => {
     const a = result.analytics;
     const u = result.underwriting;
+    const transactions = (result.transactions || []).map((txn) => ({
+      id: txn.id,
+      timestamp: txn.date,
+      counterparty: txn.counterparty,
+      counterpartyUPI: '',
+      category: txn.category,
+      direction: txn.direction === 'CREDIT' ? 'INFLOW' as const : 'OUTFLOW' as const,
+      amount: txn.amount,
+      mode: txn.category === 'CUSTOMER_QR_INFLOW' ? 'UPI_QR' as const : 'UPI_P2P' as const,
+      memo: txn.memo,
+    }));
 
     return {
       reportId: result.savedReport?.id,
@@ -184,6 +189,7 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
       dailyTxnCount: a.dailyTxnCount,
       cashBufferDays: Math.max(1, Math.round((a.avgMonthlyIncome - a.avgMonthlyExpenses) / (a.avgMonthlyExpenses / 30 || 1))),
       monthlyData: a.monthlyData,
+      transactions,
       ...(u
         ? {
             eligibleAmount: u.eligibleAmount,
