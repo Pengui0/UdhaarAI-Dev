@@ -1,0 +1,82 @@
+/* Simple mode design tokens and utilities — scoped to .simple-root */
+
+.simple-root {
+  --simple-font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Noto Sans Devanagari", "Kohinoor Devanagari", "Mangal",
+    "Noto Sans Tamil", "Latha", "Vijaya",
+    "Noto Sans Bengali", "Vrinda", "Shonar Bangla", sans-serif;
+
+  /* Calm high-contrast surface & ink tokens (>= 7:1 contrast) */
+  --simple-bg: #F6F8F7;
+  --simple-surface: #FFFFFF;
+  --simple-surface-alt: #EAEFEC;
+  --simple-ink: #0F172A;         /* ~17.8:1 on white, ~16.8:1 on --simple-bg */
+  --simple-ink-muted: #1E293B;   /* ~14.6:1 on white */
+  --simple-border: #64748B;
+  --simple-border-strong: #0F172A;
+
+  /* Primary interactive tokens (white on #1E40AF = 8.7:1) */
+  --simple-primary: #1E40AF;
+  --simple-primary-hover: #1E3A8A;
+  --simple-primary-ink: #FFFFFF;
+
+  /* Color-blind-friendly status tokens (always paired with faces & words) */
+  --simple-green-bg: #DCFCE7;
+  --simple-green-ink: #14532D;   /* ~8.5:1 on #DCFCE7 */
+  --simple-green-border: #15803D;
+
+  --simple-amber-bg: #FEF3C7;
+  --simple-amber-ink: #451A03;   /* ~12.8:1 on #FEF3C7 */
+  --simple-amber-border: #B45309;
+
+  --simple-red-bg: #FEE2E2;
+  --simple-red-ink: #7F1D1D;     /* ~7.9:1 on #FEE2E2 */
+  --simple-red-border: #B91C1C;
+
+  /* Typography & sizing */
+  --simple-text-base: 18px;
+  --simple-text-headline: 28px;
+  --simple-tap-min: 56px;
+  --simple-radius-card: 20px;
+  --simple-radius-btn: 16px;
+
+  font-family: var(--simple-font-sans);
+  font-size: var(--simple-text-base);
+  line-height: 1.45;
+  color: var(--simple-ink);
+  background-color: var(--simple-bg);
+}
+
+.simple-headline {
+  font-size: var(--simple-text-headline);
+  line-height: 1.2;
+  font-weight: 800;
+  color: var(--simple-ink);
+}
+
+.simple-tap-target {
+  min-height: var(--simple-tap-min);
+  min-width: var(--simple-tap-min);
+}
+
+/* Optional gentle pulse for active audio/speaking state */
+@keyframes simpleGentlePulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(30, 64, 175, 0.35);
+  }
+  50% {
+    transform: scale(1.015);
+    box-shadow: 0 0 0 6px rgba(30, 64, 175, 0);
+  }
+}
+
+.simple-gentle-pulse {
+  animation: simpleGentlePulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .simple-gentle-pulse {
+    animation: none !important;
+  }
+}
