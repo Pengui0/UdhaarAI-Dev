@@ -7,7 +7,7 @@ import { VoiceMicButton } from './components/VoiceMicButton';
 import { LanguageScreen } from './screens/LanguageScreen';
 import { ConsentScreen } from './screens/ConsentScreen';
 import { AboutShopScreen } from './screens/AboutShopScreen';
-import { PickShopScreen } from './screens/PickShopScreen';
+import { RecordScreen } from './screens/RecordScreen';
 import { ShopHealthScreen } from './screens/ShopHealthScreen';
 import { LoanOfferScreenSimple } from './screens/LoanOfferScreenSimple';
 import { ReviewOfferScreen } from './screens/ReviewOfferScreen';
@@ -18,6 +18,7 @@ import {
   getNextStep,
   getPrevStep,
   getStepNumber,
+  guardStep,
   parseStepFromHash,
 } from './stepMachine';
 import {
@@ -66,13 +67,19 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
   flow,
   onSwitchToAdvanced,
 }) => {
+  const [hasConsented, setHasConsented] = useState(false);
+  const hasConsentedRef = useRef(false);
   const [step, setStep] = useState<SimpleStepId>(() => {
     if (typeof window === 'undefined') return 'language';
-    return parseStepFromHash(window.location.hash) ?? 'language';
+    const initial = parseStepFromHash(window.location.hash) ?? 'language';
+    return guardStep(initial, false);
   });
   const [aboutShop, setAboutShop] = useState<SimpleAboutShop>({
-    shopType: 'kirana',
+    ownerName: '',
+    shopType: 'tea-stall',
     shopName: '',
+    yearsInBusiness: '1_to_3',
+    udyamNumber: '',
   });
   const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
   const [voiceShopRequest, setVoiceShopRequest] = useState<
@@ -110,12 +117,14 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
     (targetStep: SimpleStepId, activeLang: LanguageCode): string => {
       if (targetStep === 'health' && flow.reportData) {
         const signal = computeHealthTrafficLight({
+          decision: flow.reportData.decision,
           avgMonthlyIncome: flow.reportData.avgMonthlyIncome,
           avgMonthlyExpenses: flow.reportData.avgMonthlyExpenses,
           volatilityScore: flow.reportData.volatilityScore,
           volatilityLabel: flow.reportData.volatilityLabel,
           lowBalanceDays: flow.reportData.lowBalanceDays,
           topCustomerConcentration: flow.reportData.topCustomerConcentration,
+          monthsCovered: flow.reportData.monthsCovered,
         });
         const healthSummary = t(activeLang, 'health.spokenSummary', {
           word: t(activeLang, signal.wordKey),
@@ -182,22 +191,41 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
   ]);
 
   const navigateToStep = useCallback(
-    (target: SimpleStepId) => {
+    (target: SimpleStepId, overrideConsented?: boolean) => {
       simpleSpeech.stop();
       setShowHelp(false);
-      if (target !== 'language') {
+      const effectiveConsent = overrideConsented ?? hasConsentedRef.current;
+      const safeTarget = guardStep(target, effectiveConsent);
+      if (safeTarget !== 'language') {
         setShowFirstRunGuide(false);
       }
-      if (target === step) return;
+      if (safeTarget === step) {
+        if (typeof window !== 'undefined' && safeTarget !== target) {
+          window.history.replaceState({ simpleStep: safeTarget }, '', `#${safeTarget}`);
+        }
+        return;
+      }
       if (typeof window !== 'undefined') {
-        window.history.pushState({ simpleStep: target }, '', `#${target}`);
+        window.history.pushState({ simpleStep: safeTarget }, '', `#${safeTarget}`);
         historyDepthRef.current += 1;
       }
       lastSpokenStepRef.current = null;
-      setStep(target);
+      setStep(safeTarget);
     },
     [step]
   );
+
+  const handleConsentAgree = useCallback(() => {
+    hasConsentedRef.current = true;
+    setHasConsented(true);
+    navigateToStep('about', true);
+  }, [navigateToStep]);
+
+  const handleConsentNoThanks = useCallback(() => {
+    hasConsentedRef.current = false;
+    setHasConsented(false);
+    navigateToStep('language', false);
+  }, [navigateToStep]);
 
   const handleNext = useCallback(() => {
     const next = getNextStep(step);
@@ -276,9 +304,8 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
     (report: CashflowReportData, shopId: string) => {
       flow.applyParsedReport(report);
       setSelectedShopId(shopId);
-      navigateToStep('health');
     },
-    [flow, navigateToStep]
+    [flow]
   );
 
   const handleLoanApproved = useCallback(
@@ -327,7 +354,8 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
         return;
       }
       if (action === 'next') {
-        if (step === 'record' && !flow.reportData) return;
+        if (step === 'consent' && !hasConsentedRef.current) return;
+        if (step === 'record' && (!flow.reportData || flow.reportData.decision === 'NEEDS_MORE_DATA')) return;
         if (step === 'offer' && flow.reportData?.decision !== 'ELIGIBLE') return;
         if (step === 'review') return; // Never trigger loan disbursal via voice command
         handleNext();
@@ -361,7 +389,11 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       const fromState =
         typeof stateStep === 'string' ? parseStepFromHash(`#${stateStep}`) : null;
       const fromHash = parseStepFromHash(window.location.hash);
-      const resolved = fromState ?? fromHash ?? 'language';
+      const rawStep = fromState ?? fromHash ?? 'language';
+      const resolved = guardStep(rawStep, hasConsentedRef.current);
+      if (resolved !== rawStep) {
+        window.history.replaceState({ simpleStep: resolved }, '', `#${resolved}`);
+      }
       historyDepthRef.current = Math.max(0, historyDepthRef.current - 1);
       setStep(resolved);
     };
@@ -497,8 +529,8 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       {step === 'consent' && (
         <ConsentScreen
           lang={lang}
-          onAgree={handleNext}
-          onBack={handleBack}
+          onAgree={handleConsentAgree}
+          onNoThanks={handleConsentNoThanks}
         />
       )}
 
@@ -513,13 +545,14 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       )}
 
       {step === 'record' && (
-        <PickShopScreen
+        <RecordScreen
           lang={lang}
           about={aboutShop}
           selectedShopId={selectedShopId}
           voiceShopRequest={voiceShopRequest}
           onClearVoiceShopRequest={() => setVoiceShopRequest(null)}
           onShopParsed={handleShopParsed}
+          onNext={handleNext}
           onBack={handleBack}
         />
       )}

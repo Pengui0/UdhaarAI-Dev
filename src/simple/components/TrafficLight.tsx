@@ -1,10 +1,10 @@
 import React from 'react';
-import { Check, Frown, Meh, Minus, Smile, X } from 'lucide-react';
+import { Check, Clock, Frown, Meh, Minus, Smile, X } from 'lucide-react';
 import { TrafficLightStatus } from '../types';
 
 export interface TrafficLightProps {
   status: TrafficLightStatus;
-  /** Short status word (e.g. "Good", "Careful", "Low"). */
+  /** Short status word (e.g. "Ready", "Be careful", "Low", "More needed"). */
   word: string;
   /** One plain sentence describing readiness. */
   sentence: string;
@@ -39,6 +39,12 @@ const STATUS_META: Record<
     FaceIcon: Frown,
     SymbolIcon: X,
   },
+  grey: {
+    container: 'border-[var(--simple-grey-border)] bg-[var(--simple-grey-bg)] text-[var(--simple-grey-ink)]',
+    badge: 'bg-[var(--simple-grey-border)] text-white',
+    FaceIcon: Clock,
+    SymbolIcon: Clock,
+  },
 };
 
 export const TrafficLight: React.FC<TrafficLightProps> = ({
@@ -48,9 +54,9 @@ export const TrafficLight: React.FC<TrafficLightProps> = ({
   spokenLabel,
 }) => {
   const meta = STATUS_META[status];
-  const { FaceIcon, SymbolIcon } = meta;
+  const { FaceIcon } = meta;
 
-  const lamps: TrafficLightStatus[] = ['green', 'amber', 'red'];
+  const lamps: Array<'green' | 'amber' | 'red'> = ['green', 'amber', 'red'];
 
   return (
     <section

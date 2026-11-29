@@ -4,12 +4,24 @@ import {
   getNextStep,
   getPrevStep,
   getStepNumber,
+  guardStep,
   loadUiMode,
   parseStepFromHash,
   saveUiMode,
 } from './stepMachine.ts';
+import { SIMPLE_STEPS } from './types.ts';
 
 test('step machine advances and steps back across all 8 Simple screens', () => {
+  assert.deepEqual(SIMPLE_STEPS, [
+    'language',
+    'consent',
+    'about',
+    'record',
+    'health',
+    'offer',
+    'review',
+    'repayment',
+  ]);
   assert.equal(getNextStep('language'), 'consent');
   assert.equal(getNextStep('consent'), 'about');
   assert.equal(getNextStep('about'), 'record');
@@ -45,6 +57,20 @@ test('parseStepFromHash parses plain hashes and maps legacy #shop to record', ()
   assert.equal(parseStepFromHash('repayment'), 'repayment');
   assert.equal(parseStepFromHash('#unknown'), null);
   assert.equal(parseStepFromHash(''), null);
+});
+
+test('guardStep redirects any step after consent back to consent when unconsented', () => {
+  assert.equal(guardStep('language', false), 'language');
+  assert.equal(guardStep('consent', false), 'consent');
+
+  for (const protectedStep of ['about', 'record', 'health', 'offer', 'review', 'repayment'] as const) {
+    assert.equal(guardStep(protectedStep, false), 'consent');
+    assert.equal(guardStep(protectedStep, true), protectedStep);
+  }
+
+  // Deep-linked hash without consent resolves to consent
+  const parsedHash = parseStepFromHash('#offer') ?? 'language';
+  assert.equal(guardStep(parsedHash, false), 'consent');
 });
 
 test('ui_mode defaults to simple and persists in memory even without window.localStorage', () => {

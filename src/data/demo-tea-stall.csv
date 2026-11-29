@@ -1,30 +1,53 @@
 date,direction,amount,memo
-2026-01-03,CREDIT,2450.00,UPI/CR/Ramesh bhai chai udhar wapsi/rahul@okaxis
-2026-01-04,CREDIT,3180.00,UPI-CR-Office Group Bun Maska Chai/tech@paytm
-2026-01-05,DEBIT,1420.00,UPI/DR/AMUL DAIRY BOOTH #14 DOODH 20L/amul@icici
-2026-01-08,CREDIT,2950.00,UPI/CR/Suresh Ji/subah cutting chai/suresh@ybl
-2026-01-10,DEBIT,3200.00,WAGH BAKRI TEA WHOLESALE TRADERS INV 882
-2026-01-12,CREDIT,4320.00,UPI-QR-Evening Commuters Masala Chai
-2026-01-15,DEBIT,11500.00,IMPS/DUKAN KIRAYA JAN MAHINA SHARMA LANDLORD
-2026-01-18,CREDIT,3260.00,UPI/CR/Deepa Rao/samosa + adrakk chai/deepa@axl
-2026-01-21,DEBIT,1650.00,BILLPAY/GUJARAT GAS COMMERCIAL CYLINDER
-2026-01-24,CREDIT,3410.00,UPI/CR/Vikram Joshi/nashta QR/vikram@okicici
-2026-01-27,CREDIT,2845.00,UPI/CR/Pooja Verma/chai parcel/pooja@ybl
-2026-01-30,DEBIT,1900.00,UPI/DR/Bakers Point SUPPLIERS bun stock
-2026-02-02,CREDIT,3380.00,UPI/CR/Karan Malhotra/bun maska chai/karan@icici
-2026-02-05,DEBIT,1450.00,UPI/DR/Amul Dairy Booth #14 doodh supply
-2026-02-08,CREDIT,3295.00,UPI-CR-Meera Pillai/office chai QR/meera@oksbi
-2026-02-11,DEBIT,3400.00,NEFT/SHREE GANESH TEA TRADERS INV 104
-2026-02-14,CREDIT,4520.00,UPI/CR/Mohit Agarwal/dost party chai samosa
-2026-02-15,DEBIT,11500.00,DUKAN RENT FEB SHARMA JI LANDLORD
-2026-02-18,DEBIT,980.00,BILLPAY/ELECTRICITY BIJLI BILL SHOP
-2026-02-22,CREDIT,4610.00,UPI/CR/Imran Khan/evening QR batch/imran@paytm
-2026-02-26,CREDIT,3240.00,UPI/CR/Anjali Nair/udhar cleared chai/anjali@okaxis
-2026-03-02,CREDIT,3490.00,UPI/CR/Swati Desai/morning tapri QR/swati@ybl
-2026-03-05,DEBIT,1500.00,UPI/DR/AMUL DAIRY BOOTH DOODH 22L
-2026-03-09,CREDIT,4720.00,UPI/CR/College Group QR/chai bun/rohit@okhdfcbank
-2026-03-14,DEBIT,3100.00,UPI/DR/Wagh Bakri Wholesale Depot patti stock
-2026-03-15,DEBIT,11500.00,RENT PAYMENT MARCH LANDLORD SHARMA
-2026-03-20,CREDIT,4430.00,UPI/CR/Sanjay Bhatt/garam chai QR/sanjay@axl
-2026-03-22,CREDIT,3890.00,UPI/CR/Metro Station Rush QR/evening chai
-2026-03-25,DEBIT,1200.00,SELF TRANSFER TO OWN SAVINGS A/C
+2026-01-01,CREDIT,4518.00,UPI/CR/Rahul S./chai udhar wapsi/rahul@okaxis
+2026-01-03,CREDIT,4372.00,UPI/CR/Deepa Rao/samosa adrakk chai/deepa@axl
+2026-01-06,CREDIT,4432.00,UPI/CR/Suresh Ji/subah cutting chai/suresh@ybl
+2026-01-08,DEBIT,11578.00,UPI/DR/AMUL DAIRY BOOTH #14 DOODH/amul@icici
+2026-01-09,CREDIT,4756.00,UPI/CR/Deepa Rao/samosa adrakk chai/deepa@axl
+2026-01-11,CREDIT,3693.00,UPI/CR/Office Group/bun maska chai QR/tech@paytm
+2026-01-14,CREDIT,4553.00,UPI/CR/Suresh Ji/subah cutting chai/suresh@ybl
+2026-01-16,DEBIT,9431.00,IMPS/DUKAN KIRAYA SHARMA LANDLORD
+2026-01-17,CREDIT,4650.00,UPI/CR/Suresh Ji/subah cutting chai/suresh@ybl
+2026-01-19,CREDIT,3732.00,UPI/CR/Suresh Ji/subah cutting chai/suresh@ybl
+2026-01-22,CREDIT,4101.00,UPI/CR/Rahul S./chai udhar wapsi/rahul@okaxis
+2026-01-24,DEBIT,7067.00,WAGH BAKRI TEA WHOLESALE + GAS CYLINDER
+2026-01-25,CREDIT,3835.00,UPI/CR/Rahul S./chai udhar wapsi/rahul@okaxis
+2026-02-01,CREDIT,3651.00,UPI/CR/Deepa Rao/samosa adrakk chai/deepa@axl
+2026-02-03,CREDIT,3663.00,UPI/CR/Deepa Rao/samosa adrakk chai/deepa@axl
+2026-02-06,CREDIT,4632.00,UPI/CR/Suresh Ji/subah cutting chai/suresh@ybl
+2026-02-08,DEBIT,11480.00,UPI/DR/AMUL DAIRY BOOTH #14 DOODH/amul@icici
+2026-02-09,CREDIT,4495.00,UPI/CR/Suresh Ji/subah cutting chai/suresh@ybl
+2026-02-11,CREDIT,4353.00,UPI/CR/Vikas K./chai nasta pack/vikas@icici
+2026-02-14,CREDIT,3790.00,UPI/CR/Rahul S./chai udhar wapsi/rahul@okaxis
+2026-02-16,DEBIT,9394.00,IMPS/DUKAN KIRAYA SHARMA LANDLORD
+2026-02-17,CREDIT,4219.00,UPI/CR/Rahul S./chai udhar wapsi/rahul@okaxis
+2026-02-19,CREDIT,4371.00,UPI/CR/Rahul S./chai udhar wapsi/rahul@okaxis
+2026-02-22,CREDIT,3808.00,UPI/CR/Rahul S./chai udhar wapsi/rahul@okaxis
+2026-02-24,DEBIT,7281.00,WAGH BAKRI TEA WHOLESALE + GAS CYLINDER
+2026-02-25,CREDIT,4750.00,UPI/CR/Rahul S./chai udhar wapsi/rahul@okaxis
+2026-03-01,CREDIT,4503.00,UPI/CR/Suresh Ji/subah cutting chai/suresh@ybl
+2026-03-03,CREDIT,4170.00,UPI/CR/Office Group/bun maska chai QR/tech@paytm
+2026-03-06,CREDIT,3773.00,UPI/CR/Vikas K./chai nasta pack/vikas@icici
+2026-03-08,DEBIT,11398.00,UPI/DR/AMUL DAIRY BOOTH #14 DOODH/amul@icici
+2026-03-09,CREDIT,4326.00,UPI/CR/Office Group/bun maska chai QR/tech@paytm
+2026-03-11,CREDIT,4123.00,UPI/CR/Vikas K./chai nasta pack/vikas@icici
+2026-03-14,CREDIT,4515.00,UPI/CR/Suresh Ji/subah cutting chai/suresh@ybl
+2026-03-16,DEBIT,9451.00,IMPS/DUKAN KIRAYA SHARMA LANDLORD
+2026-03-17,CREDIT,4598.00,UPI/CR/Rahul S./chai udhar wapsi/rahul@okaxis
+2026-03-19,CREDIT,4289.00,UPI/CR/Deepa Rao/samosa adrakk chai/deepa@axl
+2026-03-22,CREDIT,4652.00,UPI/CR/Suresh Ji/subah cutting chai/suresh@ybl
+2026-03-24,DEBIT,7244.00,WAGH BAKRI TEA WHOLESALE + GAS CYLINDER
+2026-03-25,CREDIT,3864.00,UPI/CR/Suresh Ji/subah cutting chai/suresh@ybl
+2026-04-01,CREDIT,3711.00,UPI/CR/Deepa Rao/samosa adrakk chai/deepa@axl
+2026-04-03,CREDIT,4531.00,UPI/CR/Rahul S./chai udhar wapsi/rahul@okaxis
+2026-04-06,CREDIT,4472.00,UPI/CR/Rahul S./chai udhar wapsi/rahul@okaxis
+2026-04-08,DEBIT,11455.00,UPI/DR/AMUL DAIRY BOOTH #14 DOODH/amul@icici
+2026-04-09,CREDIT,4312.00,UPI/CR/Deepa Rao/samosa adrakk chai/deepa@axl
+2026-04-11,CREDIT,4331.00,UPI/CR/Office Group/bun maska chai QR/tech@paytm
+2026-04-14,CREDIT,4437.00,UPI/CR/Evening Scans/masala chai QR/evening@oksbi
+2026-04-16,DEBIT,9501.00,IMPS/DUKAN KIRAYA SHARMA LANDLORD
+2026-04-17,CREDIT,3829.00,UPI/CR/Evening Scans/masala chai QR/evening@oksbi
+2026-04-19,CREDIT,4600.00,UPI/CR/Vikas K./chai nasta pack/vikas@icici
+2026-04-22,CREDIT,4343.00,UPI/CR/Deepa Rao/samosa adrakk chai/deepa@axl
+2026-04-24,DEBIT,7100.00,WAGH BAKRI TEA WHOLESALE + GAS CYLINDER
+2026-04-25,CREDIT,3834.00,UPI/CR/Deepa Rao/samosa adrakk chai/deepa@axl

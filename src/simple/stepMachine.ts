@@ -68,3 +68,22 @@ export function getPrevStep(step: SimpleStepId): SimpleStepId | null {
   if (idx <= 0) return null;
   return SIMPLE_STEPS[idx - 1];
 }
+
+const CONSENT_EXEMPT_STEPS: ReadonlySet<SimpleStepId> = new Set([
+  'language',
+  'consent',
+]);
+
+/**
+ * Guards steps after 'consent': entering any later step/hash without consent
+ * redirects to 'consent'.
+ */
+export function guardStep(
+  targetStep: SimpleStepId,
+  hasConsented: boolean
+): SimpleStepId {
+  if (hasConsented || CONSENT_EXEMPT_STEPS.has(targetStep)) {
+    return targetStep;
+  }
+  return 'consent';
+}

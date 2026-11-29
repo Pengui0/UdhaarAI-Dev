@@ -1,27 +1,27 @@
-import React, { useState } from 'react';
-import { ArrowLeft, Check, Info, KeyRound, Shield } from 'lucide-react';
+import React from 'react';
+import { Check, Info, ShieldCheck, X } from 'lucide-react';
 import type { LanguageCode } from '../../types';
 import { t } from '../i18n';
 import { simpleSpeech } from '../speech';
 import { BigButton } from '../components/BigButton';
+import { SpeakButton } from '../components/SpeakButton';
 
 export interface ConsentScreenProps {
   lang: LanguageCode;
   onAgree: () => void;
-  onBack: () => void;
+  onNoThanks: () => void;
 }
 
 export const ConsentScreen: React.FC<ConsentScreenProps> = ({
   lang,
   onAgree,
-  onBack,
+  onNoThanks,
 }) => {
-  const [demoCodeSent, setDemoCodeSent] = useState(false);
+  const sentence = t(lang, 'consent.sentence');
 
-  const handleSendDemoCode = () => {
-    setDemoCodeSent(true);
+  const handleListen = () => {
     simpleSpeech.unlock();
-    void simpleSpeech.speak(t(lang, 'consent.demoCodeReady'), lang);
+    void simpleSpeech.speak(sentence, lang);
   };
 
   return (
@@ -37,43 +37,24 @@ export const ConsentScreen: React.FC<ConsentScreenProps> = ({
 
         <h1 className="simple-headline">{t(lang, 'consent.title')}</h1>
 
-        <div className="space-y-3 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-border-strong)] bg-[var(--simple-surface)] p-4 shadow-sm">
-          <div className="flex items-start gap-3">
-            <Shield
-              aria-hidden="true"
-              className="mt-1 h-6 w-6 shrink-0 text-[var(--simple-primary)]"
-            />
-            <div className="space-y-1.5 text-[18px] font-bold text-[var(--simple-ink)]">
-              <p>{t(lang, 'consent.subtitle')}</p>
-              <p className="font-semibold text-[var(--simple-ink-muted)]">
-                {t(lang, 'consent.bulletRead')}
-              </p>
-            </div>
+        <div className="flex flex-col items-center gap-4 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-border-strong)] bg-[var(--simple-surface)] p-5 text-center shadow-sm">
+          <div
+            aria-hidden="true"
+            className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-[var(--simple-primary)] bg-[var(--simple-surface-alt)] text-[var(--simple-primary)]"
+          >
+            <ShieldCheck className="h-14 w-14" />
           </div>
 
-          {/* Labelled demo OTP control — never asks for a real phone number */}
-          <div className="space-y-2.5 rounded-2xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] p-3.5">
-            <p className="text-[18px] font-bold text-[var(--simple-ink)]">
-              {t(lang, 'consent.demoOtpLabel')}
-            </p>
-            {demoCodeSent ? (
-              <div
-                role="status"
-                className="flex items-center gap-2 rounded-xl border-2 border-[var(--simple-green-border)] bg-[var(--simple-green-bg)] px-3.5 py-2.5 text-[18px] font-extrabold text-[var(--simple-green-ink)]"
-              >
-                <KeyRound aria-hidden="true" className="h-5 w-5 shrink-0" />
-                <span>{t(lang, 'consent.demoCodeReady')}</span>
-              </div>
-            ) : (
-              <BigButton
-                icon={<KeyRound className="h-6 w-6" />}
-                label={t(lang, 'consent.sendDemoCode')}
-                spokenLabel={t(lang, 'consent.sendDemoCode')}
-                variant="secondary"
-                onClick={handleSendDemoCode}
-              />
-            )}
-          </div>
+          <p className="text-[20px] font-extrabold leading-snug text-[var(--simple-ink)]">
+            {sentence}
+          </p>
+
+          <SpeakButton
+            label={t(lang, 'header.listenAgain')}
+            spokenLabel={sentence}
+            onClick={handleListen}
+            className="w-full"
+          />
         </div>
       </div>
 
@@ -86,11 +67,11 @@ export const ConsentScreen: React.FC<ConsentScreenProps> = ({
           onClick={onAgree}
         />
         <BigButton
-          icon={<ArrowLeft className="h-6 w-6" />}
-          label={t(lang, 'common.back')}
-          spokenLabel={t(lang, 'common.back')}
+          icon={<X className="h-6 w-6" />}
+          label={t(lang, 'consent.noThanks')}
+          spokenLabel={t(lang, 'consent.noThanks')}
           variant="secondary"
-          onClick={onBack}
+          onClick={onNoThanks}
         />
       </div>
     </section>

@@ -1,26 +1,57 @@
 date,direction,amount,memo
-2026-01-02,CREDIT,2160.00,UPI/CR/Sunita Ji/aloo pyaaz tamatar QR/sunita@okaxis
-2026-01-04,DEBIT,3800.00,UPI/DR/AZADPUR SABZI MANDI THOK SUPPLIERS
-2026-01-06,CREDIT,2245.00,UPI-CR-Subah Sabzi Thela Scan/neha@ybl
-2026-01-09,CREDIT,2310.00,UPI/CR/Gopal Sharma/bhindi gobhi dhaniya/gopal@paytm
-2026-01-12,DEBIT,2900.00,KISAN MANDI WHOLESALE TRADERS INV 309
-2026-01-15,DEBIT,4500.00,GODOWN KIRAYA JAN MONTH LANDLORD
-2026-01-18,CREDIT,3420.00,UPI/CR/PG Hostel Mess/daily sabzi QR/mess@icici
-2026-01-22,CREDIT,2195.00,UPI/CR/Kavita Singh/hara matar palak/kavita@okhdfcbank
-2026-01-25,DEBIT,740.00,BILLPAY/WATER BOARD + SHOP BIJLI
-2026-01-28,CREDIT,2280.00,UPI/CR/Ritu Verma/udhar sabzi wapsi/ritu@axl
-2026-02-02,DEBIT,4100.00,UPI/DR/MAHALAXMI MANDI THOK SUPPLIER
-2026-02-05,CREDIT,2350.00,UPI/CR/Flat 402 Aunty/sabzi fruit QR/flat402@ybl
-2026-02-09,CREDIT,3510.00,UPI/CR/PG Hostel Mess/bulk tamatar QR/mess@icici
-2026-02-13,DEBIT,3100.00,GREEN AGRO DISTRIBUTORS INV 711
-2026-02-15,DEBIT,4500.00,SHOP CHABUTRA RENT FEB LANDLORD
-2026-02-19,CREDIT,2230.00,UPI/CR/Arjun Patel/mirchi adrak nimbu/arjun@oksbi
-2026-02-23,DEBIT,620.00,BILLPAY/ELECTRICITY METER SHOP
-2026-02-27,CREDIT,3390.00,UPI/CR/Evening Bazaar QR/sabzi combo
-2026-03-03,DEBIT,3950.00,UPI/DR/AZADPUR MANDI WHOLESALE TRADERS
-2026-03-07,CREDIT,3480.00,UPI/CR/PG Hostel Mess/week sabzi QR/mess@icici
-2026-03-12,CREDIT,2275.00,UPI/CR/Meenakshi/organic palak QR/meena@paytm
-2026-03-15,DEBIT,4500.00,GODOWN RENT MARCH LANDLORD
-2026-03-19,CREDIT,3240.00,UPI/CR/Subah Mandi Grahak Batch QR
-2026-03-21,CREDIT,3610.00,UPI/CR/Sunday Mandi Rush QR Scans
-2026-03-24,DEBIT,1500.00,OWN ACCOUNT SELF TRANSFER
+2026-01-01,CREDIT,9527.00,UPI/CR/Sunita Ji/aloo pyaaz tamatar QR/sunita@okaxis
+2026-01-03,CREDIT,8590.00,UPI/CR/PG Hostel Mess/daily sabzi QR bulk/mess@icici
+2026-01-05,CREDIT,8192.00,UPI/CR/Gopal Sharma/bhindi gobhi dhaniya/gopal@paytm
+2026-01-07,DEBIT,27993.00,UPI/DR/AZADPUR SABZI MANDI THOK SUPPLIERS
+2026-01-08,CREDIT,8323.00,UPI/CR/Gopal Sharma/bhindi gobhi dhaniya/gopal@paytm
+2026-01-10,CREDIT,7816.00,UPI/CR/PG Hostel Mess/daily sabzi QR bulk/mess@icici
+2026-01-13,CREDIT,8937.00,UPI/CR/PG Hostel Mess/daily sabzi QR bulk/mess@icici
+2026-01-15,CREDIT,8981.00,UPI/CR/Kavita Singh/hara matar palak/kavita@okhdfcbank
+2026-01-15,DEBIT,14486.00,GODOWN KIRAYA LANDLORD
+2026-01-18,CREDIT,8609.00,UPI/CR/PG Hostel Mess/daily sabzi QR bulk/mess@icici
+2026-01-20,CREDIT,9485.00,UPI/CR/Sunita Ji/aloo pyaaz tamatar QR/sunita@okaxis
+2026-01-23,CREDIT,7980.00,UPI/CR/Gopal Sharma/bhindi gobhi dhaniya/gopal@paytm
+2026-01-23,DEBIT,18566.00,KISAN MANDI WHOLESALE TRADERS
+2026-01-25,CREDIT,7800.00,UPI/CR/Neha Patel/subah sabzi thela scan/neha@ybl
+2026-02-01,CREDIT,9369.00,UPI/CR/Sunita Ji/aloo pyaaz tamatar QR/sunita@okaxis
+2026-02-03,CREDIT,8886.00,UPI/CR/Neha Patel/subah sabzi thela scan/neha@ybl
+2026-02-05,CREDIT,7919.00,UPI/CR/Canteen Kitchen/hotel sabzi order/canteen@axl
+2026-02-07,DEBIT,28117.00,UPI/DR/AZADPUR SABZI MANDI THOK SUPPLIERS
+2026-02-08,CREDIT,8176.00,UPI/CR/Kavita Singh/hara matar palak/kavita@okhdfcbank
+2026-02-10,CREDIT,7827.00,UPI/CR/Canteen Kitchen/hotel sabzi order/canteen@axl
+2026-02-13,CREDIT,8333.00,UPI/CR/PG Hostel Mess/daily sabzi QR bulk/mess@icici
+2026-02-15,CREDIT,9219.00,UPI/CR/Canteen Kitchen/hotel sabzi order/canteen@axl
+2026-02-15,DEBIT,14395.00,GODOWN KIRAYA LANDLORD
+2026-02-18,CREDIT,9178.00,UPI/CR/Kavita Singh/hara matar palak/kavita@okhdfcbank
+2026-02-20,CREDIT,8087.00,UPI/CR/Kavita Singh/hara matar palak/kavita@okhdfcbank
+2026-02-23,CREDIT,8952.00,UPI/CR/Sunita Ji/aloo pyaaz tamatar QR/sunita@okaxis
+2026-02-23,DEBIT,18598.00,KISAN MANDI WHOLESALE TRADERS
+2026-02-25,CREDIT,9480.00,UPI/CR/Kavita Singh/hara matar palak/kavita@okhdfcbank
+2026-03-01,CREDIT,9486.00,UPI/CR/Sunita Ji/aloo pyaaz tamatar QR/sunita@okaxis
+2026-03-03,CREDIT,8357.00,UPI/CR/Kavita Singh/hara matar palak/kavita@okhdfcbank
+2026-03-05,CREDIT,9438.00,UPI/CR/Kavita Singh/hara matar palak/kavita@okhdfcbank
+2026-03-07,DEBIT,28051.00,UPI/DR/AZADPUR SABZI MANDI THOK SUPPLIERS
+2026-03-08,CREDIT,9153.00,UPI/CR/Canteen Kitchen/hotel sabzi order/canteen@axl
+2026-03-10,CREDIT,8235.00,UPI/CR/Kavita Singh/hara matar palak/kavita@okhdfcbank
+2026-03-13,CREDIT,9223.00,UPI/CR/Gopal Sharma/bhindi gobhi dhaniya/gopal@paytm
+2026-03-15,CREDIT,9318.00,UPI/CR/Gopal Sharma/bhindi gobhi dhaniya/gopal@paytm
+2026-03-15,DEBIT,14380.00,GODOWN KIRAYA LANDLORD
+2026-03-18,CREDIT,9353.00,UPI/CR/Gopal Sharma/bhindi gobhi dhaniya/gopal@paytm
+2026-03-20,CREDIT,9228.00,UPI/CR/Kavita Singh/hara matar palak/kavita@okhdfcbank
+2026-03-23,CREDIT,8935.00,UPI/CR/Neha Patel/subah sabzi thela scan/neha@ybl
+2026-03-23,DEBIT,18501.00,KISAN MANDI WHOLESALE TRADERS
+2026-03-25,CREDIT,9081.00,UPI/CR/Canteen Kitchen/hotel sabzi order/canteen@axl
+2026-04-01,CREDIT,9409.00,UPI/CR/Kavita Singh/hara matar palak/kavita@okhdfcbank
+2026-04-03,CREDIT,9595.00,UPI/CR/Gopal Sharma/bhindi gobhi dhaniya/gopal@paytm
+2026-04-05,CREDIT,9061.00,UPI/CR/PG Hostel Mess/daily sabzi QR bulk/mess@icici
+2026-04-07,DEBIT,27911.00,UPI/DR/AZADPUR SABZI MANDI THOK SUPPLIERS
+2026-04-08,CREDIT,9107.00,UPI/CR/Canteen Kitchen/hotel sabzi order/canteen@axl
+2026-04-10,CREDIT,9003.00,UPI/CR/PG Hostel Mess/daily sabzi QR bulk/mess@icici
+2026-04-13,CREDIT,8068.00,UPI/CR/Sunita Ji/aloo pyaaz tamatar QR/sunita@okaxis
+2026-04-15,CREDIT,7922.00,UPI/CR/PG Hostel Mess/daily sabzi QR bulk/mess@icici
+2026-04-15,DEBIT,14525.00,GODOWN KIRAYA LANDLORD
+2026-04-18,CREDIT,8916.00,UPI/CR/Gopal Sharma/bhindi gobhi dhaniya/gopal@paytm
+2026-04-20,CREDIT,7970.00,UPI/CR/Canteen Kitchen/hotel sabzi order/canteen@axl
+2026-04-23,CREDIT,8276.00,UPI/CR/Kavita Singh/hara matar palak/kavita@okhdfcbank
+2026-04-23,DEBIT,18553.00,KISAN MANDI WHOLESALE TRADERS
+2026-04-25,CREDIT,7656.00,UPI/CR/Gopal Sharma/bhindi gobhi dhaniya/gopal@paytm

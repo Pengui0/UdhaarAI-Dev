@@ -1,15 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   Coffee,
+  KeyRound,
   ShoppingBasket,
   Smartphone,
-  Store,
 } from 'lucide-react';
 import type { LanguageCode } from '../../types';
-import type { SimpleAboutShop, SimpleShopCategory } from '../types';
+import type { BusinessYearsBand, SimpleAboutShop, SimpleShopCategory } from '../types';
 import { t } from '../i18n';
+import { simpleSpeech } from '../speech';
 import { BigButton } from '../components/BigButton';
 import { PictureCard } from '../components/PictureCard';
 
@@ -23,13 +24,37 @@ export interface AboutShopScreenProps {
 
 const SHOP_TYPES: ReadonlyArray<{
   id: SimpleShopCategory;
-  titleKey: 'about.kirana' | 'shop.teaStall' | 'shop.vegSeller' | 'shop.mobileRepair';
+  titleKey: 'shop.teaStall' | 'shop.vegSeller' | 'shop.mobileRepair';
+  subKey: 'shop.teaStallSub' | 'shop.vegSellerSub' | 'shop.mobileRepairSub';
   Icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'kirana', titleKey: 'about.kirana', Icon: Store },
-  { id: 'tea-stall', titleKey: 'shop.teaStall', Icon: Coffee },
-  { id: 'vegetable-vendor', titleKey: 'shop.vegSeller', Icon: ShoppingBasket },
-  { id: 'mobile-repair', titleKey: 'shop.mobileRepair', Icon: Smartphone },
+  {
+    id: 'tea-stall',
+    titleKey: 'shop.teaStall',
+    subKey: 'shop.teaStallSub',
+    Icon: Coffee,
+  },
+  {
+    id: 'vegetable-vendor',
+    titleKey: 'shop.vegSeller',
+    subKey: 'shop.vegSellerSub',
+    Icon: ShoppingBasket,
+  },
+  {
+    id: 'mobile-repair',
+    titleKey: 'shop.mobileRepair',
+    subKey: 'shop.mobileRepairSub',
+    Icon: Smartphone,
+  },
+];
+
+const YEARS_BANDS: ReadonlyArray<{
+  id: BusinessYearsBand;
+  labelKey: 'about.yearsUnder1' | 'about.years1to3' | 'about.yearsOver3';
+}> = [
+  { id: 'under_1', labelKey: 'about.yearsUnder1' },
+  { id: '1_to_3', labelKey: 'about.years1to3' },
+  { id: 'over_3', labelKey: 'about.yearsOver3' },
 ];
 
 export const AboutShopScreen: React.FC<AboutShopScreenProps> = ({
@@ -39,9 +64,17 @@ export const AboutShopScreen: React.FC<AboutShopScreenProps> = ({
   onNext,
   onBack,
 }) => {
+  const [demoCodeShown, setDemoCodeShown] = useState(false);
+
+  const handleSendDemoCode = () => {
+    setDemoCodeShown(true);
+    simpleSpeech.unlock();
+    void simpleSpeech.speak(t(lang, 'consent.demoCodeReady'), lang);
+  };
+
   return (
     <section className="flex flex-1 flex-col justify-between gap-4 py-1">
-      <div className="space-y-3">
+      <div className="space-y-4">
         <div className="space-y-1">
           <h1 className="simple-headline">{t(lang, 'about.title')}</h1>
           <p className="text-[18px] font-medium text-[var(--simple-ink-muted)]">
@@ -49,16 +82,37 @@ export const AboutShopScreen: React.FC<AboutShopScreenProps> = ({
           </p>
         </div>
 
+        {/* Owner name */}
+        <div className="space-y-1.5">
+          <label
+            htmlFor="simple-owner-name"
+            className="block text-[18px] font-bold text-[var(--simple-ink)]"
+          >
+            {t(lang, 'about.ownerNameLabel')}
+          </label>
+          <input
+            id="simple-owner-name"
+            type="text"
+            value={about.ownerName}
+            onChange={(e) => onChange({ ...about, ownerName: e.target.value })}
+            placeholder={t(lang, 'about.ownerNamePlaceholder')}
+            className="simple-tap-target w-full rounded-[var(--simple-radius-btn)] border-2 border-[var(--simple-border-strong)] bg-[var(--simple-surface)] px-4 py-2.5 text-[18px] font-bold text-[var(--simple-ink)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
+          />
+        </div>
+
+        {/* Shop type picture cards */}
         <div className="space-y-2.5">
           {SHOP_TYPES.map((item) => {
             const Icon = item.Icon;
             const title = t(lang, item.titleKey);
+            const subtitle = t(lang, item.subKey);
             return (
               <PictureCard
                 key={item.id}
                 compact
-                picture={<Icon className="h-6 w-6 text-[var(--simple-ink)]" />}
+                picture={<Icon className="h-7 w-7 text-[var(--simple-ink)]" />}
                 title={title}
+                subtitle={subtitle}
                 spokenLabel={title}
                 selected={about.shopType === item.id}
                 onClick={() => onChange({ ...about, shopType: item.id })}
@@ -67,21 +121,80 @@ export const AboutShopScreen: React.FC<AboutShopScreenProps> = ({
           })}
         </div>
 
+        {/* Years in business: 3 big buttons */}
+        <fieldset className="space-y-2">
+          <legend className="text-[18px] font-bold text-[var(--simple-ink)]">
+            {t(lang, 'about.yearsLabel')}
+          </legend>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {YEARS_BANDS.map((band) => {
+              const selected = about.yearsInBusiness === band.id;
+              const label = t(lang, band.labelKey);
+              return (
+                <button
+                  key={band.id}
+                  type="button"
+                  aria-pressed={selected}
+                  data-spoken-label={label}
+                  onClick={() => {
+                    simpleSpeech.unlock();
+                    void simpleSpeech.speak(label, lang);
+                    onChange({ ...about, yearsInBusiness: band.id });
+                  }}
+                  className={`simple-tap-target w-full cursor-pointer rounded-[var(--simple-radius-btn)] border-2 px-3 py-3 text-[18px] font-extrabold transition-colors focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] ${
+                    selected
+                      ? 'border-[var(--simple-primary)] bg-[var(--simple-primary)] text-[var(--simple-primary-ink)]'
+                      : 'border-[var(--simple-border-strong)] bg-[var(--simple-surface)] text-[var(--simple-ink)] hover:bg-[var(--simple-surface-alt)]'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        {/* Optional UDYAM number */}
         <div className="space-y-1.5">
           <label
-            htmlFor="simple-shop-name"
+            htmlFor="simple-udyam-number"
             className="block text-[18px] font-bold text-[var(--simple-ink)]"
           >
-            {t(lang, 'about.shopNameLabel')}
+            {t(lang, 'about.udyamLabel')}
           </label>
           <input
-            id="simple-shop-name"
+            id="simple-udyam-number"
             type="text"
-            value={about.shopName}
-            onChange={(e) => onChange({ ...about, shopName: e.target.value })}
-            placeholder={t(lang, 'about.defaultShopName')}
+            value={about.udyamNumber}
+            onChange={(e) => onChange({ ...about, udyamNumber: e.target.value })}
+            placeholder={t(lang, 'about.udyamPlaceholder')}
             className="simple-tap-target w-full rounded-[var(--simple-radius-btn)] border-2 border-[var(--simple-border-strong)] bg-[var(--simple-surface)] px-4 py-2.5 text-[18px] font-bold text-[var(--simple-ink)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
           />
+        </div>
+
+        {/* Labelled demo code control (never asks for a real phone number) */}
+        <div className="space-y-2.5 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-border)] bg-[var(--simple-surface-alt)] p-3.5">
+          <p className="text-[18px] font-bold text-[var(--simple-ink)]">
+            {t(lang, 'about.demoCodeNote')}
+          </p>
+          <BigButton
+            icon={<KeyRound className="h-6 w-6" />}
+            label={t(lang, 'consent.sendDemoCode')}
+            spokenLabel={t(lang, 'consent.sendDemoCode')}
+            variant="secondary"
+            onClick={handleSendDemoCode}
+          />
+          {demoCodeShown && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[var(--simple-green-border)] bg-[var(--simple-green-bg)] px-3.5 py-2.5 text-[18px] font-extrabold text-[var(--simple-green-ink)]"
+            >
+              <span>{t(lang, 'consent.demoCodeReady')}</span>
+              <span className="text-[18px] font-bold underline">
+                {t(lang, 'about.demoCodeNote')}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 

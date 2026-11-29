@@ -19,15 +19,19 @@ export const SIMPLE_STEPS: readonly SimpleStepId[] = [
   'repayment',
 ] as const;
 
-export type TrafficLightStatus = 'green' | 'amber' | 'red';
+export type TrafficLightStatus = 'green' | 'amber' | 'red' | 'grey';
 
 export type SimpleShopCategory =
-  | 'kirana'
   | 'tea-stall'
   | 'vegetable-vendor'
   | 'mobile-repair';
 
+export type BusinessYearsBand = 'under_1' | '1_to_3' | 'over_3';
+
 export interface SimpleAboutShop {
+  ownerName: string;
   shopType: SimpleShopCategory;
   shopName: string;
+  yearsInBusiness: BusinessYearsBand;
+  udyamNumber: string;
 }

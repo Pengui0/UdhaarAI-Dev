@@ -96,6 +96,7 @@ export interface CashflowReportData {
   dailyTxnCount: number;
   cashBufferDays: number;
   creditCount?: number;
+  debitCount?: number;
   eligibleAmount: number;
   interestRate: number;
   tenureMonths: number;

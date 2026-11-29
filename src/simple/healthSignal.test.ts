@@ -1,64 +1,76 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { computeHealthTrafficLight } from './healthSignal.ts';
+import { computeHealthTrafficLight, getCheckCopyKeys } from './healthSignal.ts';
 import { computeAnalytics, parseRawStatement } from '../../statementParser.ts';
+import { computeEligibility } from '../../server/underwriting/eligibility.ts';
 
-test('deterministic traffic light classifies steady, careful, and low readiness accurately', () => {
-  const green = computeHealthTrafficLight({
-    avgMonthlyIncome: 100000,
-    avgMonthlyExpenses: 75000,
+test('traffic light maps ELIGIBLE -> green, NOT_YET -> amber, NEEDS_MORE_DATA -> grey', () => {
+  const base = {
+    avgMonthlyIncome: 45_000,
+    avgMonthlyExpenses: 30_000,
     volatilityScore: 10,
     volatilityLabel: 'Low Risk',
-    lowBalanceDays: 1,
+    lowBalanceDays: 2,
     topCustomerConcentration: 20,
-  });
-  assert.equal(green.status, 'green');
-  assert.equal(green.wordKey, 'health.readyWord');
-  assert.equal(green.safeDays, 29);
-
-  const amberMargin = computeHealthTrafficLight({
-    avgMonthlyIncome: 100000,
-    avgMonthlyExpenses: 92000,
-    volatilityScore: 12,
-    volatilityLabel: 'Low Risk',
-    lowBalanceDays: 0,
-    topCustomerConcentration: 18,
-  });
-  assert.equal(amberMargin.status, 'amber');
-  assert.equal(amberMargin.wordKey, 'health.carefulWord');
-
-  const amberConcentration = computeHealthTrafficLight({
-    avgMonthlyIncome: 100000,
-    avgMonthlyExpenses: 70000,
-    volatilityScore: 12,
-    volatilityLabel: 'Low Risk',
-    lowBalanceDays: 0,
-    topCustomerConcentration: 40,
-  });
-  assert.equal(amberConcentration.status, 'amber');
-
-  const redNegativeMargin = computeHealthTrafficLight({
-    avgMonthlyIncome: 17000,
-    avgMonthlyExpenses: 18800,
-    volatilityScore: 20,
-    volatilityLabel: 'Moderate Risk',
-    lowBalanceDays: 13,
-    topCustomerConcentration: 10,
-  });
-  assert.equal(redNegativeMargin.status, 'red');
-  assert.equal(redNegativeMargin.wordKey, 'health.lowWord');
-  assert.equal(redNegativeMargin.safeDays, 17);
-});
-
-test('the three synthetic shop statements map cleanly across green, amber, and red', () => {
-  const loadStatus = (file: string) => {
-    const raw = fs.readFileSync(`d:/UdhaarAi/src/data/${file}`, 'utf8');
-    const analytics = computeAnalytics(parseRawStatement(raw));
-    return computeHealthTrafficLight(analytics).status;
+    monthsCovered: 4,
   };
 
-  assert.equal(loadStatus('demo-vegetable-vendor.csv'), 'green');
-  assert.equal(loadStatus('demo-tea-stall.csv'), 'amber');
-  assert.equal(loadStatus('demo-mobile-repair.csv'), 'red');
+  const green = computeHealthTrafficLight({ ...base, decision: 'ELIGIBLE' });
+  assert.equal(green.status, 'green');
+  assert.equal(green.wordKey, 'health.readyWord');
+
+  const amber = computeHealthTrafficLight({ ...base, decision: 'NOT_YET' });
+  assert.equal(amber.status, 'amber');
+  assert.equal(amber.wordKey, 'health.carefulWord');
+
+  const grey = computeHealthTrafficLight({ ...base, decision: 'NEEDS_MORE_DATA' });
+  assert.equal(grey.status, 'grey');
+  assert.equal(grey.wordKey, 'health.needsMoreWord');
+});
+
+test('getCheckCopyKeys returns plain-word label and improvement keys for all 6 gates', () => {
+  for (const code of [
+    'TOO_FEW_MONTHS',
+    'TOO_FEW_CREDITS',
+    'LOW_INFLOW',
+    'NEGATIVE_CASHFLOW',
+    'TOO_MANY_LOW_BALANCE_DAYS',
+    'CUSTOMER_CONCENTRATION',
+  ]) {
+    const copy = getCheckCopyKeys(code);
+    assert.ok(copy, `Missing check copy for ${code}`);
+  }
+});
+
+test('the three extended demo CSV presets resolve to ELIGIBLE (tea), ELIGIBLE higher (veg), NEEDS_MORE_DATA (mobile)', () => {
+  const evalPreset = (file: string) => {
+    const raw = fs.readFileSync(`d:/UdhaarAi/src/data/${file}`, 'utf8');
+    const txns = parseRawStatement(raw);
+    const analytics = computeAnalytics(txns);
+    const creditCount = txns.filter(
+      (t) => t.direction === 'CREDIT' && t.category !== 'PERSONAL_TRANSFER'
+    ).length;
+    const eligibility = computeEligibility(analytics, { creditCount });
+    const light = computeHealthTrafficLight({
+      ...analytics,
+      decision: eligibility.decision,
+    });
+    return { analytics, eligibility, light };
+  };
+
+  const tea = evalPreset('demo-tea-stall.csv');
+  const veg = evalPreset('demo-vegetable-vendor.csv');
+  const mobile = evalPreset('demo-mobile-repair.csv');
+
+  assert.equal(tea.eligibility.decision, 'ELIGIBLE');
+  assert.equal(tea.light.status, 'green');
+
+  assert.equal(veg.eligibility.decision, 'ELIGIBLE');
+  assert.equal(veg.light.status, 'green');
+  assert.ok(veg.analytics.avgMonthlyIncome > tea.analytics.avgMonthlyIncome);
+
+  assert.equal(mobile.eligibility.decision, 'NEEDS_MORE_DATA');
+  assert.equal(mobile.analytics.monthsCovered, 2);
+  assert.equal(mobile.light.status, 'grey');
 });

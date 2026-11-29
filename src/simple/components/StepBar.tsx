@@ -1,17 +1,18 @@
 import React from 'react';
+import { SIMPLE_STEPS } from '../types';
 
 export interface StepBarProps {
   /** 1-based current step number (1..totalSteps). */
   currentStep: number;
-  /** Total number of steps (defaults to 5). */
+  /** Total number of steps (defaults to 8). */
   totalSteps?: number;
-  /** Text label such as "Step 2 of 5". */
+  /** Text label such as "Step 2 of 8". */
   stepLabel?: string;
 }
 
 export const StepBar: React.FC<StepBarProps> = ({
   currentStep,
-  totalSteps = 5,
+  totalSteps = SIMPLE_STEPS.length,
   stepLabel,
 }) => {
   const safeCurrent = Math.max(1, Math.min(totalSteps, currentStep));

@@ -113,6 +113,7 @@ export function buildReportFromParsedStatement(
     dailyTxnCount: a.dailyTxnCount,
     cashBufferDays,
     creditCount: result.txnCounts?.creditCount,
+    debitCount: result.txnCounts?.debitCount,
     eligibleAmount,
     interestRate,
     tenureMonths,

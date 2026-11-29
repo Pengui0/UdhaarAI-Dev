@@ -33,6 +33,10 @@
   --simple-red-ink: #7F1D1D;     /* ~7.9:1 on #FEE2E2 */
   --simple-red-border: #B91C1C;
 
+  --simple-grey-bg: #E2E8F0;
+  --simple-grey-ink: #0F172A;    /* ~14.7:1 on #E2E8F0 */
+  --simple-grey-border: #475569;
+
   /* Typography & sizing */
   --simple-text-base: 18px;
   --simple-text-headline: 28px;

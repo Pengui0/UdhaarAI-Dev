@@ -2,12 +2,14 @@ import type { SimpleStringKey } from './i18n';
 import type { TrafficLightStatus } from './types';
 
 export interface HealthSignalInput {
+  decision?: 'ELIGIBLE' | 'NOT_YET' | 'NEEDS_MORE_DATA';
   avgMonthlyIncome: number;
   avgMonthlyExpenses: number;
   volatilityScore: number;
   volatilityLabel: string;
   lowBalanceDays: number;
   topCustomerConcentration: number;
+  monthsCovered?: number;
 }
 
 export interface HealthSignalResult {
@@ -18,24 +20,51 @@ export interface HealthSignalResult {
   safeDays: number;
 }
 
+const CHECK_COPY_KEYS: Record<
+  string,
+  { labelKey: SimpleStringKey; improveKey: SimpleStringKey }
+> = {
+  TOO_FEW_MONTHS: {
+    labelKey: 'check.TOO_FEW_MONTHS',
+    improveKey: 'improve.TOO_FEW_MONTHS',
+  },
+  TOO_FEW_CREDITS: {
+    labelKey: 'check.TOO_FEW_CREDITS',
+    improveKey: 'improve.TOO_FEW_CREDITS',
+  },
+  LOW_INFLOW: {
+    labelKey: 'check.LOW_INFLOW',
+    improveKey: 'improve.LOW_INFLOW',
+  },
+  NEGATIVE_CASHFLOW: {
+    labelKey: 'check.NEGATIVE_CASHFLOW',
+    improveKey: 'improve.NEGATIVE_CASHFLOW',
+  },
+  TOO_MANY_LOW_BALANCE_DAYS: {
+    labelKey: 'check.TOO_MANY_LOW_BALANCE_DAYS',
+    improveKey: 'improve.TOO_MANY_LOW_BALANCE_DAYS',
+  },
+  CUSTOMER_CONCENTRATION: {
+    labelKey: 'check.CUSTOMER_CONCENTRATION',
+    improveKey: 'improve.CUSTOMER_CONCENTRATION',
+  },
+};
+
+export function getCheckCopyKeys(code: string): {
+  labelKey: SimpleStringKey;
+  improveKey: SimpleStringKey;
+} | null {
+  return CHECK_COPY_KEYS[code] ?? null;
+}
+
 /**
- * Deterministic traffic-light readiness signal derived from existing parsed
- * report metrics and scorer band. No LLM calls and no invented numbers.
+ * Maps server eligibility decision to the Simple Mode traffic light:
+ * - ELIGIBLE -> green
+ * - NOT_YET -> amber
+ * - NEEDS_MORE_DATA -> grey (Clock icon)
  *
- * Thresholds:
- * - RED (Low readiness):
- *   - savingsRatePercent <= 0 (money out meets or exceeds money in)
- *   - OR lowBalanceDays >= 10
- *   - OR volatilityScore >= 35
- *   - OR volatilityLabel === 'High Risk'
- * - AMBER (Be careful):
- *   - savingsRatePercent < 12
- *   - OR lowBalanceDays >= 3
- *   - OR volatilityScore >= 20
- *   - OR topCustomerConcentration >= 35
- *   - OR volatilityLabel === 'Moderate Risk'
- * - GREEN (Ready):
- *   - Otherwise (healthy net margin, low volatility, few low-balance days)
+ * When decision is absent (legacy callers), falls back deterministically from
+ * the report metrics.
  */
 export function computeHealthTrafficLight(input: HealthSignalInput): HealthSignalResult {
   const income = Number(input.avgMonthlyIncome) || 0;
@@ -43,48 +72,56 @@ export function computeHealthTrafficLight(input: HealthSignalInput): HealthSigna
   const volatility = Number(input.volatilityScore) || 0;
   const lowDays = Math.max(0, Math.round(Number(input.lowBalanceDays) || 0));
   const concentration = Number(input.topCustomerConcentration) || 0;
+  const months = Math.max(1, Number(input.monthsCovered) || 1);
   const label = String(input.volatilityLabel || '').trim();
 
   const savingsRatePercent =
     income > 0 ? Math.round(((income - expenses) / income) * 100) : 0;
-  const safeDays = Math.max(0, Math.min(30, 30 - lowDays));
+  const lowDaysPerMonth = Math.round(lowDays / months);
+  const safeDays = Math.max(0, Math.min(30, 30 - lowDaysPerMonth));
 
-  if (
-    income <= 0 ||
-    savingsRatePercent <= 0 ||
-    lowDays >= 10 ||
-    volatility >= 35 ||
-    label === 'High Risk'
-  ) {
+  let resolvedDecision = input.decision;
+  if (!resolvedDecision) {
+    if (input.monthsCovered !== undefined && input.monthsCovered < 3) {
+      resolvedDecision = 'NEEDS_MORE_DATA';
+    } else if (
+      income < 15_000 ||
+      income - expenses <= 0 ||
+      lowDays / months > 8 ||
+      concentration > 60 ||
+      volatility >= 35 ||
+      label === 'High Risk'
+    ) {
+      resolvedDecision = 'NOT_YET';
+    } else {
+      resolvedDecision = 'ELIGIBLE';
+    }
+  }
+
+  if (resolvedDecision === 'ELIGIBLE') {
     return {
-      status: 'red',
-      wordKey: 'health.lowWord',
-      sentenceKey: 'health.lowSentence',
+      status: 'green',
+      wordKey: 'health.readyWord',
+      sentenceKey: 'health.readySentence',
       savingsRatePercent,
       safeDays,
     };
   }
 
-  if (
-    savingsRatePercent < 12 ||
-    lowDays >= 3 ||
-    volatility >= 20 ||
-    concentration >= 35 ||
-    label === 'Moderate Risk'
-  ) {
+  if (resolvedDecision === 'NEEDS_MORE_DATA') {
     return {
-      status: 'amber',
-      wordKey: 'health.carefulWord',
-      sentenceKey: 'health.carefulSentence',
+      status: 'grey',
+      wordKey: 'health.needsMoreWord',
+      sentenceKey: 'health.needsMoreSentence',
       savingsRatePercent,
       safeDays,
     };
   }
 
   return {
-    status: 'green',
-    wordKey: 'health.readyWord',
-    sentenceKey: 'health.readySentence',
+    status: 'amber',
+    wordKey: 'health.carefulWord',
+    sentenceKey: 'health.carefulSentence',
     savingsRatePercent,
     safeDays,
   };
