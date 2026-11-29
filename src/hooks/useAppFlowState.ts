@@ -1,0 +1,276 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  ActiveLoan,
+  AppScreen,
+  CashflowReportData,
+  LanguageCode,
+  MerchantPersona,
+} from '../types';
+import { MERCHANT_PERSONAS } from '../data/mockData';
+import { apiService } from '../services/api';
+import { useAuth } from './useAuth';
+
+/** A credit offer can only be shown for an analysis with real cashflow data. */
+function hasUsableCashflowReport(report: any): boolean {
+  const income = Number(report?.avg_monthly_income ?? report?.avgMonthlyIncome);
+  const months = Number(report?.months_covered ?? report?.monthsCovered);
+  return Number.isFinite(income) && income > 0 && Number.isFinite(months) && months > 0;
+}
+
+const REPORT_GENERATION_TIMEOUT_MS = 35_000;
+
+export function useAppFlowState() {
+  const { isAuthenticated, loading: authLoading, merchant, signOut, updateProfile } = useAuth();
+  const [currentScreen, setCurrentScreen] = useState<AppScreen>('upload');
+  const [darkMode, setDarkMode] = useState<boolean>(false);
+  const [selectedLanguage, setSelectedLanguage] = useState<LanguageCode>('hi');
+  const [selectedPersona, setSelectedPersona] = useState<MerchantPersona>(MERCHANT_PERSONAS[0]);
+  const [reportData, setReportData] = useState<CashflowReportData | null>(null);
+  const [activeLoan, setActiveLoan] = useState<ActiveLoan | null>(null);
+  const [hasAnalysis, setHasAnalysis] = useState(false);
+  const [analysisInput, setAnalysisInput] = useState<Partial<MerchantPersona> | null>(null);
+  const [isLoadingReport, setIsLoadingReport] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [reportRetryNonce, setReportRetryNonce] = useState(0);
+  const [hasCheckedSavedReport, setHasCheckedSavedReport] = useState(false);
+  const loadedFromServerRef = useRef(false);
+
+  // On login, check backend for a previously saved report/loan and restore it.
+  useEffect(() => {
+    if (!isAuthenticated || hasCheckedSavedReport) return;
+
+    apiService
+      .fetchMyLatestReport()
+      .then(({ report: remoteReport, loan: remoteLoan, skimEvents: remoteSkimEvents }) => {
+        let cached: { report?: CashflowReportData; loan?: ActiveLoan } | null = null;
+        if (merchant) {
+          try {
+            cached = JSON.parse(localStorage.getItem(`udhaarai-state:${merchant.id}`) || 'null');
+          } catch {
+            try {
+              localStorage.removeItem(`udhaarai-state:${merchant.id}`);
+            } catch {
+              // Ignore blocked storage
+            }
+          }
+        }
+        const report = remoteReport || cached?.report || null;
+        const cachedLoan = cached?.loan && (!remoteLoan || cached.loan.id === remoteLoan.id) ? cached.loan : null;
+        const loan = remoteLoan || cachedLoan || null;
+        const skimEvents = remoteLoan && remoteSkimEvents.length > 0 ? remoteSkimEvents : (cachedLoan?.skimHistory || []);
+        if (!remoteLoan && cached?.report && cachedLoan && hasUsableCashflowReport(cached.report)) {
+          setReportData(cached.report);
+          setActiveLoan(cached.loan || null);
+          setHasAnalysis(true);
+          loadedFromServerRef.current = true;
+          setCurrentScreen(cached.loan ? 'repayment' : 'cashflow');
+          return;
+        }
+        if (hasUsableCashflowReport(report)) {
+          const restoredMonthlyData = Array.isArray(report.monthly_data) && report.monthly_data.length > 0
+            ? report.monthly_data
+            : [];
+
+          const eligibleAmount = loan?.disbursed_amount ?? report.eligible_amount ?? 0;
+          const interestRate = loan?.interest_rate_monthly ?? report.interest_rate ?? 0;
+          const tenureMonths = loan?.tenure_months ?? report.tenure_months ?? 0;
+          const skimRatePercent = loan?.skim_percentage ?? report.skim_rate_percent ?? 0;
+
+          const restoredPersona: MerchantPersona = {
+            ...selectedPersona,
+            name: merchant?.name || selectedPersona.name,
+            shopName: merchant?.shopName || selectedPersona.shopName,
+            category: merchant?.category || selectedPersona.category,
+            avgMonthlyIncome: report.avg_monthly_income,
+            avgMonthlyExpenses: report.avg_monthly_expenses,
+            volatilityScore: report.volatility_score,
+            volatilityLabel: report.volatility_label,
+            lowBalanceDays: report.low_balance_days,
+            topCustomerConcentration: report.top_customer_concentration,
+            dailyTxnCount: report.daily_txn_count ?? 0,
+            eligibleAmount,
+            interestRatePerMonth: interestRate,
+            recommendedTenureMonths: tenureMonths,
+            recommendedSkimRate: skimRatePercent,
+            monthlyData: restoredMonthlyData,
+          };
+
+          const restoredSummary = `Your recorded monthly cashflow is ₹${Math.round(report.avg_monthly_income).toLocaleString('en-IN')}, with average expenses of ₹${Math.round(report.avg_monthly_expenses).toLocaleString('en-IN')}. Indicative limit: ₹${Math.round(eligibleAmount).toLocaleString('en-IN')} at ${interestRate}% per month.`;
+
+          setReportData({
+            reportId: report.id,
+            generatedAt: report.created_at,
+            persona: restoredPersona,
+            avgMonthlyIncome: report.avg_monthly_income,
+            avgMonthlyExpenses: report.avg_monthly_expenses,
+            growthVsLastQuarter: 0,
+            monthsCovered: report.months_covered ?? 0,
+            volatilityScore: report.volatility_score,
+            volatilityLabel: report.volatility_label,
+            lowBalanceDays: report.low_balance_days,
+            topCustomerConcentration: report.top_customer_concentration,
+            dailyTxnCount: report.daily_txn_count ?? 0,
+            cashBufferDays: 0,
+            eligibleAmount,
+            interestRate,
+            tenureMonths,
+            skimRatePercent,
+            explanationEngine: 'deterministic',
+            explanation: {
+              summary: restoredSummary,
+              highlights: MERCHANT_PERSONAS[0].explanation.en.highlights,
+              audioTranscript: restoredSummary,
+            },
+          });
+          setHasAnalysis(true);
+          loadedFromServerRef.current = true;
+
+          if (loan) {
+            setActiveLoan({
+              id: loan.id,
+              dbLoanId: loan.id,
+              lenderName: loan.lender_name,
+              lenderLogo: '🏛️',
+              disbursedAmount: Number(loan.disbursed_amount),
+              totalRepayable: Number(loan.total_repayable),
+              amountRepaid: Math.max(Number(loan.amount_repaid) || 0, Number(cachedLoan?.amountRepaid) || 0),
+              outstandingBalance: Math.min(
+                Number(loan.outstanding_balance) || Number(loan.total_repayable),
+                Number(cachedLoan?.outstandingBalance) || Number(loan.total_repayable)
+              ),
+              interestRateMonthly: Number(loan.interest_rate_monthly),
+              skimPercentage: Number(loan.skim_percentage),
+              tenureMonths: Number(loan.tenure_months),
+              disbursedDate: new Date(loan.created_at).toLocaleDateString('en-IN', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+              }),
+              status: loan.status,
+              skimHistory: skimEvents.map((event: any) => ({
+                id: event.id,
+                timestamp: event.timestamp || new Date(event.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+                customerName: event.customerName || event.customer_name,
+                customerVpa: event.customerVpa || event.customer_vpa,
+                paymentAmount: Number(event.paymentAmount ?? event.payment_amount),
+                skimAmount: Number(event.skimAmount ?? event.skim_amount),
+                netSettlement: Number(event.netSettlement ?? event.net_settlement),
+                skimPercentage: Number(event.skimPercentage ?? event.skim_percentage),
+                loanBalanceAfter: Number(event.loanBalanceAfter ?? event.loan_balance_after),
+                repaymentType: event.repaymentType || (Number(event.skimPercentage ?? event.skim_percentage) >= 100 ? 'DIRECT_REPAYMENT' : 'AUTO_SKIM'),
+              })),
+              creditScore: Number(loan.credit_score),
+              creditScoreChange: 0,
+              nextUnlockAmount: Number(loan.disbursed_amount) * 1.5,
+            });
+            setCurrentScreen('repayment');
+          } else {
+            setCurrentScreen('cashflow');
+          }
+        } else {
+          setReportData(null);
+          setActiveLoan(null);
+          setHasAnalysis(false);
+          setCurrentScreen('upload');
+        }
+      })
+      .catch((err) => {
+        setReportError(err?.message || 'Could not restore your previous report.');
+      })
+      .finally(() => setHasCheckedSavedReport(true));
+  }, [isAuthenticated, hasCheckedSavedReport, selectedPersona, merchant]);
+
+  useEffect(() => {
+    if (merchant && hasAnalysis) {
+      try {
+        localStorage.setItem(`udhaarai-state:${merchant.id}`, JSON.stringify({ report: reportData, loan: activeLoan }));
+      } catch {
+        // Ignore blocked storage
+      }
+    }
+  }, [activeLoan, hasAnalysis, merchant, reportData]);
+
+  useEffect(() => {
+    if (!hasAnalysis) return;
+    if (loadedFromServerRef.current) return;
+
+    let requestIsCurrent = true;
+    let timedOut = false;
+    const timeoutId = window.setTimeout(() => {
+      timedOut = true;
+      setReportError('Cashflow analysis is taking longer than expected. Please retry.');
+      setIsLoadingReport(false);
+    }, REPORT_GENERATION_TIMEOUT_MS);
+
+    setIsLoadingReport(true);
+    setReportError(null);
+    apiService
+      .generateFullReport(selectedPersona.id, selectedLanguage, analysisInput || undefined)
+      .then((res) => {
+        if (!requestIsCurrent || timedOut) return;
+        setReportData(res);
+        setReportError(null);
+      })
+      .catch((err) => {
+        if (!requestIsCurrent || timedOut) return;
+        setReportError(err?.message || 'Could not generate your cashflow report. Please try again.');
+      })
+      .finally(() => {
+        window.clearTimeout(timeoutId);
+        if (requestIsCurrent && !timedOut) setIsLoadingReport(false);
+      });
+
+    return () => {
+      requestIsCurrent = false;
+      window.clearTimeout(timeoutId);
+    };
+  }, [analysisInput, hasAnalysis, selectedLanguage, selectedPersona.id, reportRetryNonce]);
+
+  const handleAnalysisComplete = (customData?: Partial<MerchantPersona>) => {
+    loadedFromServerRef.current = false;
+    setAnalysisInput(customData || null);
+    setReportData(null);
+    setReportError(null);
+    setHasAnalysis(true);
+    setIsLoadingReport(true);
+    setCurrentScreen('cashflow');
+  };
+
+  const handleLoanApproved = (loan: ActiveLoan) => {
+    setActiveLoan(loan);
+    setCurrentScreen('repayment');
+  };
+
+  const handleExpiredDemoLoan = () => {
+    setActiveLoan(null);
+    setCurrentScreen('loan-offer');
+  };
+
+  return {
+    isAuthenticated,
+    authLoading,
+    merchant,
+    signOut,
+    updateProfile,
+    currentScreen,
+    setCurrentScreen,
+    darkMode,
+    setDarkMode,
+    selectedLanguage,
+    setSelectedLanguage,
+    selectedPersona,
+    setSelectedPersona,
+    reportData,
+    activeLoan,
+    setActiveLoan,
+    hasAnalysis,
+    isLoadingReport,
+    reportError,
+    setReportRetryNonce,
+    handleAnalysisComplete,
+    handleLoanApproved,
+    handleExpiredDemoLoan,
+  };
+}
+
+export type AppFlowState = ReturnType<typeof useAppFlowState>;

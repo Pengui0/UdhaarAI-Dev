@@ -26,6 +26,7 @@ interface NavbarProps {
   onOpenArchitecture: () => void;
   onSignOut: () => Promise<void>;
   onOpenEditProfile?: () => void;
+  onSwitchToSimple?: () => void;
   merchant?: {
     name: string;
     shopName: string;
@@ -50,6 +51,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenArchitecture,
   onSignOut,
   onOpenEditProfile,
+  onSwitchToSimple,
   merchant,
 }) => {
   const [langMenuOpen, setLangMenuOpen] = useState(false);
@@ -110,6 +112,19 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          {onSwitchToSimple && (
+            <button
+              type="button"
+              onClick={onSwitchToSimple}
+              className={`rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                darkMode
+                  ? 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              Simple view
+            </button>
+          )}
           <div className="relative">
             <motion.button
               whileTap={{ scale: 0.96 }}
