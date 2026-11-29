@@ -12,7 +12,10 @@ Updated after fixing Item 8 discrepancies, UI compliance/lender wording, scoring
 | 6 | README & deploy script hygiene | **PASS** *(local)* / **NOT VERIFIED** *(AWS)* | `.gitattributes` enforces `eol=lf` on `*.sh`, `*.service`, `*.conf`; all 8 files in `deploy/` verified `hasCRLF=false`. Live EC2/nginx/CloudFront runtime is **NOT VERIFIED** here. |
 | 7 | `TODO` / `FIXME` / `console.log` / dead code inventory | **PASS** | Zero `TODO`/`FIXME` comments; zero unredacted `console.log` calls in `supabaseAdmin.ts`; unused repo methods `getMerchant`/`upsertMerchant` noted below. |
 | 8 | Documentation vs. code discrepancies | **PASS** | Fixed `DEPLOY.md`, `docs/AUDIT.md` baseline notice, `mlScorer.ts` comment, UI compliance/placeholder lender wording in `src/` & `schemas.ts`, and scoring engine alignment across endpoints. |
-| 9 | Open demo risks ranked | **DOCUMENTED** | Updated risk table in Section 9 below. |
+| 9 | Open demo risks ranked | **DOCUMENTED** | Updated risk table in Section 9 & Section 10 below. |
+| 10 | Simple mode fresh-clone build, bundle & zero-env API | **PASS** *(static/API)* / **NOT VERIFIED** *(browser UI)* | Fresh clone `npm ci --offline`, `tsc --noEmit`, `npm test` (`18/18`), Simple tests (`21/21`), `vite build` (initial JS `352.18 kB` / `101.23 kB` gzip vs `1,304.76 kB` before), and zero-env `node dist/server.cjs` probe all passed. Live browser walkthrough & Lighthouse mobile audit are **NOT VERIFIED** (`ORIGIN_PERMISSION_REQUIRED` on `localhost:3000`; `lighthouse` CLI not installed). |
+| 11 | Simple mode 5-screen / 5-language & strings review | **PASS** *(keys/code)* / **NOT VERIFIED** *(native/browser)* | All `123` keys identical across `en`/`hi`/`ta`/`bn`/`mr`; `123/123` rows in [docs/STRINGS_REVIEW.csv](docs/STRINGS_REVIEW.csv) are marked `needs native review`. Live 320px/360px browser rendering is **NOT VERIFIED**. |
+| 12 | Simple mode banned-terms, voice privacy & demo notice | **PASS** | `0` user-facing hits for `RBI`, `compliant`, `encrypted`, `certified`, `approved`, `guaranteed`, or `/900` in `src/simple/` & `docs/STRINGS_REVIEW.csv`; voice starts only on tap with zero audio recording/upload; demo notice verified on Health, Offer, and Repayment screens. |
 
 ---
 
@@ -124,3 +127,66 @@ Command: `git grep -ni -E "RBI|compliant|encrypted|certified|NBFC|verified|bank-
 | **1 (High)** | Cashflow Evaluation card displays **`0` evaluated rows / `N/A`** | Judges see empty accuracy metrics on the Cashflow screen | Add >= 30 manually labelled rows to `eval/labelled_statements.csv` and re-run `npm run eval`, or explain clearly that `eval/` awaits human ground-truth labels. |
 | **2 (High)** | Enabling `DATA_STORE=dynamodb` on EC2 without running `deploy/create-dynamodb-table.sh` first | Report/loan endpoints return HTTP `500` | Run `deploy/create-dynamodb-table.sh` and attach updated `deploy/iam-policy.json` before switching `DATA_STORE=dynamodb`, or run in `DATA_STORE=memory`. |
 | **3 (Low)** | Live Bedrock throttling/network issue or `ta`/`bn`/`mr` mobile browser `speechSynthesis` voice absence | Delayed explanation or missing regional browser voice pack | BedrockProvider automatically falls back to deterministic rules; Polly `422` automatically triggers browser `speechSynthesis`, and `en`/`hi` hit Polly LRU cache. Test target demo device beforehand. |
+
+---
+
+## 10. Simple Mode Verification & Quality Pass
+
+### 10.1 Fresh Clone, Zero-Env Startup & Bundle Split — **PASS** *(API & build)* / **NOT VERIFIED** *(live browser)*
+
+- **Fresh clone (`git clone` -> `scratch/fresh-clone` at `3569e85`):**
+  - `npm ci --offline` -> exit `0` (`added 318 packages, and audited 319 packages`)
+  - `npm run lint` (`tsc --noEmit`) -> exit `0`
+  - `npm test` -> exit `0` (`18/18` passed)
+  - Simple mode unit tests (`stepMachine.test.ts`, `i18n.test.ts`, `speech.test.ts`, `useVoiceCommands.test.ts`, `healthSignal.test.ts`, `guideState.test.ts`) -> exit `0` (`21/21` passed)
+  - `npm run build` -> exit `0`:
+    - **Before Simple mode split:** `dist/assets/index-1ETXZOG5.js` = `1,304.76 kB` (`343.70 kB` gzip)
+    - **After Simple mode quality pass:**
+      - `dist/assets/index-tqe4moJT.js` (Simple entry JS) = `352.18 kB` (`101.23 kB` gzip) — **-73.0% raw / -70.5% gzip**
+      - `dist/assets/index-D6wTvGRQ.css` = `69.79 kB` (`12.52 kB` gzip)
+      - `dist/assets/AdvancedApp-BCdj1ByJ.js` (lazy-loaded Advanced view + `recharts` + `motion/react` + `UploadScreen` 217 KB CSV) = `817.92 kB` (`200.96 kB` gzip)
+      - `dist/assets/index-JGjiU3Xu.js` (lazy-loaded `@supabase/supabase-js` when configured) = `221.02 kB` (`57.85 kB` gzip)
+      - `dist/assets/mockData-hGdYiFS8.js` (lazy-loaded demo personas/architecture spec) = `36.68 kB` (`10.91 kB` gzip)
+- **Zero-env `node dist/server.cjs` probe (`PORT=3049`, empty env):**
+  - `GET /` -> `200` (`<div id="root">` present)
+  - `GET /api/health` -> `200` (`dataStore: "memory"`, `llmProvider: "deterministic"`, all cloud integrations `false`)
+  - `POST /api/parse-statement` (`src/data/demo-tea-stall.csv`) -> `200` (`income: 19330`, `expenses: 17700`, `eligible: 25000`, `skim: 7`, `score: 527`)
+  - `POST /api/loan/disburse` -> `200` (`id: "LN-MX1ZK3ZB"`, `dbLoanId: null`, `outstanding: 27588`)
+  - `POST /api/repayment/skim` (`500` at `7%`) -> `200` (`paid: 500`, `skim: 35`, `net: 465`, `remaining: 27553`)
+  - `POST /api/speak` (`ta`) -> `422 UNSUPPORTED_LANGUAGE` (client falls back to browser `speechSynthesis`)
+- **Mode default:** [src/simple/stepMachine.ts](src/simple/stepMachine.ts) initializes `memoryUiModeFallback = 'simple'` and defaults `loadUiMode()` to `'simple'` when `localStorage` is empty or blocked; [src/App.tsx](src/App.tsx) renders `SimpleApp` when `uiMode === 'simple'` and lazy-loads `AdvancedApp` on `'advanced'`.
+- **Not Verified:** Interactive browser walkthrough (`http://localhost:3000` timed out waiting for origin permission approval, `ORIGIN_PERMISSION_REQUIRED`) and Lighthouse mobile audit (`lighthouse` CLI is not installed locally).
+
+### 10.2 Five Screens & Five Languages Audit — **PASS** *(keys & logic)* / **NOT VERIFIED** *(browser)*
+
+- Verified by [src/simple/i18n/i18n.test.ts](src/simple/i18n/i18n.test.ts): all `123` keys in [en.ts](src/simple/i18n/en.ts) exist with non-empty strings in [hi.ts](src/simple/i18n/hi.ts), [ta.ts](src/simple/i18n/ta.ts), [bn.ts](src/simple/i18n/bn.ts), and [mr.ts](src/simple/i18n/mr.ts), and missing runtime keys fall back to English with a dev-only warning.
+- **Strings still marked `needs native review`:** **`123` of `123` rows** in [docs/STRINGS_REVIEW.csv](docs/STRINGS_REVIEW.csv) (`header.*`, `footer.*`, `common.*`, `demo.*`, `error.*`, `audio.*`, `help.*`, `guide.*`, `lang.*`, `shop.*`, `health.*`, `offer.*`, `repay.*`, `voice.*`).
+- **Live browser layout check at 320px/360px:** **NOT VERIFIED** in a live browser (`ORIGIN_PERMISSION_REQUIRED`). Static quality pass fixed 320px wrapping in [LanguageScreen.tsx](src/simple/screens/LanguageScreen.tsx), [SimpleLayout.tsx](src/simple/components/SimpleLayout.tsx), and [RepaymentScreenSimple.tsx](src/simple/screens/RepaymentScreenSimple.tsx).
+
+### 10.3 Prohibited Terms & Numeric Score Check — **PASS**
+
+- Scanned `src/simple/**` and `docs/STRINGS_REVIEW.csv` for `RBI`, `compliant`, `encrypted`, `certified`, `approved`, `guaranteed`, and `/900`:
+  - `0` matches in `src/simple/i18n/*.ts` and `docs/STRINGS_REVIEW.csv`.
+  - Only internal TypeScript prop/handler names `onLoanApproved` / `handleLoanApproved` in `LoanOfferScreenSimple.tsx` and `SimpleApp.tsx` matched `approved`; zero user-facing occurrences exist.
+
+### 10.4 Voice Input Tap-Only & Privacy Check — **PASS**
+
+- Verified by reading [src/simple/useVoiceCommands.ts](src/simple/useVoiceCommands.ts), [src/simple/components/VoiceMicButton.tsx](src/simple/components/VoiceMicButton.tsx), and [src/simple/SimpleApp.tsx](src/simple/SimpleApp.tsx):
+  - `startListening` is passed only to `VoiceMicButton`'s `onStart` prop (`SimpleApp.tsx:440`) and invoked only inside `<button onClick={...}>` (`VoiceMicButton.tsx:31`). No `useEffect` auto-starts voice recognition.
+  - `MediaRecorder` and `getUserMedia` do not appear anywhere in `src/simple/`. Recognition uses browser `SpeechRecognition` / `webkitSpeechRecognition` only, and no microphone audio is recorded, stored, or sent to UdhaarAI endpoints.
+
+### 10.5 Demonstration Notice Verification — **PASS**
+
+- `demo.notice` is rendered visibly at the top of:
+  - Health screen: [src/simple/screens/ShopHealthScreen.tsx](src/simple/screens/ShopHealthScreen.tsx#L66)
+  - Offer screen: [src/simple/screens/LoanOfferScreenSimple.tsx](src/simple/screens/LoanOfferScreenSimple.tsx#L98)
+  - Repayment screen: [src/simple/screens/RepaymentScreenSimple.tsx](src/simple/screens/RepaymentScreenSimple.tsx#L141)
+
+### 10.6 Simple Mode Demo Risks (Ranked High -> Low Embarrassment Likelihood)
+
+| Rank | Risk | Impact in Demo | Mitigation |
+|---|---|---|---|
+| **1 (High)** | All `123` Hindi/Tamil/Bengali/Marathi strings in [docs/STRINGS_REVIEW.csv](docs/STRINGS_REVIEW.csv) are machine-written (`needs native review`) | Native speakers may spot stiff or unnatural phrasing | Have native speakers review and update `docs/STRINGS_REVIEW.csv`, then copy approved edits into `src/simple/i18n/*.ts` before live audience demos |
+| **2 (High)** | Live mobile browser walkthrough (`320px`/`360px`) and Lighthouse mobile audit are **NOT VERIFIED** here | Regional script wrapping or device `ta`/`bn`/`mr` `speechSynthesis` voice absence could surprise on target phone | Run `npm run dev` locally and walk all 5 steps in all 5 languages on a 360px Chrome DevTools viewport and the physical Android demo phone |
+| **3 (Medium)** | Server restart in `DATA_STORE=memory` clears in-memory demo loans (`dbLoanId == null`) | Tapping a payment preset on Repayment shows `Demo loan ended` | Tap `Try again` (routes gently back to Offer to start a fresh demo loan), or enable `DATA_STORE=dynamodb` for multi-day persistence |
+| **4 (Low)** | `SpeechRecognition` requires internet in Chrome Android and is absent in some WebViews | Voice mic fails or is hidden on offline/unsupported devices | Mic hides cleanly when unsupported, offline shows spoken plain notice, and all 5 screens remain 100% usable via touch buttons |
