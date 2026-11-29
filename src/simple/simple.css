@@ -75,8 +75,15 @@
   animation: simpleGentlePulse 1.8s ease-in-out infinite;
 }
 
+.simple-guide-pulse {
+  outline: 4px solid var(--simple-primary);
+  outline-offset: 3px;
+  animation: simpleGentlePulse 1.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .simple-gentle-pulse {
+  .simple-gentle-pulse,
+  .simple-guide-pulse {
     animation: none !important;
   }
 }

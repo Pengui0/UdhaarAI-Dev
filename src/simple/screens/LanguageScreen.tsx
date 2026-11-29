@@ -6,12 +6,14 @@ import { BigButton } from '../components/BigButton';
 
 export interface LanguageScreenProps {
   selectedLanguage: LanguageCode;
+  showFirstRunGuide?: boolean;
   onSelectLanguage: (lang: LanguageCode, spokenName: string) => void;
   onNext: () => void;
 }
 
 export const LanguageScreen: React.FC<LanguageScreenProps> = ({
   selectedLanguage,
+  showFirstRunGuide = false,
   onSelectLanguage,
   onNext,
 }) => {
@@ -66,12 +68,22 @@ export const LanguageScreen: React.FC<LanguageScreenProps> = ({
         })}
       </div>
 
+      {showFirstRunGuide && (
+        <p
+          role="status"
+          className="rounded-2xl border-2 border-[var(--simple-primary)] bg-[var(--simple-surface)] px-4 py-3 text-[18px] font-bold text-[var(--simple-ink)]"
+        >
+          {t(selectedLanguage, 'guide.welcome')}
+        </p>
+      )}
+
       <BigButton
         icon={<ArrowRight className="h-6 w-6" />}
         label={t(selectedLanguage, 'common.next')}
         spokenLabel={t(selectedLanguage, 'common.next')}
         onClick={onNext}
         variant="primary"
+        className={showFirstRunGuide ? 'simple-guide-pulse' : ''}
       />
     </section>
   );

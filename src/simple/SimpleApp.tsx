@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, Gauge, X } from 'lucide-react';
+import { AlertCircle, Gauge } from 'lucide-react';
 import './simple.css';
 import { SimpleLayout } from './components/SimpleLayout';
-import { BigButton } from './components/BigButton';
+import { HelpSheet, getHelpSpokenText } from './components/HelpSheet';
 import { VoiceMicButton } from './components/VoiceMicButton';
 import { LanguageScreen } from './screens/LanguageScreen';
 import { PickShopScreen } from './screens/PickShopScreen';
 import { ShopHealthScreen } from './screens/ShopHealthScreen';
+import { LoanOfferScreenSimple } from './screens/LoanOfferScreenSimple';
+import { RepaymentScreenSimple } from './screens/RepaymentScreenSimple';
 import { PlaceholderScreen } from './screens/PlaceholderScreen';
 import { SimpleStepId } from './types';
 import {
@@ -24,10 +26,11 @@ import {
   t,
 } from './i18n';
 import { computeHealthTrafficLight } from './healthSignal';
+import { hasSeenFirstRunGuide, markFirstRunGuideSeen } from './guideState';
 import { simpleSpeech, type SimpleSpeechState } from './speech';
 import { useVoiceCommands, type VoiceCommandAction } from './useVoiceCommands';
 import { AppFlowState } from '../hooks/useAppFlowState';
-import type { CashflowReportData, LanguageCode } from '../types';
+import type { ActiveLoan, CashflowReportData, LanguageCode } from '../types';
 
 const STEP_TITLE_KEYS: Record<SimpleStepId, SimpleStringKey> = {
   language: 'lang.title',
@@ -63,6 +66,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
     'tea' | 'vegetable' | 'mobile' | null
   >(null);
   const [offerConfirmOpen, setOfferConfirmOpen] = useState(false);
+  const [showFirstRunGuide, setShowFirstRunGuide] = useState(false);
   const [speechState, setSpeechState] = useState<SimpleSpeechState>(() =>
     simpleSpeech.getState()
   );
@@ -113,21 +117,38 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
         return healthSummary;
       }
 
+      if (targetStep === 'offer' && flow.reportData) {
+        const skimOn100 = Math.round((Number(flow.reportData.skimRatePercent) || 0) * 10) / 10;
+        const keepOn100 = Math.max(0, Math.round((100 - skimOn100) * 10) / 10);
+        return t(activeLang, 'offer.spokenSummary', {
+          amount: formatSimpleRupees(flow.reportData.eligibleAmount),
+          skim: skimOn100,
+          keep: keepOn100,
+        });
+      }
+
+      if (targetStep === 'repayment' && flow.activeLoan) {
+        return t(activeLang, 'repay.spokenSummary', {
+          amount: formatSimpleRupees(flow.activeLoan.outstandingBalance),
+        });
+      }
+
       const title = t(activeLang, STEP_TITLE_KEYS[targetStep]);
       const help = t(activeLang, STEP_HELP_KEYS[targetStep]);
       return `${title}. ${help}`;
     },
-    [flow.reportData]
+    [flow.activeLoan, flow.reportData]
   );
 
   // Speak screen's main sentence on entry once audio has been unlocked
   useEffect(() => {
     if (!speechState.audioUnlocked) return;
-    const entryKey = `${step}::${lang}::${flow.reportData?.reportId || ''}`;
+    const entryKey = `${step}::${lang}::${flow.reportData?.reportId || ''}::${flow.activeLoan?.id || ''}`;
     if (lastSpokenStepRef.current === entryKey) return;
     lastSpokenStepRef.current = entryKey;
     void simpleSpeech.speak(getSpokenSentenceForStep(step, lang), lang);
   }, [
+    flow.activeLoan?.id,
     flow.reportData?.reportId,
     getSpokenSentenceForStep,
     lang,
@@ -140,6 +161,9 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       simpleSpeech.stop();
       setShowHelp(false);
       setOfferConfirmOpen(false);
+      if (target !== 'language') {
+        setShowFirstRunGuide(false);
+      }
       if (target === step) return;
       if (typeof window !== 'undefined') {
         window.history.pushState({ simpleStep: target }, '', `#${target}`);
@@ -180,8 +204,18 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       saveLanguage(nextLang);
       flow.setSelectedLanguage(nextLang);
       simpleSpeech.unlock();
-      lastSpokenStepRef.current = `language::${nextLang}::${flow.reportData?.reportId || ''}`;
-      void simpleSpeech.speak(spokenName, nextLang);
+      lastSpokenStepRef.current = `language::${nextLang}::${flow.reportData?.reportId || ''}::${flow.activeLoan?.id || ''}`;
+
+      if (!hasSeenFirstRunGuide()) {
+        markFirstRunGuideSeen();
+        setShowFirstRunGuide(true);
+        void simpleSpeech.speak(
+          `${spokenName}. ${t(nextLang, 'guide.welcome')}`,
+          nextLang
+        );
+      } else {
+        void simpleSpeech.speak(spokenName, nextLang);
+      }
     },
     [flow]
   );
@@ -195,6 +229,26 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
     void simpleSpeech.speak(getSpokenSentenceForStep(step, lang), lang);
   }, [getSpokenSentenceForStep, lang, speechState.isSpeaking, step]);
 
+  const handleToggleHelp = useCallback(() => {
+    simpleSpeech.unlock();
+    setShowHelp((prev) => {
+      const next = !prev;
+      if (next) {
+        void simpleSpeech.speak(getHelpSpokenText(lang, step), lang);
+      } else {
+        simpleSpeech.stop();
+      }
+      return next;
+    });
+  }, [lang, step]);
+
+  const handleReplayEverythingSlowly = useCallback(() => {
+    simpleSpeech.unlock();
+    simpleSpeech.setSlowMode(true);
+    const fullText = `${getSpokenSentenceForStep(step, lang)} ${getHelpSpokenText(lang, step)}`;
+    void simpleSpeech.speak(fullText, lang);
+  }, [getSpokenSentenceForStep, lang, step]);
+
   const handleShopParsed = useCallback(
     (report: CashflowReportData, shopId: string) => {
       flow.applyParsedReport(report);
@@ -204,12 +258,25 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
     [flow, navigateToStep]
   );
 
+  const handleLoanApproved = useCallback(
+    (loan: ActiveLoan) => {
+      flow.handleLoanApproved(loan);
+      navigateToStep('repayment');
+    },
+    [flow, navigateToStep]
+  );
+
+  const handleRecoverLoan = useCallback(() => {
+    flow.handleExpiredDemoLoan();
+    navigateToStep('offer');
+  }, [flow, navigateToStep]);
+
   const handleVoiceCommand = useCallback(
     (action: VoiceCommandAction) => {
       simpleSpeech.unlock();
       if (action === 'help') {
         setShowHelp(true);
-        void simpleSpeech.speak(t(lang, 'help.body'), lang);
+        void simpleSpeech.speak(getHelpSpokenText(lang, step), lang);
         return;
       }
       if (action === 'repeat') {
@@ -235,13 +302,20 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
         return;
       }
       if (action === 'next') {
-        if (step === 'shop' && !flow.reportData) {
-          return;
-        }
+        if (step === 'shop' && !flow.reportData) return;
+        if (step === 'offer' && !flow.activeLoan) return;
         handleNext();
       }
     },
-    [flow.reportData, getSpokenSentenceForStep, handleBack, handleNext, lang, step]
+    [
+      flow.activeLoan,
+      flow.reportData,
+      getSpokenSentenceForStep,
+      handleBack,
+      handleNext,
+      lang,
+      step,
+    ]
   );
 
   const voice = useVoiceCommands({
@@ -299,9 +373,9 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
     onSwitchToAdvanced();
   }, [onSwitchToAdvanced, voice]);
 
-  const nextStep = getNextStep(step);
-  const prevStep = getPrevStep(step);
   const stepNumber = getStepNumber(step);
+  const screenHasTopDemoNotice =
+    step === 'health' || step === 'offer' || step === 'repayment';
 
   return (
     <SimpleLayout
@@ -311,7 +385,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       onHome={() => navigateToStep('language')}
       onListenAgain={handleListenAgain}
       onLanguage={() => navigateToStep('language')}
-      onHelp={() => setShowHelp((prev) => !prev)}
+      onHelp={handleToggleHelp}
       onSwitchToAdvanced={handleSwitchToAdvanced}
       headerLabels={{
         home: t(lang, 'header.home'),
@@ -321,7 +395,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
         help: t(lang, 'header.help'),
       }}
       advancedViewLabel={t(lang, 'footer.advancedView')}
-      demoNotice={step === 'health' ? undefined : t(lang, 'demo.notice')}
+      demoNotice={screenHasTopDemoNotice ? undefined : t(lang, 'demo.notice')}
     >
       {/* Slower speech toggle + optional device voice notice */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -364,29 +438,21 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       )}
 
       {showHelp && (
-        <div
-          role="region"
-          aria-label={t(lang, 'help.title')}
-          className="rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-primary)] bg-[var(--simple-surface)] p-4 shadow-sm"
-        >
-          <p className="text-[18px] font-bold text-[var(--simple-ink)]">
-            {t(lang, 'help.body')}
-          </p>
-          <div className="mt-3">
-            <BigButton
-              icon={<X className="h-6 w-6" />}
-              label={t(lang, 'common.close')}
-              spokenLabel={t(lang, 'common.close')}
-              variant="secondary"
-              onClick={() => setShowHelp(false)}
-            />
-          </div>
-        </div>
+        <HelpSheet
+          lang={lang}
+          step={step}
+          onReplaySlowly={handleReplayEverythingSlowly}
+          onClose={() => {
+            simpleSpeech.stop();
+            setShowHelp(false);
+          }}
+        />
       )}
 
       {step === 'language' && (
         <LanguageScreen
           selectedLanguage={lang}
+          showFirstRunGuide={showFirstRunGuide}
           onSelectLanguage={handleSelectLanguage}
           onNext={handleNext}
         />
@@ -421,26 +487,44 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
           />
         ))}
 
-      {(step === 'offer' || step === 'repayment') && (
-        <>
-          {step === 'offer' && offerConfirmOpen && (
-            <div
-              role="alert"
-              className="rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-primary)] bg-[var(--simple-surface)] p-4 text-[18px] font-bold text-[var(--simple-ink)]"
-            >
-              {t(lang, 'offer.confirmTitle')}
-            </div>
-          )}
-          <PlaceholderScreen
-            title={t(lang, STEP_TITLE_KEYS[step])}
-            subtitle={t(lang, STEP_HELP_KEYS[step])}
-            nextLabel={t(lang, 'common.next')}
-            backLabel={t(lang, 'common.back')}
-            onNext={nextStep ? handleNext : undefined}
-            onBack={prevStep ? handleBack : undefined}
+      {step === 'offer' &&
+        (flow.reportData ? (
+          <LoanOfferScreenSimple
+            lang={lang}
+            report={flow.reportData}
+            confirmOpen={offerConfirmOpen}
+            onSetConfirmOpen={setOfferConfirmOpen}
+            onLoanApproved={handleLoanApproved}
+            onBack={handleBack}
           />
-        </>
-      )}
+        ) : (
+          <PlaceholderScreen
+            title={t(lang, 'shop.title')}
+            subtitle={t(lang, 'shop.subtitle')}
+            nextLabel={t(lang, 'common.back')}
+            backLabel={t(lang, 'common.back')}
+            onNext={() => navigateToStep('shop')}
+          />
+        ))}
+
+      {step === 'repayment' &&
+        (flow.activeLoan ? (
+          <RepaymentScreenSimple
+            lang={lang}
+            activeLoan={flow.activeLoan}
+            onUpdateLoan={(updated) => flow.setActiveLoan(updated)}
+            onRecoverLoan={handleRecoverLoan}
+            onBack={handleBack}
+          />
+        ) : (
+          <PlaceholderScreen
+            title={t(lang, 'offer.title')}
+            subtitle={t(lang, 'offer.loanYouCanGet')}
+            nextLabel={t(lang, 'common.back')}
+            backLabel={t(lang, 'common.back')}
+            onNext={() => navigateToStep(flow.reportData ? 'offer' : 'shop')}
+          />
+        ))}
     </SimpleLayout>
   );
 };
