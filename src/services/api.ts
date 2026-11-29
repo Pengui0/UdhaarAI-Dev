@@ -25,8 +25,24 @@ function extractApiError(json: any, fallback: string): string {
   return fallback;
 }
 
+export interface ApiServiceErrorDetails {
+  status?: number;
+  decision?: 'ELIGIBLE' | 'NEEDS_MORE_DATA' | 'NOT_YET';
+  reasons?: string[];
+  checks?: Array<{
+    code: string;
+    passed: boolean;
+    actual: number;
+    required: number;
+  }>;
+}
+
 export class ApiServiceError extends Error {
-  constructor(message: string, public readonly code?: string) {
+  constructor(
+    message: string,
+    public readonly code?: string,
+    public readonly details?: ApiServiceErrorDetails
+  ) {
     super(message);
     this.name = 'ApiServiceError';
   }
@@ -420,7 +436,13 @@ export const apiService = {
     if (!res.ok || !json.loan) {
       throw new ApiServiceError(
         extractApiError(json, 'Loan disbursal could not be saved.'),
-        json?.error?.code
+        json?.error?.code,
+        {
+          status: res.status,
+          decision: json?.decision,
+          reasons: Array.isArray(json?.reasons) ? json.reasons : undefined,
+          checks: Array.isArray(json?.checks) ? json.checks : undefined,
+        }
       );
     }
     return {

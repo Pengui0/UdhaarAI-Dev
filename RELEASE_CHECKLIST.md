@@ -14,8 +14,9 @@ Updated after fixing Item 8 discrepancies, UI compliance/lender wording, scoring
 | 8 | Documentation vs. code discrepancies | **PASS** | Fixed `DEPLOY.md`, `docs/AUDIT.md` baseline notice, `mlScorer.ts` comment, UI compliance/placeholder lender wording in `src/` & `schemas.ts`, and scoring engine alignment across endpoints. |
 | 9 | Open demo risks ranked | **DOCUMENTED** | Updated risk table in Section 9 & Section 10 below. |
 | 10 | Simple mode fresh-clone build, bundle & zero-env API | **PASS** *(static/API)* / **NOT VERIFIED** *(browser UI)* | Fresh clone `npm ci --offline`, `tsc --noEmit`, `npm test` (`18/18`), Simple tests (`21/21`), `vite build` (initial JS `352.18 kB` / `101.23 kB` gzip vs `1,304.76 kB` before), and zero-env `node dist/server.cjs` probe all passed. Live browser walkthrough & Lighthouse mobile audit are **NOT VERIFIED** (`ORIGIN_PERMISSION_REQUIRED` on `localhost:3000`; `lighthouse` CLI not installed). |
-| 11 | Simple mode 5-screen / 5-language & strings review | **PASS** *(keys/code)* / **NOT VERIFIED** *(native/browser)* | All `123` keys identical across `en`/`hi`/`ta`/`bn`/`mr`; `123/123` rows in [docs/STRINGS_REVIEW.csv](docs/STRINGS_REVIEW.csv) are marked `needs native review`. Live 320px/360px browser rendering is **NOT VERIFIED**. |
-| 12 | Simple mode banned-terms, voice privacy & demo notice | **PASS** | `0` user-facing hits for `RBI`, `compliant`, `encrypted`, `certified`, `approved`, `guaranteed`, or `/900` in `src/simple/` & `docs/STRINGS_REVIEW.csv`; voice starts only on tap with zero audio recording/upload; demo notice verified on Health, Offer, and Repayment screens. |
+| 11 | Simple mode 8-screen / 5-language & strings review | **PASS** *(keys/code)* / **NOT VERIFIED** *(native/browser)* | All `232` keys identical across `en`/`hi`/`ta`/`bn`/`mr`; `232/232` rows in [docs/STRINGS_REVIEW.csv](docs/STRINGS_REVIEW.csv) have `status = needs native review` and an empty `reviewed by native speaker` column. Live browser rendering is **NOT VERIFIED**. |
+| 12 | Simple mode banned-terms, voice privacy & demo notice | **PASS** | `0` hits for `RBI`, `compliant`, `encrypted`, `certified`, `NBFC`, `verified`, `bank-grade`, `Northern Arc`, `/900`, `guaranteed`, `Aadhaar`, or `PAN` across `src/simple/` and `docs/STRINGS_REVIEW.csv`; voice starts only on tap with zero audio recording/upload; demo/practice notices shown on Consent, Health, Offer, Review, and Repayment screens. |
+| 13 | 8-step eligibility E2E API, 3-second hold & preset walk | **PASS** *(local/in-process)* / **NOT VERIFIED** *(AWS)* | `npm run lint` (`0` errors), `npm test` (`27/27`, including `e2eApi.test.ts`), Simple tests (`31/31`, including `reviewHoldController.test.ts`), `npm run eval` (`evaluated=0`), and `npm run build` (`vite` + `server.cjs`) all passed. Live AWS Bedrock/Polly/DynamoDB/EC2 paths remain **NOT VERIFIED**. |
 
 ---
 
@@ -190,4 +191,27 @@ Command: `git grep -ni -E "RBI|compliant|encrypted|certified|NBFC|verified|bank-
 | **1 (High)** | All `123` Hindi/Tamil/Bengali/Marathi strings in [docs/STRINGS_REVIEW.csv](docs/STRINGS_REVIEW.csv) are machine-written (`needs native review`) | Native speakers may spot stiff or unnatural phrasing | Have native speakers review and update `docs/STRINGS_REVIEW.csv`, then copy approved edits into `src/simple/i18n/*.ts` before live audience demos |
 | **2 (High)** | Live mobile browser walkthrough (`320px`/`360px`) and Lighthouse mobile audit are **NOT VERIFIED** here | Regional script wrapping or device `ta`/`bn`/`mr` `speechSynthesis` voice absence could surprise on target phone | Run `npm run dev` locally and walk all 5 steps in all 5 languages on a 360px Chrome DevTools viewport and the physical Android demo phone |
 | **3 (Medium)** | Server restart in `DATA_STORE=memory` clears in-memory demo loans (`dbLoanId == null`) | Tapping a payment preset on Repayment shows `Demo loan ended` | Tap `Try again` (routes gently back to Offer to start a fresh demo loan), or enable `DATA_STORE=dynamodb` for multi-day persistence |
-| **4 (Low)** | `SpeechRecognition` requires internet in Chrome Android and is absent in some WebViews | Voice mic fails or is hidden on offline/unsupported devices | Mic hides cleanly when unsupported, offline shows spoken plain notice, and all 5 screens remain 100% usable via touch buttons |
+| **4 (Low)** | `SpeechRecognition` requires internet in Chrome Android and is absent in some WebViews | Voice mic fails or is hidden on offline/unsupported devices | Mic hides cleanly when unsupported, offline shows spoken plain notice, and all 8 screens remain 100% usable via touch buttons |
+
+---
+
+## 11. 8-Step Simple Mode, Offer/Review Hold & E2E API Verification — **PASS** *(local)* / **NOT VERIFIED** *(AWS & Browser UI)*
+
+- **Commands run after final edits:**
+  - `npm run lint` (`tsc --noEmit`) -> exit `0`
+  - `npm test` -> `27/27` passed (`0` failed), including [server/underwriting/e2eApi.test.ts](server/underwriting/e2eApi.test.ts):
+    - `samples/test-kirana-4months.csv` -> `/api/parse-statement` (`200`, `decision: "ELIGIBLE"`) -> `/api/loan/disburse` (`200`, `lenderName: "Partner lender (simulated)"`).
+    - `samples/test-thin-1month.csv` -> `/api/parse-statement` (`200`, `decision: "NEEDS_MORE_DATA"`) -> `/api/loan/disburse` (`409`, `error.code: "NOT_ELIGIBLE"`).
+    - Hand-built 80% single-customer concentration CSV -> `/api/parse-statement` (`200`, `decision: "NOT_YET"`, `"CUSTOMER_CONCENTRATION"` in `reasons`) -> `/api/loan/disburse` (`409`, `error.code: "NOT_ELIGIBLE"`).
+  - Simple Mode unit tests (`npx tsx --test src/simple/*.test.ts src/simple/**/*.test.ts`) -> `31/31` passed (`0` failed), covering 8-step routing & consent guard, CSV pre-check, 3-second hold-to-accept & `409 NOT_ELIGIBLE` classifier ([src/simple/reviewHoldController.test.ts](src/simple/reviewHoldController.test.ts)), decision traffic light, i18n parity (`232` keys across 5 languages, `< 12` words), speech fallback, and voice commands.
+  - `npm run eval` -> exit `0` (`evaluated=0`, `excluded_examples=5`, `deterministic` / `rules-engine`, `N/A`; wrote `eval/RESULTS.md` and `eval/results.json`).
+  - `npm run build` -> exit `0` (Simple entry `dist/assets/index-B6-CNiyk.js` = `448.57 kB` / `118.02 kB` gzip; lazy-loaded `AdvancedApp` = `817.41 kB` / `201.01 kB` gzip; `dist/server.cjs` = `122.8kb`).
+- **Simple Mode Preset Walk Results (`/api/parse-statement` + full Simple API walk):**
+  - `tea-stall`: `decision=ELIGIBLE`, `amount=70000`, `score=689` -> disburse `200` -> skim `200`
+  - `vegetable-vendor`: `decision=ELIGIBLE`, `amount=165000`, `score=702` -> disburse `200` -> skim `200`
+  - `mobile-repair`: `decision=NEEDS_MORE_DATA`, `amount=0`, `score=678` -> disburse `409 NOT_ELIGIBLE`
+- **Prohibited Terms Scan (`src/simple/` + `docs/STRINGS_REVIEW.csv`):** `0` hits for `RBI`, `compliant`, `encrypted`, `certified`, `NBFC`, `verified`, `bank-grade`, `Northern Arc`, `/900`, `guaranteed`, `Aadhaar`, or `\bPAN\b`.
+- **Not Verified Locally:**
+  - Live AWS Bedrock, live AWS Polly audio synthesis, live DynamoDB, live Supabase Postgres, and live EC2 deployment (**NOT VERIFIED** without AWS credentials/cloud environment).
+  - Interactive touch/hold UI walkthrough in a real mobile/desktop browser across the updated 8 screens (**NOT VERIFIED** after these edits).
+  - Native-speaker review of the `232` translated strings in [docs/STRINGS_REVIEW.csv](docs/STRINGS_REVIEW.csv) (`reviewed by native speaker` column intentionally blank).

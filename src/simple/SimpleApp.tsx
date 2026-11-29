@@ -30,6 +30,7 @@ import {
   t,
 } from './i18n';
 import { computeHealthTrafficLight } from './healthSignal';
+import { computeLoanReviewTotals } from './reviewHoldController';
 import { hasSeenFirstRunGuide, markFirstRunGuideSeen } from './guideState';
 import { simpleSpeech, type SimpleSpeechState } from './speech';
 import { useVoiceCommands, type VoiceCommandAction } from './useVoiceCommands';
@@ -156,8 +157,16 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       }
 
       if (targetStep === 'review' && flow.reportData) {
-        return t(activeLang, 'offer.confirmSpoken', {
+        const totals = computeLoanReviewTotals(
+          flow.reportData.eligibleAmount,
+          flow.reportData.tenureMonths,
+          flow.reportData.interestRate
+        );
+        return t(activeLang, 'review.spokenSummary', {
           amount: formatSimpleRupees(flow.reportData.eligibleAmount),
+          months: flow.reportData.tenureMonths,
+          monthly: formatSimpleRupees(totals.monthlyCost),
+          total: formatSimpleRupees(totals.totalToRepay),
         });
       }
 
@@ -600,7 +609,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
             lang={lang}
             report={flow.reportData}
             onLoanApproved={handleLoanApproved}
-            onNotEligible={() => navigateToStep('offer')}
+            onNotEligible={() => navigateToStep('record')}
             onBack={handleBack}
           />
         ) : (

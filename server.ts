@@ -143,9 +143,8 @@ const ALLOWED_TEXT_STATEMENT_MIMES = new Set([
   'application/vnd.ms-excel',
 ]);
 
-async function startServer() {
+export async function createServerApp() {
   const app = express();
-  const requestedPort = Number(process.env.PORT) || 3000;
   // 2 trusted reverse-proxy hops: Amazon CloudFront -> local nginx -> Express.
   // Express stops after trusting those 2 rightmost hops so client-forged
   // X-Forwarded-For entries cannot spoof rate limits.
@@ -933,6 +932,13 @@ async function startServer() {
     return sendApiError(res, 500, 'INTERNAL_ERROR', 'An unexpected server error occurred.');
   });
 
+  return app;
+}
+
+async function startServer() {
+  const app = await createServerApp();
+  const requestedPort = Number(process.env.PORT) || 3000;
+
   const server = app.listen(requestedPort, '0.0.0.0', () => {
     console.log(`UdhaarAI server active on http://0.0.0.0:${requestedPort}`);
   });
@@ -961,4 +967,6 @@ process.on('unhandledRejection', (reason: unknown) => {
   );
 });
 
-startServer();
+if (!process.env.UDHAAR_SKIP_AUTO_START) {
+  startServer();
+}
