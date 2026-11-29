@@ -11,8 +11,19 @@ UdhaarAI is an interactive web prototype that converts raw UPI/bank statements (
 Many micro and small retail merchants in India operate with irregular daily sales rather than salaried payslips or formal audited books, which makes traditional collateral-backed or bureau-heavy credit assessment a poor fit (`[SOURCE NEEDED]` for formal MSME credit gap statistics). When repayment requires rigid fixed monthly EMIs, a few slow business days can trigger missed-payment penalties even for an otherwise healthy shop.
 
 UdhaarAI explores two ideas to address this workflow:
-1. **Cashflow-first underwriting:** Evaluate income consistency, volatility, low-balance days, and customer concentration directly from UPI/bank transaction history, then explain the result in plain vernacular language (`en`, `hi`, `ta`, `bn`, `mr`).
-2. **Flexible Auto-Skim repayment (simulated):** Deduct a small configurable percentage from each incoming QR payment instead of charging a fixed monthly EMI.
+1. **Cashflow-first underwriting (rule-gated + simulated):** Evaluates data sufficiency (`>= 3` months, `>= 30` non-personal credits) and financial readiness (`avgMonthlyIncome >= ₹15,000`, positive net monthly cashflow `> ₹0`, `<= 8` low-balance days per month, `<= 60%` top-customer concentration) via `computeEligibility` before generating a **simulated** loan offer (`Partner lender (simulated)`). Explanations are provided in plain vernacular language (`en`, `hi`, `ta`, `bn`, `mr`).
+2. **Flexible Auto-Skim repayment (simulated):** Deducts a small configurable percentage from each incoming QR payment instead of charging a fixed monthly EMI.
+
+### Underwriting Gates & Thresholds (`server/underwriting/eligibility.ts`)
+- **Data Sufficiency Gates** *(failure returns `NEEDS_MORE_DATA`, taking precedence over financial gates)*:
+  - `monthsCovered >= 3` (`TOO_FEW_MONTHS`)
+  - `creditCount >= 30` non-personal credit transactions (`TOO_FEW_CREDITS`)
+- **Financial Readiness Gates** *(failure returns `NOT_YET`)*:
+  - `avgMonthlyIncome >= ₹15,000` (`LOW_INFLOW`)
+  - `avgMonthlyIncome - avgMonthlyExpenses > ₹0` (`NEGATIVE_CASHFLOW`)
+  - `lowBalanceDays / monthsCovered <= 8` per month (`TOO_MANY_LOW_BALANCE_DAYS`)
+  - `topCustomerConcentration <= 60%` (`CUSTOMER_CONCENTRATION`)
+- **Server-Side Enforcement:** Passing all 6 gates returns `ELIGIBLE` and a simulated offer from `Partner lender (simulated)`. Calling `POST /api/loan/disburse` re-checks all 6 gates server-side and returns HTTP `409 NOT_ELIGIBLE` when `decision !== 'ELIGIBLE'`. The 300–900 ML readiness score (`mlScorer.ts`) is informational/analytical only and does not override eligibility gates.
 
 ---
 
@@ -153,7 +164,7 @@ Full step-by-step instructions for Amazon Linux 2023 EC2, nginx, systemd, CloudF
 ## Limitations & Responsible Use
 
 1. **Synthetic Data Only:** Bundled statements (`samples/`, `src/data/`), demo personas (`Ramesh`, `Priya`, `Balaji`, `Ananya`), and the 12,000-merchant ML training cohort in [ml/train.py](ml/train.py) are synthetic.
-2. **Simulated Loan Offers & Auto-Skim:** Underwriting terms, lender badges, and `/api/repayment/skim` settlement splits are interactive demonstrations. **UdhaarAI is not a registered lender, NBFC, or payment aggregator**, and does not verify KYC or disburse money. Note that the upload screen contains a demonstration UI badge (`RBI data privacy compliant`) which is prototype UI copy and does not reflect an external regulatory audit.
+2. **Simulated Loan Offers & Auto-Skim:** Underwriting terms, `Partner lender (simulated)` labels, practice offers, and `/api/repayment/skim` settlement splits are interactive simulations. **UdhaarAI is not a registered lender, NBFC, or payment aggregator**, does not verify KYC or Aadhaar/PAN, and does not disburse real money.
 3. **Readiness Indicator, Not Default Prediction:** [mlScorer.ts](mlScorer.ts) outputs a synthetic 300–900 cashflow readiness score derived from rule-based labels and has never been validated on real borrower repayment outcomes.
 4. **Polly Language Coverage:** Amazon Polly currently supports `en` (`en-IN`) and `hi` (`hi-IN`) via neural voice `Kajal`. `ta`, `bn`, and `mr` intentionally return HTTP `422 UNSUPPORTED_LANGUAGE` and rely on browser `speechSynthesis` voices installed on the user's device.
 5. **Evaluation Dataset Pending Labels:** `eval/labelled_statements.csv` currently has 0 non-example labelled rows (`5` `EXAMPLE_*` rows), so parsing accuracy metrics are not yet populated.

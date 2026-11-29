@@ -211,6 +211,10 @@ Command: `git grep -ni -E "RBI|compliant|encrypted|certified|NBFC|verified|bank-
   - `vegetable-vendor`: `decision=ELIGIBLE`, `amount=165000`, `score=702` -> disburse `200` -> skim `200`
   - `mobile-repair`: `decision=NEEDS_MORE_DATA`, `amount=0`, `score=678` -> disburse `409 NOT_ELIGIBLE`
 - **Prohibited Terms Scan (`src/simple/` + `docs/STRINGS_REVIEW.csv`):** `0` hits for `RBI`, `compliant`, `encrypted`, `certified`, `NBFC`, `verified`, `bank-grade`, `Northern Arc`, `/900`, `guaranteed`, `Aadhaar`, or `\bPAN\b`.
+- **Claims Grep & Documentation Alignment (`README.md`, `docs/IDEA_BRIEF.md`):**
+  - Scanned `src/`, `docs/`, and `README.md` for `RBI`, `compliant`, `encrypted`, `certified`, `NBFC`, `verified`, `KYC`, and `bank-grade`: `0` source code hits in `src/` (binary PNG only); removed the stale `UploadScreen` RBI badge note from `README.md`; kept historical/negative/contextual notes in [docs/AUDIT.md](docs/AUDIT.md), [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md), [docs/IDEA_BRIEF.md](docs/IDEA_BRIEF.md), and [docs/UI_PLAN.md](docs/UI_PLAN.md).
+  - Documented all 6 eligibility gates/thresholds (`>= 3` months, `>= 30` business credits, `>= ₹15,000` avg inflow, net cashflow `> 0`, `<= 8` low-balance days/month, `<= 60%` top-customer share) and `Partner lender (simulated)` wording in [README.md](README.md) and [docs/IDEA_BRIEF.md](docs/IDEA_BRIEF.md), then re-ran `lint` (`0`), `test` (`27/27`), Simple tests (`31/31`), `eval` (`0` labelled rows), and `build` (all passed).
+- **Blocked / Not Present:** `ml/data/adaption/parse_pairs.jsonl` does not exist in the repository, so Adaption Labs dataset cleanup, few-shot row selection, and robustness runs remain **NOT VERIFIED / BLOCKED** awaiting the source file.
 - **Not Verified Locally:**
   - Live AWS Bedrock, live AWS Polly audio synthesis, live DynamoDB, live Supabase Postgres, and live EC2 deployment (**NOT VERIFIED** without AWS credentials/cloud environment).
   - Interactive touch/hold UI walkthrough in a real mobile/desktop browser across the updated 8 screens (**NOT VERIFIED** after these edits).

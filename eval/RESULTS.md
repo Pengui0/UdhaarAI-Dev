@@ -1,7 +1,7 @@
 # Statement Parsing Evaluation Results
 
-- **Date:** 2026-11-29T17:13:04.026Z
-- **Commit:** `e132496`
+- **Date:** 2026-11-29T17:16:45.791Z
+- **Commit:** `14b6c27`
 - **Evaluated Rows:** 0 (excluded `EXAMPLE_*` rows: 5)
 
 > **Warning:** WARNING: Only 0 labelled row(s) found (minimum 30 recommended). Evaluation metrics are not statistically meaningful.
