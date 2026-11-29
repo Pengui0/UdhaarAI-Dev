@@ -1,13 +1,13 @@
 import { LanguageCode, MerchantPersona, CashflowReportData, SkimPaymentResult, ActiveLoan } from '../types';
-import { MERCHANT_PERSONAS } from '../data/mockData';
 import { SoundboxAudioService } from './soundboxAudio';
-import { supabase } from '../lib/supabaseClient';
+import { getSupabaseClient } from '../lib/supabaseClient';
 
 async function authHeaders(): Promise<Record<string, string>> {
-  if (!supabase) {
+  const client = await getSupabaseClient();
+  if (!client) {
     return { 'Content-Type': 'application/json' };
   }
-  const { data } = await supabase.auth.getSession();
+  const { data } = await client.auth.getSession();
   const token = data.session?.access_token;
   return {
     'Content-Type': 'application/json',
@@ -216,6 +216,7 @@ export const apiService = {
     language: LanguageCode = 'hi',
     customData?: Partial<MerchantPersona>
   ): Promise<CashflowReportData> {
+    const { MERCHANT_PERSONAS } = await import('../data/mockData');
     const matchedPersona = MERCHANT_PERSONAS.find((p) => p.id === personaId) || MERCHANT_PERSONAS[0];
     const persona: MerchantPersona = customData ? { ...matchedPersona, ...customData } : matchedPersona;
 

@@ -54,6 +54,7 @@ export interface SimpleSpeechState {
   isSlow: boolean;
   audioUnlocked: boolean;
   hasNoVoiceWarning: boolean;
+  lastSpokenText: string;
 }
 
 export function isPollySupportedLanguage(lang: LanguageCode): boolean {
@@ -97,6 +98,7 @@ export class SimpleSpeechService {
     isSlow: false,
     audioUnlocked: false,
     hasNoVoiceWarning: false,
+    lastSpokenText: '',
   };
 
   constructor(deps: SimpleSpeechDeps = {}) {
@@ -403,7 +405,7 @@ export class SimpleSpeechService {
 
     this.stop();
     const currentRun = this.runId;
-    this.updateState({ isLoading: true, hasNoVoiceWarning: false });
+    this.updateState({ isLoading: true, hasNoVoiceWarning: false, lastSpokenText: trimmed });
 
     const cacheKey = `${lang}::${trimmed}`;
 

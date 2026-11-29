@@ -1,5 +1,4 @@
 import { CashflowReportData, LanguageCode, MerchantPersona } from '../types';
-import { MERCHANT_PERSONAS } from '../data/mockData';
 import { buildDataDerivedExplanation, ParsedStatementResult } from './api';
 
 export function buildReportFromParsedStatement(
@@ -10,7 +9,6 @@ export function buildReportFromParsedStatement(
 ): CashflowReportData {
   const a = result.analytics;
   const u = result.underwriting;
-  const basePersona = MERCHANT_PERSONAS[0];
 
   const transactions: MerchantPersona['transactions'] = (result.transactions || []).map((txn) => ({
     id: txn.id,
@@ -36,12 +34,33 @@ export function buildReportFromParsedStatement(
     )
   );
 
+  const explanation = buildDataDerivedExplanation(
+    {
+      avgMonthlyIncome: a.avgMonthlyIncome,
+      avgMonthlyExpenses: a.avgMonthlyExpenses,
+      volatilityScore: a.volatilityScore,
+      volatilityLabel: a.volatilityLabel,
+      topCustomerConcentration: a.topCustomerConcentration,
+      dailyTxnCount: a.dailyTxnCount,
+      eligibleAmount,
+      skimRatePercent,
+    },
+    language
+  );
+
   const persona: MerchantPersona = {
-    ...basePersona,
     id: `parsed-${Date.now()}`,
     name: merchantLabel,
     shopName: shopLabel,
     category: 'Parsed from Statement',
+    city: 'India',
+    state: 'India',
+    dailyFootfall: a.dailyTxnCount,
+    qrProvider: 'UPI QR',
+    vpa: 'merchant@upi',
+    establishedYear: 2022,
+    avatar: '🏪',
+    accentColor: '#2563EB',
     avgMonthlyIncome: a.avgMonthlyIncome,
     avgMonthlyExpenses: a.avgMonthlyExpenses,
     volatilityScore: a.volatilityScore,
@@ -52,10 +71,18 @@ export function buildReportFromParsedStatement(
     cashBufferDays,
     eligibleAmount,
     interestRatePerMonth: interestRate,
+    annualInterestRate: Math.round(interestRate * 12 * 10) / 10,
     recommendedTenureMonths: tenureMonths,
     recommendedSkimRate: skimRatePercent,
     monthlyData: a.monthlyData,
     transactions,
+    explanation: {
+      en: explanation,
+      hi: explanation,
+      ta: explanation,
+      bn: explanation,
+      mr: explanation,
+    },
   };
 
   const growthVsLastQuarter =

@@ -27,10 +27,10 @@ export const LanguageScreen: React.FC<LanguageScreenProps> = ({
       </div>
 
       {/* Five big buttons, each written in its own script */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 min-[350px]:grid-cols-2 gap-3">
         {SIMPLE_LANGUAGES.map((langOption, index) => {
           const isSelected = selectedLanguage === langOption.code;
-          const spanFull = index === SIMPLE_LANGUAGES.length - 1 ? 'col-span-2' : '';
+          const spanFull = index === SIMPLE_LANGUAGES.length - 1 ? 'min-[350px]:col-span-2' : '';
 
           return (
             <button
@@ -41,18 +41,18 @@ export const LanguageScreen: React.FC<LanguageScreenProps> = ({
               aria-label={langOption.spokenName}
               aria-pressed={isSelected}
               data-spoken-label={langOption.spokenName}
-              className={`simple-tap-target flex items-center justify-between gap-2 rounded-[var(--simple-radius-card)] border-2 px-4 py-3 text-left transition-colors focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] cursor-pointer ${spanFull} ${
+              className={`simple-tap-target flex items-center justify-between gap-2 rounded-[var(--simple-radius-card)] border-2 px-3 py-3 text-left transition-colors focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] cursor-pointer ${spanFull} ${
                 isSelected
                   ? 'border-[var(--simple-primary)] bg-[var(--simple-surface-alt)] ring-2 ring-[var(--simple-primary)]'
                   : 'border-[var(--simple-border-strong)] bg-[var(--simple-surface)] hover:bg-[var(--simple-surface-alt)]'
               }`}
             >
-              <span className="flex items-center gap-2.5 min-w-0">
+              <span className="flex items-center gap-2 min-w-0">
                 <Globe
                   aria-hidden="true"
-                  className="h-6 w-6 shrink-0 text-[var(--simple-primary)]"
+                  className="h-5 w-5 shrink-0 text-[var(--simple-primary)]"
                 />
-                <span className="text-[20px] font-extrabold leading-snug text-[var(--simple-ink)]">
+                <span className="text-[20px] font-extrabold leading-snug text-[var(--simple-ink)] break-words">
                   {langOption.nativeName}
                 </span>
               </span>

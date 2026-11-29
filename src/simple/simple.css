@@ -83,7 +83,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .simple-gentle-pulse,
-  .simple-guide-pulse {
+  .simple-guide-pulse,
+  .simple-root .animate-spin {
     animation: none !important;
   }
 }

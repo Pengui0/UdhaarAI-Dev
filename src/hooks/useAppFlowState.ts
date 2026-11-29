@@ -6,9 +6,45 @@ import {
   LanguageCode,
   MerchantPersona,
 } from '../types';
-import { MERCHANT_PERSONAS } from '../data/mockData';
 import { apiService } from '../services/api';
 import { useAuth } from './useAuth';
+
+const INITIAL_PERSONA: MerchantPersona = {
+  id: 'ramesh-tea',
+  name: 'Ramesh Patel',
+  shopName: 'Ramesh Chai & Bun Maska',
+  category: 'Tea Stall & Quick Snacks',
+  city: 'Ahmedabad',
+  state: 'Gujarat',
+  dailyFootfall: 140,
+  qrProvider: 'Paytm Soundbox + PhonePe QR',
+  vpa: 'rameshchai@paytm',
+  establishedYear: 2019,
+  avatar: '☕',
+  accentColor: '#F2A72E',
+  avgMonthlyIncome: 85000,
+  avgMonthlyExpenses: 61200,
+  volatilityScore: 18.2,
+  volatilityLabel: 'Low Risk',
+  lowBalanceDays: 4,
+  topCustomerConcentration: 31.0,
+  dailyTxnCount: 68,
+  cashBufferDays: 28,
+  eligibleAmount: 150000,
+  interestRatePerMonth: 1.15,
+  annualInterestRate: 13.8,
+  recommendedTenureMonths: 9,
+  recommendedSkimRate: 6.0,
+  monthlyData: [],
+  transactions: [],
+  explanation: {
+    en: { summary: '', highlights: [], audioTranscript: '' },
+    hi: { summary: '', highlights: [], audioTranscript: '' },
+    ta: { summary: '', highlights: [], audioTranscript: '' },
+    bn: { summary: '', highlights: [], audioTranscript: '' },
+    mr: { summary: '', highlights: [], audioTranscript: '' },
+  },
+};
 
 /** A credit offer can only be shown for an analysis with real cashflow data. */
 function hasUsableCashflowReport(report: any): boolean {
@@ -24,7 +60,7 @@ export function useAppFlowState() {
   const [currentScreen, setCurrentScreen] = useState<AppScreen>('upload');
   const [darkMode, setDarkMode] = useState<boolean>(false);
   const [selectedLanguage, setSelectedLanguage] = useState<LanguageCode>('hi');
-  const [selectedPersona, setSelectedPersona] = useState<MerchantPersona>(MERCHANT_PERSONAS[0]);
+  const [selectedPersona, setSelectedPersona] = useState<MerchantPersona>(INITIAL_PERSONA);
   const [reportData, setReportData] = useState<CashflowReportData | null>(null);
   const [activeLoan, setActiveLoan] = useState<ActiveLoan | null>(null);
   const [hasAnalysis, setHasAnalysis] = useState(false);
@@ -118,7 +154,7 @@ export function useAppFlowState() {
             explanationEngine: 'deterministic',
             explanation: {
               summary: restoredSummary,
-              highlights: MERCHANT_PERSONAS[0].explanation.en.highlights,
+              highlights: [],
               audioTranscript: restoredSummary,
             },
           });

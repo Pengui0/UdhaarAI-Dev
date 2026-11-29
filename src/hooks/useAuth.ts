@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
+import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabaseClient';
 import { AuthMerchant } from '../types';
 
 interface AuthState {
@@ -66,13 +66,14 @@ export function useAuth() {
   const [state, setState] = useState<AuthState>({ merchant: null, loading: true, isAuthenticated: false });
 
   const loadProfile = useCallback(async (userId: string) => {
-    if (!supabase) {
+    const client = await getSupabaseClient();
+    if (!client) {
       setState({ merchant: DEMO_MERCHANT, loading: false, isAuthenticated: true });
       return;
     }
     try {
       const { data, error } = await withAuthTimeout(
-        supabase.from('merchants').select('*').eq('id', userId).single()
+        client.from('merchants').select('*').eq('id', userId).single()
       );
       if (error || !data) {
         setState({ merchant: null, loading: false, isAuthenticated: false });
@@ -85,33 +86,53 @@ export function useAuth() {
   }, []);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) {
+    if (!isSupabaseConfigured) {
       setState({ merchant: DEMO_MERCHANT, loading: false, isAuthenticated: true });
       return;
     }
 
-    withAuthTimeout(supabase.auth.getSession())
-      .then(({ data: { session } }) => {
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+
+    void getSupabaseClient().then((client) => {
+      if (!active || !client) {
+        if (active) {
+          setState({ merchant: DEMO_MERCHANT, loading: false, isAuthenticated: true });
+        }
+        return;
+      }
+
+      withAuthTimeout(client.auth.getSession())
+        .then(({ data: { session } }) => {
+          if (!active) return;
+          if (session?.user) void loadProfile(session.user.id);
+          else setState({ merchant: null, loading: false, isAuthenticated: false });
+        })
+        .catch(() => {
+          if (active) setState({ merchant: null, loading: false, isAuthenticated: false });
+        });
+
+      const { data: sub } = client.auth.onAuthStateChange((_event, session) => {
         if (session?.user) void loadProfile(session.user.id);
         else setState({ merchant: null, loading: false, isAuthenticated: false });
-      })
-      .catch(() => setState({ merchant: null, loading: false, isAuthenticated: false }));
-
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) void loadProfile(session.user.id);
-      else setState({ merchant: null, loading: false, isAuthenticated: false });
+      });
+      unsubscribe = () => sub.subscription.unsubscribe();
     });
 
-    return () => sub.subscription.unsubscribe();
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
   }, [loadProfile]);
 
   const signIn = async (email: string, password: string) => {
-    if (!isSupabaseConfigured || !supabase) {
+    const client = await getSupabaseClient();
+    if (!isSupabaseConfigured || !client) {
       return { success: true };
     }
 
     try {
-      const { error } = await withAuthTimeout(supabase.auth.signInWithPassword({ email, password }));
+      const { error } = await withAuthTimeout(client.auth.signInWithPassword({ email, password }));
       if (error) return { success: false, error: error.message };
       return { success: true };
     } catch {
@@ -129,12 +150,13 @@ export function useAuth() {
     state: string;
     vpa: string;
   }) => {
-    if (!isSupabaseConfigured || !supabase) {
+    const client = await getSupabaseClient();
+    if (!isSupabaseConfigured || !client) {
       return { success: true, merchant: DEMO_MERCHANT };
     }
 
     try {
-      const { error } = await withAuthTimeout(supabase.auth.signUp({
+      const { error } = await withAuthTimeout(client.auth.signUp({
         email: data.email,
         password: data.password,
         options: {
@@ -156,12 +178,13 @@ export function useAuth() {
   };
 
   const updateProfile = async (updates: Partial<Omit<AuthMerchant, 'id' | 'email'>>) => {
-    if (!isSupabaseConfigured || !supabase || !state.merchant) {
+    const client = await getSupabaseClient();
+    if (!isSupabaseConfigured || !client || !state.merchant) {
       return { success: false, error: 'Not signed in.' };
     }
     try {
       const { error } = await withAuthTimeout(
-        supabase
+        client
           .from('merchants')
           .update({
             name: updates.name,
@@ -191,12 +214,13 @@ export function useAuth() {
   };
 
   const signOut = async () => {
-    if (!isSupabaseConfigured || !supabase) {
+    const client = await getSupabaseClient();
+    if (!isSupabaseConfigured || !client) {
       setState({ merchant: DEMO_MERCHANT, loading: false, isAuthenticated: true });
       return;
     }
 
-    await supabase.auth.signOut();
+    await client.auth.signOut();
     setState({ merchant: null, loading: false, isAuthenticated: false });
   };
 

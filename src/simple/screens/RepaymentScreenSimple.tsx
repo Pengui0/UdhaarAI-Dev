@@ -179,7 +179,7 @@ export const RepaymentScreenSimple: React.FC<RepaymentScreenSimpleProps> = ({
             style={{ width: `${paidPercent}%` }}
           />
         </div>
-        <div className="flex items-center justify-between text-[18px] font-bold text-[var(--simple-ink-muted)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[18px] font-bold text-[var(--simple-ink-muted)]">
           <RupeeAmount amount={amountRepaid} size="md" />
           <RupeeAmount amount={outstandingBalance} size="md" />
         </div>
@@ -276,7 +276,7 @@ export const RepaymentScreenSimple: React.FC<RepaymentScreenSimpleProps> = ({
                     void simpleSpeech.speak(line, lang);
                   }}
                   aria-label={line}
-                  className="simple-tap-target flex w-full items-center gap-3 rounded-2xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3.5 py-3 text-left text-[18px] font-bold text-[var(--simple-ink)] hover:border-[var(--simple-primary)] cursor-pointer"
+                  className="simple-tap-target flex w-full items-center gap-3 rounded-2xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3.5 py-3 text-left text-[18px] font-bold text-[var(--simple-ink)] hover:border-[var(--simple-primary)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] cursor-pointer"
                 >
                   <Volume2
                     aria-hidden="true"

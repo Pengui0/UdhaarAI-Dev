@@ -397,6 +397,11 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       advancedViewLabel={t(lang, 'footer.advancedView')}
       demoNotice={screenHasTopDemoNotice ? undefined : t(lang, 'demo.notice')}
     >
+      {/* Screen reader live region announcing spoken status changes */}
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {speechState.lastSpokenText}
+      </div>
+
       {/* Slower speech toggle + optional device voice notice */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
@@ -405,7 +410,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
           aria-pressed={speechState.isSlow}
           aria-label={t(lang, speechState.isSlow ? 'header.normalSpeed' : 'header.slower')}
           data-spoken-label={t(lang, 'header.slower')}
-          className={`simple-tap-target inline-flex items-center gap-2 rounded-[var(--simple-radius-btn)] border-2 px-3.5 py-2 text-[18px] font-bold cursor-pointer ${
+          className={`simple-tap-target inline-flex items-center gap-2 rounded-[var(--simple-radius-btn)] border-2 px-3.5 py-2 text-[18px] font-bold focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] cursor-pointer ${
             speechState.isSlow
               ? 'border-[var(--simple-primary)] bg-[var(--simple-primary)] text-[var(--simple-primary-ink)]'
               : 'border-[var(--simple-border-strong)] bg-[var(--simple-surface)] text-[var(--simple-ink)]'

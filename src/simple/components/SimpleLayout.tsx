@@ -69,7 +69,7 @@ export const SimpleLayout: React.FC<SimpleLayoutProps> = ({
               className={headerBtnClass}
             >
               <Home aria-hidden="true" className="h-5 w-5 shrink-0" />
-              <span>{labels.home}</span>
+              <span className="break-words">{labels.home}</span>
             </button>
 
             <button
@@ -89,7 +89,7 @@ export const SimpleLayout: React.FC<SimpleLayoutProps> = ({
               ) : (
                 <Volume2 aria-hidden="true" className="h-5 w-5 shrink-0" />
               )}
-              <span>
+              <span className="break-words">
                 {isSpeaking ? labels.stopListening : labels.listenAgain}
               </span>
             </button>
@@ -102,7 +102,7 @@ export const SimpleLayout: React.FC<SimpleLayoutProps> = ({
               className={headerBtnClass}
             >
               <Globe aria-hidden="true" className="h-5 w-5 shrink-0" />
-              <span>{labels.language}</span>
+              <span className="break-words">{labels.language}</span>
             </button>
 
             <button
@@ -113,7 +113,7 @@ export const SimpleLayout: React.FC<SimpleLayoutProps> = ({
               className={headerBtnClass}
             >
               <HelpCircle aria-hidden="true" className="h-5 w-5 shrink-0" />
-              <span>{labels.help}</span>
+              <span className="break-words">{labels.help}</span>
             </button>
           </nav>
 
