@@ -1,5 +1,6 @@
 import React from 'react';
 import { Coins } from 'lucide-react';
+import { formatSimpleRupees } from '../i18n';
 
 export interface RupeeAmountProps {
   /** Numeric amount in Indian Rupees. */
@@ -14,12 +15,9 @@ export interface RupeeAmountProps {
 }
 
 /**
- * Formats a rupee figure using Indian digit grouping (e.g. ₹1,50,000).
+ * Formats a rupee figure using the single Indian digit-grouping formatter.
  */
-export function formatIndianRupees(amount: number): string {
-  const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
-  return `₹${Math.abs(safe).toLocaleString('en-IN')}`;
-}
+export const formatIndianRupees = formatSimpleRupees;
 
 export const RupeeAmount: React.FC<RupeeAmountProps> = ({
   amount,
@@ -35,6 +33,7 @@ export const RupeeAmount: React.FC<RupeeAmountProps> = ({
         ? 'text-[28px] leading-tight'
         : 'text-[22px] leading-snug';
 
+  const formatted = formatSimpleRupees(Math.abs(amount));
   const sign = amount < 0 ? '-' : prefix;
 
   return (
@@ -49,7 +48,7 @@ export const RupeeAmount: React.FC<RupeeAmountProps> = ({
       )}
       <span>
         {sign}
-        {formatIndianRupees(amount)}
+        {formatted}
       </span>
     </span>
   );

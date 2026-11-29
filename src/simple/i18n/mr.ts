@@ -1,0 +1,93 @@
+import type { SimpleStrings } from './en';
+
+/**
+ * MACHINE-WRITTEN TRANSLATION (Marathi / मराठी).
+ * Pending native-speaker review in docs/STRINGS_REVIEW.csv.
+ */
+export const mr: SimpleStrings = {
+  'header.home': 'होम',
+  'header.listenAgain': 'पुन्हा ऐका',
+  'header.stop': 'थांबा',
+  'header.language': 'भाषा',
+  'header.help': 'मदत',
+  'header.slower': 'हळू',
+  'header.normalSpeed': 'सामान्य',
+  'footer.advancedView': 'प्रगत दृश्य',
+
+  'common.next': 'पुढे',
+  'common.back': 'मागे',
+  'common.close': 'बंद करा',
+  'common.tryAgain': 'पुन्हा प्रयत्न करा',
+  'common.pleaseWait': 'थांबा...',
+  'common.stepOf': 'पायरी {current} / {total}',
+
+  'demo.notice': 'हा एक डेमो आहे. खरे कर्ज नाही.',
+  'demo.spokenOnce': 'हा एक डेमो आहे. हे खरे कर्ज नाही.',
+
+  'error.generic': 'काहीतरी चुकले. पुन्हा प्रयत्न करा.',
+  'error.statementRead': 'पेमेंट नोंद वाचता आली नाही. पुन्हा प्रयत्न करा.',
+  'error.loanStart': 'कर्ज सुरू करता आले नाही. पुन्हा प्रयत्न करा.',
+  'error.paymentFailed': 'पेमेंट नोंदवले गेले नाही. पुन्हा प्रयत्न करा.',
+  'error.loanExpired': 'डेमो कर्ज संपले. नवीन कर्ज सुरू करा.',
+  'audio.noVoiceNotice': 'या भाषेचा आवाज या फोनवर चालणार नाही',
+
+  'help.title': 'मदत',
+  'help.body': 'पुढे जाण्यासाठी मोठे बटण दाबा. ऐकण्यासाठी पुन्हा ऐका दाबा.',
+  'help.language': 'तुम्हाला सोपी भाषा निवडा.',
+  'help.shop': 'नमुना दुकान किंवा पेमेंट नोंद निवडा.',
+  'help.health': 'हिरवा म्हणजे चांगली विक्री. पिवळा किंवा लाल म्हणजे काळजी घ्या.',
+  'help.offer': 'मिळणारे कर्ज आणि रोजची कपात पहा.',
+  'help.repayment': 'ग्राहक पेमेंट तपासण्यासाठी बटण दाबा.',
+
+  'lang.title': 'भाषा निवडा',
+  'lang.subtitle': 'ऐकण्यासाठी बटण दाबा.',
+  'lang.spoken': 'भाषा निवडा. ऐकण्यासाठी बटण दाबा.',
+
+  'shop.title': 'तुमचे दुकान निवडा',
+  'shop.subtitle': 'नमुना दुकान किंवा पेमेंट नोंद निवडा.',
+  'shop.teaStall': 'चहाचे दुकान',
+  'shop.teaStallSub': 'रोजची चहा विक्री',
+  'shop.vegSeller': 'भाजी विक्रेते',
+  'shop.vegSellerSub': 'रोजची बाजार विक्री',
+  'shop.mobileRepair': 'मोबाईल दुरुस्ती',
+  'shop.mobileRepairSub': 'फोन दुरुस्ती विक्री',
+  'shop.ownStatement': 'माझी स्वतःची नोंद',
+  'shop.ownStatementSub': 'तुमची पेमेंट नोंद टाका',
+
+  'health.title': 'दुकानाची स्थिती',
+  'health.readyWord': 'तयार',
+  'health.readySentence': 'तुमच्या पैशांची आवक-जावक स्थिर आहे.',
+  'health.carefulWord': 'काळजी घ्या',
+  'health.carefulSentence': 'काही दिवस पैसे कमी होते.',
+  'health.lowWord': 'कमी',
+  'health.lowSentence': 'सध्या खर्च जास्त होत आहे.',
+  'health.moneyIn': 'आलेले पैसे',
+  'health.moneyOut': 'गेलेले पैसे',
+  'health.safeDays': 'सुरक्षित दिवस',
+  'health.daysValue': '{days} दिवस',
+  'health.spokenSummary': 'व्यवसाय स्थिती {word} आहे. आलेले पैसे {moneyIn}. गेलेले पैसे {moneyOut}.',
+  'health.seeOffer': 'मिळणारे कर्ज पहा',
+
+  'offer.title': 'तुमची कर्ज ऑफर',
+  'offer.loanYouCanGet': 'तुम्हाला मिळू शकणारे कर्ज',
+  'offer.monthsToPayBack': 'परतफेडीसाठी {months} महिने',
+  'offer.costPerMonth': 'कर्जाचा दरमहा खर्च: {rate}%',
+  'offer.saleExample': '₹100 विक्री: ₹{skim} कर्जाकडे, ₹{keep} तुमचे.',
+  'offer.accept': 'हो, मला हवे आहे',
+  'offer.notNow': 'आत्ता नको',
+  'offer.confirmTitle': 'तुम्हाला खात्री आहे का?',
+  'offer.confirmBody': 'यामुळे {amount} चे डेमो कर्ज सुरू होईल.',
+  'offer.confirmYes': 'हो, कर्ज सुरू करा',
+  'offer.spokenSummary': 'तुम्हाला {amount} कर्ज मिळू शकते. ₹100 विक्रीत ₹{skim} कर्जाकडे आणि ₹{keep} तुमचे.',
+
+  'repay.title': 'तुमची परतफेड',
+  'repay.stillToPay': 'बाकी भरायचे',
+  'repay.loanReceived': 'मिळालेले कर्ज: {amount}',
+  'repay.paidBackFromSale': 'प्रत्येक विक्रीतून परतफेड: {skim}%',
+  'repay.lastThreeSales': 'शेवटच्या तीन विक्री',
+  'repay.noSalesYet': 'अजून कोणतीही विक्री तपासली नाही.',
+  'repay.tryPaymentTitle': 'ग्राहक पेमेंट करून पहा',
+  'repay.saleReceived': 'ग्राहकाने {amount} दिले. {skim} कर्जाकडे गेले.',
+  'repay.presetAmount': '{amount} भरा',
+  'repay.spokenSummary': 'बाकी {amount} भरायचे आहेत. तपासण्यासाठी बटण दाबा.',
+};

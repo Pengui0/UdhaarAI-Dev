@@ -5,6 +5,8 @@ import { BigButton } from '../components/BigButton';
 export interface PlaceholderScreenProps {
   title: string;
   subtitle: string;
+  nextLabel: string;
+  backLabel: string;
   onNext?: () => void;
   onBack?: () => void;
 }
@@ -12,6 +14,8 @@ export interface PlaceholderScreenProps {
 export const PlaceholderScreen: React.FC<PlaceholderScreenProps> = ({
   title,
   subtitle,
+  nextLabel,
+  backLabel,
   onNext,
   onBack,
 }) => {
@@ -28,8 +32,8 @@ export const PlaceholderScreen: React.FC<PlaceholderScreenProps> = ({
         {onNext && (
           <BigButton
             icon={<ArrowRight className="h-6 w-6" />}
-            label="Next"
-            spokenLabel={`Next, go to next step from ${title}`}
+            label={nextLabel}
+            spokenLabel={nextLabel}
             onClick={onNext}
             variant="primary"
           />
@@ -37,8 +41,8 @@ export const PlaceholderScreen: React.FC<PlaceholderScreenProps> = ({
         {onBack && (
           <BigButton
             icon={<ArrowLeft className="h-6 w-6" />}
-            label="Back"
-            spokenLabel={`Back from ${title}`}
+            label={backLabel}
+            spokenLabel={backLabel}
             onClick={onBack}
             variant="secondary"
           />

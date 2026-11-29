@@ -1,0 +1,93 @@
+import type { SimpleStrings } from './en';
+
+/**
+ * MACHINE-WRITTEN TRANSLATION (Bengali / বাংলা).
+ * Pending native-speaker review in docs/STRINGS_REVIEW.csv.
+ */
+export const bn: SimpleStrings = {
+  'header.home': 'হোম',
+  'header.listenAgain': 'আবার শুনুন',
+  'header.stop': 'থামান',
+  'header.language': 'ভাষা',
+  'header.help': 'সাহায্য',
+  'header.slower': 'ধীরে',
+  'header.normalSpeed': 'স্বাভাবিক',
+  'footer.advancedView': 'অ্যাডভান্সড ভিউ',
+
+  'common.next': 'পরের ধাপ',
+  'common.back': 'পিছনে',
+  'common.close': 'বন্ধ করুন',
+  'common.tryAgain': 'আবার চেষ্টা করুন',
+  'common.pleaseWait': 'অপেক্ষা করুন...',
+  'common.stepOf': 'ধাপ {current} / {total}',
+
+  'demo.notice': 'এটি একটি ডেমো। আসল লোন নয়।',
+  'demo.spokenOnce': 'এটি একটি ডেমো। এটি আসল লোন নয়।',
+
+  'error.generic': 'কিছু ভুল হয়েছে। আবার চেষ্টা করুন।',
+  'error.statementRead': 'পেমেন্ট রেকর্ড পড়া যায়নি। আবার চেষ্টা করুন।',
+  'error.loanStart': 'লোন শুরু করা যায়নি। আবার চেষ্টা করুন।',
+  'error.paymentFailed': 'পেমেন্ট লেখা যায়নি। আবার চেষ্টা করুন।',
+  'error.loanExpired': 'ডেমো লোন শেষ হয়েছে। নতুন লোন শুরু করুন।',
+  'audio.noVoiceNotice': 'এই ভাষার কথা এই ফোনে নাও চলতে পারে',
+
+  'help.title': 'সাহায্য',
+  'help.body': 'এগোতে বড় বোতামে চাপ দিন। শুনতে আবার শুনুন চাপুন।',
+  'help.language': 'আপনার পরিচিত ভাষা বেছে নিন।',
+  'help.shop': 'নমুনা দোকান বা পেমেন্ট রেকর্ড বেছে নিন।',
+  'help.health': 'সবুজ মানে ভালো বিক্রি। হলুদ বা লাল মানে সতর্ক থাকুন।',
+  'help.offer': 'পাওয়া যাবে এমন লোন ও প্রতিদিনের কাটা দেখুন।',
+  'help.repayment': 'গ্রাহক পেমেন্ট দেখতে বোতামে চাপ দিন।',
+
+  'lang.title': 'ভাষা বেছে নিন',
+  'lang.subtitle': 'শুনতে বোতামে চাপ দিন।',
+  'lang.spoken': 'ভাষা বেছে নিন। শুনতে বোতামে চাপ দিন।',
+
+  'shop.title': 'আপনার দোকান বেছে নিন',
+  'shop.subtitle': 'নমুনা দোকান বা পেমেন্ট রেকর্ড বেছে নিন।',
+  'shop.teaStall': 'চায়ের দোকান',
+  'shop.teaStallSub': 'প্রতিদিনের চা বিক্রি',
+  'shop.vegSeller': 'সবজি বিক্রেতা',
+  'shop.vegSellerSub': 'প্রতিদিনের বাজার বিক্রি',
+  'shop.mobileRepair': 'মোবাইল মেরামত',
+  'shop.mobileRepairSub': 'ফোন মেরামত বিক্রি',
+  'shop.ownStatement': 'আমার নিজের স্টেটমেন্ট',
+  'shop.ownStatementSub': 'আপনার পেমেন্ট রেকর্ড দিন',
+
+  'health.title': 'আপনার দোকানের অবস্থা',
+  'health.readyWord': 'প্রস্তুত',
+  'health.readySentence': 'আপনার টাকা আসা-যাওয়া ভালো আছে।',
+  'health.carefulWord': 'সতর্ক থাকুন',
+  'health.carefulSentence': 'কিছু দিন টাকা কম ছিল।',
+  'health.lowWord': 'কম',
+  'health.lowSentence': 'এখন খরচ একটু বেশি হচ্ছে।',
+  'health.moneyIn': 'টাকা এসেছে',
+  'health.moneyOut': 'টাকা গেছে',
+  'health.safeDays': 'নিরাপদ দিন',
+  'health.daysValue': '{days} দিন',
+  'health.spokenSummary': 'ব্যবসার অবস্থা {word}। টাকা এসেছে {moneyIn}। টাকা গেছে {moneyOut}।',
+  'health.seeOffer': 'পাওয়া যাবে লোন দেখুন',
+
+  'offer.title': 'আপনার লোন অফার',
+  'offer.loanYouCanGet': 'যে লোন পেতে পারেন',
+  'offer.monthsToPayBack': '{months} মাসে শোধ করুন',
+  'offer.costPerMonth': 'প্রতি মাসে লোনের খরচ: {rate}%',
+  'offer.saleExample': '₹100 বিক্রি: ₹{skim} লোনে যাবে, ₹{keep} আপনার।',
+  'offer.accept': 'হ্যাঁ, আমি চাই',
+  'offer.notNow': 'এখন না',
+  'offer.confirmTitle': 'আপনি কি নিশ্চিত?',
+  'offer.confirmBody': 'এতে {amount} টাকার ডেমো লোন শুরু হবে।',
+  'offer.confirmYes': 'হ্যাঁ, লোন শুরু করুন',
+  'offer.spokenSummary': 'আপনি {amount} লোন পেতে পারেন। ₹100 বিক্রিতে ₹{skim} লোনে যাবে, ₹{keep} আপনার।',
+
+  'repay.title': 'আপনার শোধ',
+  'repay.stillToPay': 'বাকি দিতে হবে',
+  'repay.loanReceived': 'পাওয়া লোন: {amount}',
+  'repay.paidBackFromSale': 'প্রতি বিক্রি থেকে শোধ: {skim}%',
+  'repay.lastThreeSales': 'শেষ তিনটি বিক্রি',
+  'repay.noSalesYet': 'এখনো কোনো বিক্রি চেষ্টা হয়নি।',
+  'repay.tryPaymentTitle': 'গ্রাহক পেমেন্ট চেষ্টা করুন',
+  'repay.saleReceived': 'গ্রাহক {amount} দিয়েছেন। {skim} লোনে গেছে।',
+  'repay.presetAmount': '{amount} দিন',
+  'repay.spokenSummary': 'বাকি দিতে হবে {amount}। চেষ্টা করতে বোতামে চাপ দিন।',
+};

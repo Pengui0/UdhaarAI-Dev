@@ -1,0 +1,93 @@
+import type { SimpleStrings } from './en';
+
+/**
+ * MACHINE-WRITTEN TRANSLATION (Tamil / தமிழ்).
+ * Pending native-speaker review in docs/STRINGS_REVIEW.csv.
+ */
+export const ta: SimpleStrings = {
+  'header.home': 'முகப்பு',
+  'header.listenAgain': 'மீண்டும் கேள்',
+  'header.stop': 'நிறுத்து',
+  'header.language': 'மொழி',
+  'header.help': 'உதவி',
+  'header.slower': 'மெதுவாக',
+  'header.normalSpeed': 'சாதாரணம்',
+  'footer.advancedView': 'விரிவான பார்வை',
+
+  'common.next': 'அடுத்து',
+  'common.back': 'பின்',
+  'common.close': 'மூடு',
+  'common.tryAgain': 'மீண்டும் முயற்சி',
+  'common.pleaseWait': 'காத்திருக்கவும்...',
+  'common.stepOf': 'படி {current} / {total}',
+
+  'demo.notice': 'இது ஒரு மாதிரி. உண்மையான கடன் அல்ல.',
+  'demo.spokenOnce': 'இது ஒரு மாதிரி. இது உண்மையான கடன் அல்ல.',
+
+  'error.generic': 'ஏதோ தவறு நடந்தது. மீண்டும் முயற்சிக்கவும்.',
+  'error.statementRead': 'பணப் பதிவைப் படிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
+  'error.loanStart': 'கடனைத் தொடங்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
+  'error.paymentFailed': 'பணம் பதிவாகவில்லை. மீண்டும் முயற்சிக்கவும்.',
+  'error.loanExpired': 'மாதிரி கடன் முடிந்தது. புதிய கடன் தொடங்குங்கள்.',
+  'audio.noVoiceNotice': 'இந்த மொழிக்கு ஒலி இந்த ஃபோனில் ஒலிக்காமல் இருக்கலாம்',
+
+  'help.title': 'உதவி',
+  'help.body': 'முன்னே செல்ல பெரிய பொத்தானை அழுத்தவும். எப்போதும் மீண்டும் கேள் அழுத்தலாம்.',
+  'help.language': 'உங்களுக்குத் தெரிந்த மொழியைத் தேர்ந்தெடுக்கவும்.',
+  'help.shop': 'மாதிரி கடை அல்லது உங்கள் பணப் பதிவைத் தேர்ந்தெடுக்கவும்.',
+  'help.health': 'பச்சை என்றால் சீரான விற்பனை. மஞ்சள் அல்லது சிவப்பு என்றால் கவனம்.',
+  'help.offer': 'கிடைக்கும் கடனையும் தினசரி பிடித்தத்தையும் பாருங்கள்.',
+  'help.repayment': 'வாடிக்கையாளர் பணம் செலுத்த பொத்தானை அழுத்தவும்.',
+
+  'lang.title': 'மொழியைத் தேர்ந்தெடுக்கவும்',
+  'lang.subtitle': 'கேட்க பொத்தானை அழுத்தவும்.',
+  'lang.spoken': 'மொழியைத் தேர்ந்தெடுக்கவும். கேட்க பொத்தானை அழுத்தவும்.',
+
+  'shop.title': 'உங்கள் கடையைத் தேர்ந்தெடுக்கவும்',
+  'shop.subtitle': 'மாதிரி கடை அல்லது பணப் பதிவைத் தேர்ந்தெடுக்கவும்.',
+  'shop.teaStall': 'டீ கடை',
+  'shop.teaStallSub': 'தினசரி டீ விற்பனை',
+  'shop.vegSeller': 'காய்கறி கடை',
+  'shop.vegSellerSub': 'தினசரி சந்தை விற்பனை',
+  'shop.mobileRepair': 'மொபைல் பழுது',
+  'shop.mobileRepairSub': 'ஃபோன் பழுது விற்பனை',
+  'shop.ownStatement': 'என் சொந்தப் பதிவு',
+  'shop.ownStatementSub': 'உங்கள் பணப் பதிவை ஏற்றவும்',
+
+  'health.title': 'கடையின் நிலை',
+  'health.readyWord': 'தயார்',
+  'health.readySentence': 'பணம் வரவு செலவு சீராக உள்ளது.',
+  'health.carefulWord': 'கவனம்',
+  'health.carefulSentence': 'சில நாட்கள் பணம் குறைவாக இருந்தது.',
+  'health.lowWord': 'குறைவு',
+  'health.lowSentence': 'இப்போது செலவு அதிகமாக உள்ளது.',
+  'health.moneyIn': 'வந்த பணம்',
+  'health.moneyOut': 'சென்ற பணம்',
+  'health.safeDays': 'பாதுகாப்பான நாட்கள்',
+  'health.daysValue': '{days} நாட்கள்',
+  'health.spokenSummary': 'கடை நிலை {word}. வந்த பணம் {moneyIn}. சென்ற பணம் {moneyOut}.',
+  'health.seeOffer': 'கிடைக்கும் கடனைப் பார்',
+
+  'offer.title': 'உங்கள் கடன் சலுகை',
+  'offer.loanYouCanGet': 'நீங்கள் பெறக்கூடிய கடன்',
+  'offer.monthsToPayBack': 'திரும்பச் செலுத்த {months} மாதங்கள்',
+  'offer.costPerMonth': 'மாதக் கடன் செலவு: {rate}%',
+  'offer.saleExample': '₹100 விற்பனை: ₹{skim} கடனுக்கு, ₹{keep} உங்களுக்கு.',
+  'offer.accept': 'ஆம், எனக்கு வேண்டும்',
+  'offer.notNow': 'இப்போது வேண்டாம்',
+  'offer.confirmTitle': 'உறுதியா?',
+  'offer.confirmBody': 'இது {amount} மாதிரி கடனைத் தொடங்கும்.',
+  'offer.confirmYes': 'ஆம், கடனைத் தொடங்கு',
+  'offer.spokenSummary': 'நீங்கள் பெறக்கூடிய கடன் {amount}. ₹100 விற்பனையில் ₹{skim} கடனுக்கு, ₹{keep} உங்களுக்கு.',
+
+  'repay.title': 'திருப்பிச் செலுத்தல்',
+  'repay.stillToPay': 'இன்னும் செலுத்த வேண்டியது',
+  'repay.loanReceived': 'பெற்ற கடன்: {amount}',
+  'repay.paidBackFromSale': 'ஒவ்வொரு விற்பனையிலும் பிடித்தம்: {skim}%',
+  'repay.lastThreeSales': 'கடைசி மூன்று விற்பனைகள்',
+  'repay.noSalesYet': 'இன்னும் விற்பனை முயற்சிக்கவில்லை.',
+  'repay.tryPaymentTitle': 'வாடிக்கையாளர் பணம் முயற்சி',
+  'repay.saleReceived': 'வாடிக்கையாளர் {amount} செலுத்தினார். {skim} கடனுக்குச் சென்றது.',
+  'repay.presetAmount': '{amount} செலுத்து',
+  'repay.spokenSummary': 'இன்னும் செலுத்த வேண்டியது {amount}. முயற்சிக்க ஒரு பொத்தானை அழுத்தவும்.',
+};
