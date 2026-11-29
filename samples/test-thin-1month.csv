@@ -1,0 +1,9 @@
+date,direction,amount,memo
+2026-04-03,CREDIT,3200.00,UPI/CR/Rohan Gupta/grocery QR/rohan@okaxis
+2026-04-06,CREDIT,2800.00,UPI/CR/Priya Nair/snacks tea QR/priya@ybl
+2026-04-09,DEBIT,4500.00,UPI/DR/WHOLESALE SUPPLIER STOCK
+2026-04-12,CREDIT,3500.00,UPI/CR/Amit Verma/daily ration/amit@paytm
+2026-04-15,CREDIT,2950.00,UPI/CR/Sunita Devi/oil sugar QR/sunita@oksbi
+2026-04-18,DEBIT,2200.00,BILLPAY/SHOP ELECTRICITY
+2026-04-21,CREDIT,3100.00,UPI/CR/Karan Malhotra/ration pack/karan@icici
+2026-04-25,CREDIT,3450.00,UPI/CR/Neha Sharma/essentials QR/neha@axl

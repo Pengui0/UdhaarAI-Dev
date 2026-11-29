@@ -17,6 +17,7 @@ import { supabaseAdmin, getMerchantIdFromRequest } from './supabaseAdmin';
 import { createDataStoreRepository, type DataStoreMode } from './server/db';
 import { createLlmProvider, getLlmHealthInfo, type LlmProvider } from './server/llm';
 import { PollyTtsError, PollyTtsService } from './server/tts/pollyService';
+import { computeEligibility } from './server/underwriting/eligibility';
 import {
   appLogger,
   createCorsMiddleware,
@@ -43,13 +44,16 @@ function computeUnderwriting(params: {
   monthlyOutflow: number;
   volatilityScore: number;
   lowBalanceDays: number;
+  eligible?: boolean;
 }) {
-  const { monthlyInflow, monthlyOutflow, volatilityScore, lowBalanceDays } = params;
+  const { monthlyInflow, monthlyOutflow, volatilityScore, lowBalanceDays, eligible = true } = params;
   const netMonthlyCashflow = Math.max(0, monthlyInflow - monthlyOutflow);
   const savingsRate = monthlyInflow ? Math.round((netMonthlyCashflow / monthlyInflow) * 100) : 0;
   const baseCreditCapacity = Math.round((monthlyInflow * 1.75) / 10000) * 10000;
   const volatilityDiscount = Math.max(0.75, 1 - (volatilityScore / 100));
-  const eligibleAmount = Math.max(25000, Math.round((baseCreditCapacity * volatilityDiscount) / 5000) * 5000);
+  const eligibleAmount = eligible
+    ? Math.max(25000, Math.round((baseCreditCapacity * volatilityDiscount) / 5000) * 5000)
+    : 0;
   const recommendedSkimRate = monthlyInflow > 120000 ? 5.0 : monthlyInflow > 80000 ? 6.0 : 7.0;
   const interestRateMonthly = 1.15;
   const recommendedTenureMonths = 9;
@@ -282,6 +286,13 @@ async function startServer() {
       const transactions = await enrichTransactionsWithLlm(parsedTransactions, res);
 
       const analytics = computeAnalytics(transactions);
+      const businessTxns = transactions.filter((t) => t.category !== 'PERSONAL_TRANSFER');
+      const txnCounts = {
+        creditCount: businessTxns.filter((t) => t.direction === 'CREDIT').length,
+        debitCount: businessTxns.filter((t) => t.direction === 'DEBIT').length,
+        totalCount: businessTxns.length,
+      };
+      const eligibility = computeEligibility(analytics, txnCounts);
       const scoreResult = computeCreditScoreWithEngine(analytics);
       const creditScoreEstimate = scoreResult.creditScore;
       const underwriting = computeUnderwriting({
@@ -289,6 +300,7 @@ async function startServer() {
         monthlyOutflow: analytics.avgMonthlyExpenses,
         volatilityScore: analytics.volatilityScore,
         lowBalanceDays: analytics.lowBalanceDays,
+        eligible: eligibility.decision === 'ELIGIBLE',
       });
 
       const reportRow = await persistParsedStatement(
@@ -303,10 +315,14 @@ async function startServer() {
       res.json({
         success: true,
         transactionCount: transactions.length,
+        txnCounts,
         transactions: transactions.slice(0, 500), // cap payload size
         analytics,
         creditScoreEstimate,
         underwriting,
+        decision: eligibility.decision,
+        reasons: eligibility.reasons,
+        checks: eligibility.checks,
         savedReport: reportRow || null,
         scoringEngine: scoreResult.engine,
       });
@@ -358,6 +374,13 @@ async function startServer() {
       const transactions = await enrichTransactionsWithLlm(parsedTransactions, res);
 
       const analytics = computeAnalytics(transactions);
+      const businessTxns = transactions.filter((t) => t.category !== 'PERSONAL_TRANSFER');
+      const txnCounts = {
+        creditCount: businessTxns.filter((t) => t.direction === 'CREDIT').length,
+        debitCount: businessTxns.filter((t) => t.direction === 'DEBIT').length,
+        totalCount: businessTxns.length,
+      };
+      const eligibility = computeEligibility(analytics, txnCounts);
       const scoreResult = computeCreditScoreWithEngine(analytics);
       const creditScoreEstimate = scoreResult.creditScore;
       const underwriting = computeUnderwriting({
@@ -365,6 +388,7 @@ async function startServer() {
         monthlyOutflow: analytics.avgMonthlyExpenses,
         volatilityScore: analytics.volatilityScore,
         lowBalanceDays: analytics.lowBalanceDays,
+        eligible: eligibility.decision === 'ELIGIBLE',
       });
 
       const reportRow = await persistParsedStatement(
@@ -379,10 +403,14 @@ async function startServer() {
       return res.json({
         success: true,
         transactionCount: transactions.length,
+        txnCounts,
         transactions: transactions.slice(0, 500),
         analytics,
         creditScoreEstimate,
         underwriting,
+        decision: eligibility.decision,
+        reasons: eligibility.reasons,
+        checks: eligibility.checks,
         savedReport: reportRow || null,
         scoringEngine: scoreResult.engine,
       });
@@ -469,7 +497,20 @@ async function startServer() {
         volatilityScore,
         lowBalanceDays,
         topCustomerConcentration,
+        monthsCovered = 3,
+        creditCount = 30,
       } = body;
+
+      const eligibility = computeEligibility(
+        {
+          monthsCovered,
+          avgMonthlyIncome: monthlyInflow,
+          avgMonthlyExpenses: monthlyOutflow,
+          lowBalanceDays,
+          topCustomerConcentration,
+        },
+        { creditCount }
+      );
 
       const {
         netMonthlyCashflow,
@@ -479,7 +520,13 @@ async function startServer() {
         recommendedTenureMonths,
         recommendedSkimRate,
         riskTier,
-      } = computeUnderwriting({ monthlyInflow, monthlyOutflow, volatilityScore, lowBalanceDays });
+      } = computeUnderwriting({
+        monthlyInflow,
+        monthlyOutflow,
+        volatilityScore,
+        lowBalanceDays,
+        eligible: eligibility.decision === 'ELIGIBLE',
+      });
 
       const scoreResult = computeCreditScoreWithEngine({
         avgMonthlyIncome: monthlyInflow,
@@ -496,6 +543,9 @@ async function startServer() {
         disclaimer: 'This is a simulated demonstration offer for evaluation only, not a real loan offer.',
         underwritingId: `UND-${Date.now().toString(36).toUpperCase()}`,
         scoringEngine: scoreResult.engine,
+        decision: eligibility.decision,
+        reasons: eligibility.reasons,
+        checks: eligibility.checks,
         metrics: {
           monthlyInflow,
           monthlyOutflow,
@@ -602,6 +652,39 @@ async function startServer() {
         analytics,
       } = body;
 
+      // Server-side eligibility gate: never trust any client-sent decision.
+      const eligibility = computeEligibility(
+        analytics
+          ? {
+              monthsCovered: Number(analytics.monthsCovered ?? 3),
+              avgMonthlyIncome: Number(analytics.avgMonthlyIncome ?? 0),
+              avgMonthlyExpenses: Number(analytics.avgMonthlyExpenses ?? 0),
+              lowBalanceDays: Number(analytics.lowBalanceDays ?? 0),
+              topCustomerConcentration: Number(analytics.topCustomerConcentration ?? 0),
+            }
+          : {
+              monthsCovered: 0,
+              avgMonthlyIncome: 0,
+              avgMonthlyExpenses: 0,
+              lowBalanceDays: 0,
+              topCustomerConcentration: 0,
+            },
+        { creditCount: analytics ? Number(analytics.creditCount ?? 30) : 0 }
+      );
+
+      if (eligibility.decision !== 'ELIGIBLE') {
+        return res.status(409).json({
+          success: false,
+          error: {
+            code: 'NOT_ELIGIBLE',
+            message: 'Loan cannot be disbursed because eligibility checks did not pass.',
+          },
+          decision: eligibility.decision,
+          reasons: eligibility.reasons,
+          checks: eligibility.checks,
+        });
+      }
+
       const totalInterest = Math.round(numericDisbursedAmount * (numericInterestRate / 100) * numericTenureMonths);
       const totalRepayable = numericDisbursedAmount + totalInterest;
 
@@ -647,6 +730,9 @@ async function startServer() {
 
       res.json({
         success: true,
+        decision: eligibility.decision,
+        reasons: eligibility.reasons,
+        checks: eligibility.checks,
         loan: {
           id: createdLoan.id,
           merchantName,

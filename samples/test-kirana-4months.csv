@@ -1,0 +1,53 @@
+date,direction,amount,memo
+2026-01-02,CREDIT,3400.00,UPI/CR/Rohan Gupta/ration saman QR/rohan@okaxis
+2026-01-05,CREDIT,2900.00,UPI/CR/Priya Nair/atta dal chawal/priya@ybl
+2026-01-08,CREDIT,3600.00,UPI/CR/Amit Verma/monthly kirana/amit@paytm
+2026-01-10,CREDIT,3100.00,UPI/CR/Sunita Devi/oil sugar tea QR/sunita@oksbi
+2026-01-12,DEBIT,9500.00,UPI/DR/MAHALAXMI WHOLESALE KIRANA STOCK
+2026-01-14,CREDIT,3300.00,UPI/CR/Karan Malhotra/grocery pack/karan@icici
+2026-01-16,CREDIT,2850.00,UPI/CR/Neha Sharma/daily essentials/neha@axl
+2026-01-19,CREDIT,3550.00,UPI/CR/Deepak Joshi/home ration QR/deepak@okhdfcbank
+2026-01-21,DEBIT,6200.00,DUKAN KIRAYA JAN MONTH LANDLORD
+2026-01-23,CREDIT,3200.00,UPI/CR/Meera Iyer/biscuit milk spices/meera@okaxis
+2026-01-25,CREDIT,3450.00,UPI/CR/Suresh Yadav/dal rice flour QR/suresh@ybl
+2026-01-27,DEBIT,3800.00,BILLPAY/ELECTRICITY + FRIDGE POWER
+2026-01-29,CREDIT,3150.00,UPI/CR/Pooja Singh/household items/pooja@paytm
+2026-02-02,CREDIT,3500.00,UPI/CR/Rohan Gupta/ration saman QR/rohan@okaxis
+2026-02-05,CREDIT,3050.00,UPI/CR/Priya Nair/atta dal chawal/priya@ybl
+2026-02-08,CREDIT,3400.00,UPI/CR/Amit Verma/monthly kirana/amit@paytm
+2026-02-10,CREDIT,3250.00,UPI/CR/Sunita Devi/oil sugar tea QR/sunita@oksbi
+2026-02-12,DEBIT,9800.00,UPI/DR/MAHALAXMI WHOLESALE KIRANA STOCK
+2026-02-15,CREDIT,3350.00,UPI/CR/Karan Malhotra/grocery pack/karan@icici
+2026-02-17,CREDIT,2950.00,UPI/CR/Neha Sharma/daily essentials/neha@axl
+2026-02-20,CREDIT,3600.00,UPI/CR/Deepak Joshi/home ration QR/deepak@okhdfcbank
+2026-02-22,DEBIT,6200.00,DUKAN KIRAYA FEB MONTH LANDLORD
+2026-02-24,CREDIT,3100.00,UPI/CR/Meera Iyer/biscuit milk spices/meera@okaxis
+2026-02-26,CREDIT,3450.00,UPI/CR/Suresh Yadav/dal rice flour QR/suresh@ybl
+2026-02-27,DEBIT,3900.00,BILLPAY/ELECTRICITY + FRIDGE POWER
+2026-02-28,CREDIT,3300.00,UPI/CR/Pooja Singh/household items/pooja@paytm
+2026-03-02,CREDIT,3450.00,UPI/CR/Rohan Gupta/ration saman QR/rohan@okaxis
+2026-03-05,CREDIT,3100.00,UPI/CR/Priya Nair/atta dal chawal/priya@ybl
+2026-03-08,CREDIT,3550.00,UPI/CR/Amit Verma/monthly kirana/amit@paytm
+2026-03-11,CREDIT,3200.00,UPI/CR/Sunita Devi/oil sugar tea QR/sunita@oksbi
+2026-03-13,DEBIT,9600.00,UPI/DR/MAHALAXMI WHOLESALE KIRANA STOCK
+2026-03-16,CREDIT,3400.00,UPI/CR/Karan Malhotra/grocery pack/karan@icici
+2026-03-18,CREDIT,3000.00,UPI/CR/Neha Sharma/daily essentials/neha@axl
+2026-03-21,CREDIT,3650.00,UPI/CR/Deepak Joshi/home ration QR/deepak@okhdfcbank
+2026-03-22,DEBIT,6200.00,DUKAN KIRAYA MAR MONTH LANDLORD
+2026-03-25,CREDIT,3150.00,UPI/CR/Meera Iyer/biscuit milk spices/meera@okaxis
+2026-03-27,CREDIT,3500.00,UPI/CR/Suresh Yadav/dal rice flour QR/suresh@ybl
+2026-03-28,DEBIT,3850.00,BILLPAY/ELECTRICITY + FRIDGE POWER
+2026-03-30,CREDIT,3250.00,UPI/CR/Pooja Singh/household items/pooja@paytm
+2026-04-02,CREDIT,3550.00,UPI/CR/Rohan Gupta/ration saman QR/rohan@okaxis
+2026-04-05,CREDIT,3150.00,UPI/CR/Priya Nair/atta dal chawal/priya@ybl
+2026-04-08,CREDIT,3500.00,UPI/CR/Amit Verma/monthly kirana/amit@paytm
+2026-04-11,CREDIT,3300.00,UPI/CR/Sunita Devi/oil sugar tea QR/sunita@oksbi
+2026-04-13,DEBIT,9700.00,UPI/DR/MAHALAXMI WHOLESALE KIRANA STOCK
+2026-04-16,CREDIT,3450.00,UPI/CR/Karan Malhotra/grocery pack/karan@icici
+2026-04-18,CREDIT,3050.00,UPI/CR/Neha Sharma/daily essentials/neha@axl
+2026-04-21,CREDIT,3700.00,UPI/CR/Deepak Joshi/home ration QR/deepak@okhdfcbank
+2026-04-22,DEBIT,6200.00,DUKAN KIRAYA APR MONTH LANDLORD
+2026-04-25,CREDIT,3200.00,UPI/CR/Meera Iyer/biscuit milk spices/meera@okaxis
+2026-04-27,CREDIT,3550.00,UPI/CR/Suresh Yadav/dal rice flour QR/suresh@ybl
+2026-04-28,DEBIT,3950.00,BILLPAY/ELECTRICITY + FRIDGE POWER
+2026-04-30,CREDIT,3300.00,UPI/CR/Pooja Singh/household items/pooja@paytm

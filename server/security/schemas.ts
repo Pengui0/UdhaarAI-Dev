@@ -24,6 +24,8 @@ export const underwriteBodySchema = z.object({
   volatilityScore: nonNegativeFinite(1000).default(14.2),
   lowBalanceDays: z.coerce.number().finite().min(0).max(366).default(1),
   topCustomerConcentration: nonNegativeFinite(100).default(8.4),
+  monthsCovered: z.coerce.number().finite().min(0).max(120).optional(),
+  creditCount: z.coerce.number().finite().min(0).max(1_000_000).optional(),
   category: z.string().trim().max(80).optional(),
   merchantName: z.string().trim().max(80).optional(),
   language: z.string().trim().max(30).optional(),
@@ -63,6 +65,8 @@ export const loanDisburseBodySchema = z.object({
       volatilityScore: nonNegativeFinite(1000).optional(),
       lowBalanceDays: z.coerce.number().finite().min(0).max(366).optional(),
       topCustomerConcentration: nonNegativeFinite(100).optional(),
+      monthsCovered: z.coerce.number().finite().min(0).max(120).optional(),
+      creditCount: z.coerce.number().finite().min(0).max(1_000_000).optional(),
     })
     .optional(),
 });
