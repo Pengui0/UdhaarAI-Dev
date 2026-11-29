@@ -236,6 +236,15 @@ export function useAppFlowState() {
     setCurrentScreen('cashflow');
   };
 
+  const applyParsedReport = (report: CashflowReportData) => {
+    loadedFromServerRef.current = true;
+    setAnalysisInput(null);
+    setReportData(report);
+    setReportError(null);
+    setHasAnalysis(true);
+    setIsLoadingReport(false);
+  };
+
   const handleLoanApproved = (loan: ActiveLoan) => {
     setActiveLoan(loan);
     setCurrentScreen('repayment');
@@ -268,6 +277,7 @@ export function useAppFlowState() {
     reportError,
     setReportRetryNonce,
     handleAnalysisComplete,
+    applyParsedReport,
     handleLoanApproved,
     handleExpiredDemoLoan,
   };
