@@ -47,7 +47,13 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
   const avgDailyIncome = Math.round(report.avgMonthlyIncome / 30);
   const estDailySkim = Math.round(avgDailyIncome * (skimPercentage / 100));
 
+  const isIneligible = Boolean(report.decision && report.decision !== 'ELIGIBLE');
+
   const handleApply = async () => {
+    if (isIneligible) {
+      setApplyError('This statement does not meet the eligibility gates for a simulated loan offer.');
+      return;
+    }
     setIsApplying(true);
     setApplyError(null);
     try {
@@ -65,6 +71,8 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
         volatilityScore: report.volatilityScore,
         lowBalanceDays: report.lowBalanceDays,
         topCustomerConcentration: report.topCustomerConcentration,
+        monthsCovered: report.monthsCovered,
+        creditCount: report.creditCount,
       }
       );
       onLoanApproved(activeLoan);
@@ -88,6 +96,22 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
       >
         Demonstration with synthetic data. Not a real loan offer.
       </div>
+
+      {isIneligible && (
+        <div
+          role="alert"
+          className={`rounded-2xl border px-4 py-3 text-center text-xs font-semibold ${
+            darkMode
+              ? 'border-rose-400/30 bg-rose-500/10 text-rose-200'
+              : 'border-rose-200 bg-rose-50 text-rose-800'
+          }`}
+        >
+          {report.decision === 'NEEDS_MORE_DATA'
+            ? 'More statement history is needed (at least 3 months and 30 credits).'
+            : 'Cashflow gates are not met yet for a simulated loan offer.'}
+          {report.reasons && report.reasons.length > 0 ? ` (${report.reasons.join(', ')})` : ''}
+        </div>
+      )}
 
       {/* 1. HERO OFFER GLASS CARD */}
       <motion.div
@@ -167,9 +191,10 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
             </div>
             <input
               type="range"
-              min={25000}
+              min={isIneligible ? 0 : 25000}
               max={report.eligibleAmount}
               step={5000}
+              disabled={isIneligible}
               value={loanAmount}
               onChange={(e) => setLoanAmount(Number(e.target.value))}
               className="w-full h-2 bg-white/20 rounded-lg appearance-none cursor-pointer accent-[#4C8BFF]"
@@ -353,8 +378,8 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.97 }}
             onClick={handleApply}
-            disabled={isApplying}
-            className="w-full py-4 px-6 rounded-full text-white font-bold text-[15px] sm:text-[16px] tracking-wide flex items-center justify-center gap-2 primary-cta-glow cursor-pointer transition-transform"
+            disabled={isApplying || isIneligible}
+            className="w-full py-4 px-6 rounded-full text-white font-bold text-[15px] sm:text-[16px] tracking-wide flex items-center justify-center gap-2 primary-cta-glow cursor-pointer transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isApplying ? (
               <>

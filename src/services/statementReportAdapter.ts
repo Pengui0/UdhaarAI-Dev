@@ -112,10 +112,14 @@ export function buildReportFromParsedStatement(
     topCustomerConcentration: a.topCustomerConcentration,
     dailyTxnCount: a.dailyTxnCount,
     cashBufferDays,
+    creditCount: result.txnCounts?.creditCount,
     eligibleAmount,
     interestRate,
     tenureMonths,
     skimRatePercent,
+    decision: result.decision,
+    reasons: result.reasons,
+    checks: result.checks,
     explanationEngine: 'deterministic',
     explanation: buildDataDerivedExplanation(
       {

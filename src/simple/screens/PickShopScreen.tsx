@@ -1,17 +1,26 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Coffee, FileUp, ShoppingBasket, Smartphone } from 'lucide-react';
+import {
+  ArrowLeft,
+  Coffee,
+  FileUp,
+  ShoppingBasket,
+  Smartphone,
+  Store,
+} from 'lucide-react';
 import type { CashflowReportData, LanguageCode } from '../../types';
 import { SIMPLE_SHOP_PRESETS, ShopPreset } from '../../data/shopPresets';
-import { apiService } from '../../services/api';
+import { ApiServiceError, apiService } from '../../services/api';
 import { buildReportFromParsedStatement } from '../../services/statementReportAdapter';
 import { t } from '../i18n';
 import { simpleSpeech } from '../speech';
+import type { SimpleAboutShop } from '../types';
 import { BigButton } from '../components/BigButton';
 import { ErrorCard } from '../components/ErrorCard';
 import { PictureCard } from '../components/PictureCard';
 
 export interface PickShopScreenProps {
   lang: LanguageCode;
+  about?: SimpleAboutShop;
   selectedShopId: string | null;
   voiceShopRequest?: 'tea' | 'vegetable' | 'mobile' | null;
   onClearVoiceShopRequest?: () => void;
@@ -21,8 +30,13 @@ export interface PickShopScreenProps {
 
 const SHOP_COPY: Record<
   ShopPreset['id'],
-  { titleKey: 'shop.teaStall' | 'shop.vegSeller' | 'shop.mobileRepair'; subKey: 'shop.teaStallSub' | 'shop.vegSellerSub' | 'shop.mobileRepairSub'; Icon: React.ComponentType<{ className?: string }> }
+  {
+    titleKey: 'about.kirana' | 'shop.teaStall' | 'shop.vegSeller' | 'shop.mobileRepair';
+    subKey: 'about.kiranaSub' | 'shop.teaStallSub' | 'shop.vegSellerSub' | 'shop.mobileRepairSub';
+    Icon: React.ComponentType<{ className?: string }>;
+  }
 > = {
+  'kirana-4months': { titleKey: 'about.kirana', subKey: 'about.kiranaSub', Icon: Store },
   'tea-stall': { titleKey: 'shop.teaStall', subKey: 'shop.teaStallSub', Icon: Coffee },
   'vegetable-vendor': { titleKey: 'shop.vegSeller', subKey: 'shop.vegSellerSub', Icon: ShoppingBasket },
   'mobile-repair': { titleKey: 'shop.mobileRepair', subKey: 'shop.mobileRepairSub', Icon: Smartphone },
@@ -51,6 +65,7 @@ function readFileAsBase64(file: File): Promise<string> {
 
 export const PickShopScreen: React.FC<PickShopScreenProps> = ({
   lang,
+  about,
   selectedShopId,
   voiceShopRequest,
   onClearVoiceShopRequest,
@@ -63,10 +78,7 @@ export const PickShopScreen: React.FC<PickShopScreenProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const runParse = useCallback(
-    async (
-      id: string,
-      task: () => Promise<CashflowReportData>
-    ) => {
+    async (id: string, task: () => Promise<CashflowReportData>) => {
       setErrorMessage(null);
       setIsLoading(true);
       if (simpleSpeech.audioUnlocked) {
@@ -75,8 +87,12 @@ export const PickShopScreen: React.FC<PickShopScreenProps> = ({
       try {
         const report = await task();
         onShopParsed(report, id);
-      } catch {
-        const msg = t(lang, 'error.statementRead');
+      } catch (err: unknown) {
+        const apiErr = err instanceof ApiServiceError ? err : null;
+        const msg =
+          apiErr?.code === 'INSUFFICIENT_TRANSACTIONS'
+            ? t(lang, 'error.statementTooShort')
+            : t(lang, 'error.statementRead');
         setErrorMessage(msg);
         if (simpleSpeech.audioUnlocked) {
           void simpleSpeech.speak(msg, lang);
@@ -90,6 +106,7 @@ export const PickShopScreen: React.FC<PickShopScreenProps> = ({
 
   const handleSelectPreset = useCallback(
     (preset: ShopPreset) => {
+      const customName = about?.shopName?.trim();
       const action = () =>
         void runParse(preset.id, async () => {
           const parsed = await apiService.parseStatement(
@@ -99,7 +116,7 @@ export const PickShopScreen: React.FC<PickShopScreenProps> = ({
           );
           return buildReportFromParsedStatement(
             parsed,
-            preset.shopName,
+            customName || preset.shopName,
             preset.merchantName,
             lang
           );
@@ -107,7 +124,7 @@ export const PickShopScreen: React.FC<PickShopScreenProps> = ({
       lastRetryRef.current = action;
       action();
     },
-    [lang, runParse]
+    [about?.shopName, lang, runParse]
   );
 
   useEffect(() => {
@@ -136,6 +153,7 @@ export const PickShopScreen: React.FC<PickShopScreenProps> = ({
       return;
     }
 
+    const customName = about?.shopName?.trim();
     const action = () =>
       void runParse('uploaded', async () => {
         const parsed = isPdf
@@ -151,7 +169,7 @@ export const PickShopScreen: React.FC<PickShopScreenProps> = ({
             );
         return buildReportFromParsedStatement(
           parsed,
-          file.name.replace(/\.[^.]+$/, ''),
+          customName || file.name.replace(/\.[^.]+$/, ''),
           'My Shop',
           lang
         );
@@ -170,7 +188,6 @@ export const PickShopScreen: React.FC<PickShopScreenProps> = ({
           </p>
         </div>
 
-        {/* Skeleton cards instead of blank screen */}
         <div className="space-y-3" aria-hidden="true">
           <div className="h-24 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-border)] bg-[var(--simple-surface-alt)] simple-gentle-pulse" />
           <div className="h-24 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-border)] bg-[var(--simple-surface-alt)] simple-gentle-pulse" />

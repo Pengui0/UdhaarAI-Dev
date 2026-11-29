@@ -14,7 +14,17 @@ const STEP_HELP_LINES: Record<
     next: 'help.language.next',
     back: 'help.language.back',
   },
-  shop: {
+  consent: {
+    what: 'help.consent.what',
+    next: 'help.consent.next',
+    back: 'help.consent.back',
+  },
+  about: {
+    what: 'help.about.what',
+    next: 'help.about.next',
+    back: 'help.about.back',
+  },
+  record: {
     what: 'help.shop.what',
     next: 'help.shop.next',
     back: 'help.shop.back',
@@ -28,6 +38,11 @@ const STEP_HELP_LINES: Record<
     what: 'help.offer.what',
     next: 'help.offer.next',
     back: 'help.offer.back',
+  },
+  review: {
+    what: 'help.review.what',
+    next: 'help.review.next',
+    back: 'help.review.back',
   },
   repayment: {
     what: 'help.repayment.what',

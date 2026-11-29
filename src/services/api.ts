@@ -69,6 +69,11 @@ export interface EvalResultsSummary {
 export interface ParsedStatementResult {
   success: boolean;
   transactionCount: number;
+  txnCounts?: {
+    creditCount: number;
+    debitCount: number;
+    totalCount: number;
+  };
   transactions?: Array<{
     id: string;
     date: string;
@@ -99,6 +104,14 @@ export interface ParsedStatementResult {
     }>;
   };
   creditScoreEstimate: number;
+  decision?: 'ELIGIBLE' | 'NEEDS_MORE_DATA' | 'NOT_YET';
+  reasons?: string[];
+  checks?: Array<{
+    code: string;
+    passed: boolean;
+    actual: number;
+    required: number;
+  }>;
   underwriting?: {
     eligibleAmount: number;
     interestRateMonthly: number;
@@ -180,7 +193,10 @@ export const apiService = {
     );
     const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.success) {
-      throw new Error(extractApiError(json, 'Failed to parse statement'));
+      throw new ApiServiceError(
+        extractApiError(json, 'Failed to parse statement'),
+        json?.error?.code
+      );
     }
     return json;
   },
@@ -203,7 +219,10 @@ export const apiService = {
     );
     const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.success) {
-      throw new Error(extractApiError(json, 'Failed to parse PDF statement'));
+      throw new ApiServiceError(
+        extractApiError(json, 'Failed to parse PDF statement'),
+        json?.error?.code
+      );
     }
     return json;
   },
@@ -256,6 +275,12 @@ export const apiService = {
 
     // 1. Call quantitative server underwriting API
     try {
+      const creditCountEstimate =
+        (customData as (Partial<MerchantPersona> & { creditCount?: number }) | undefined)?.creditCount ??
+        Math.max(
+          persona.transactions.filter((t) => t.direction === 'INFLOW' && t.category !== 'PERSONAL_TRANSFER').length,
+          Math.round((persona.dailyTxnCount || 0) * 15 * Math.max(1, persona.monthlyData.length))
+        );
       const underwriteRes = await fetchWithTimeout('/api/underwrite', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -266,6 +291,8 @@ export const apiService = {
           volatilityScore: persona.volatilityScore,
           lowBalanceDays: persona.lowBalanceDays,
           topCustomerConcentration: persona.topCustomerConcentration,
+          monthsCovered: persona.monthlyData.length,
+          creditCount: creditCountEstimate,
           category: persona.category,
           merchantName: persona.name,
         }),
@@ -278,6 +305,12 @@ export const apiService = {
           report.skimRatePercent = uData.metrics.recommendedSkimRate;
           report.tenureMonths = uData.metrics.recommendedTenureMonths;
         }
+        if (uData.decision) {
+          report.decision = uData.decision;
+          report.reasons = uData.reasons || [];
+          report.checks = uData.checks || [];
+        }
+        report.creditCount = creditCountEstimate;
       }
     } catch {
       // Keep local defaults
@@ -364,6 +397,8 @@ export const apiService = {
       volatilityScore: number;
       lowBalanceDays: number;
       topCustomerConcentration: number;
+      monthsCovered?: number;
+      creditCount?: number;
     }
   ): Promise<ActiveLoan> {
     const res = await fetchWithTimeout('/api/loan/disburse', {
@@ -383,7 +418,10 @@ export const apiService = {
 
     const json = await res.json();
     if (!res.ok || !json.loan) {
-      throw new Error(extractApiError(json, 'Loan disbursal could not be saved.'));
+      throw new ApiServiceError(
+        extractApiError(json, 'Loan disbursal could not be saved.'),
+        json?.error?.code
+      );
     }
     return {
       ...json.loan,

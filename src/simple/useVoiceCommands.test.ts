@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { t } from './i18n/index.ts';
 import {
   createVoiceCommandController,
   matchVoiceCommand,
@@ -116,8 +117,8 @@ test('permission denied and offline errors trigger plain spoken messages', async
   });
 
   assert.equal(lastStatus, 'error');
-  assert.equal(lastMsg, 'No internet for voice. Use the buttons.');
-  assert.equal(spoken[0], 'No internet for voice. Use the buttons.');
+  assert.equal(lastMsg, t('en', 'voice.offline'));
+  assert.equal(spoken[0], t('en', 'voice.offline'));
 
   // 2. Permission denied error event
   const permController = createVoiceCommandController({

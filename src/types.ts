@@ -95,10 +95,19 @@ export interface CashflowReportData {
   topCustomerConcentration: number;
   dailyTxnCount: number;
   cashBufferDays: number;
+  creditCount?: number;
   eligibleAmount: number;
   interestRate: number;
   tenureMonths: number;
   skimRatePercent: number;
+  decision?: 'ELIGIBLE' | 'NEEDS_MORE_DATA' | 'NOT_YET';
+  reasons?: string[];
+  checks?: Array<{
+    code: string;
+    passed: boolean;
+    actual: number;
+    required: number;
+  }>;
   explanationEngine?: 'bedrock' | 'gemini' | 'deterministic';
   explanation: {
     summary: string;

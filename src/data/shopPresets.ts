@@ -1,9 +1,10 @@
 import demoTeaStallRaw from './demo-tea-stall.csv?raw';
 import demoVegetableVendorRaw from './demo-vegetable-vendor.csv?raw';
 import demoMobileRepairRaw from './demo-mobile-repair.csv?raw';
+import testKiranaRaw from '../../samples/test-kirana-4months.csv?raw';
 
 export interface ShopPreset {
-  id: 'tea-stall' | 'vegetable-vendor' | 'mobile-repair';
+  id: 'kirana-4months' | 'tea-stall' | 'vegetable-vendor' | 'mobile-repair';
   shopName: string;
   merchantName: string;
   category: string;
@@ -12,6 +13,14 @@ export interface ShopPreset {
 }
 
 export const SIMPLE_SHOP_PRESETS: readonly ShopPreset[] = [
+  {
+    id: 'kirana-4months',
+    shopName: 'Lakshmi Kirana Store',
+    merchantName: 'Lakshmi Devi',
+    category: 'Kirana Shop',
+    fileName: 'test-kirana-4months.csv',
+    rawCsv: testKiranaRaw,
+  },
   {
     id: 'tea-stall',
     shopName: 'Ramesh Chai & Bun Maska',

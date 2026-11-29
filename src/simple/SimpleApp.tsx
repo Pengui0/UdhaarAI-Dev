@@ -5,12 +5,15 @@ import { SimpleLayout } from './components/SimpleLayout';
 import { HelpSheet, getHelpSpokenText } from './components/HelpSheet';
 import { VoiceMicButton } from './components/VoiceMicButton';
 import { LanguageScreen } from './screens/LanguageScreen';
+import { ConsentScreen } from './screens/ConsentScreen';
+import { AboutShopScreen } from './screens/AboutShopScreen';
 import { PickShopScreen } from './screens/PickShopScreen';
 import { ShopHealthScreen } from './screens/ShopHealthScreen';
 import { LoanOfferScreenSimple } from './screens/LoanOfferScreenSimple';
+import { ReviewOfferScreen } from './screens/ReviewOfferScreen';
 import { RepaymentScreenSimple } from './screens/RepaymentScreenSimple';
 import { PlaceholderScreen } from './screens/PlaceholderScreen';
-import { SimpleStepId } from './types';
+import { SIMPLE_STEPS, SimpleAboutShop, SimpleStepId } from './types';
 import {
   getNextStep,
   getPrevStep,
@@ -34,17 +37,23 @@ import type { ActiveLoan, CashflowReportData, LanguageCode } from '../types';
 
 const STEP_TITLE_KEYS: Record<SimpleStepId, SimpleStringKey> = {
   language: 'lang.title',
-  shop: 'shop.title',
+  consent: 'consent.title',
+  about: 'about.title',
+  record: 'shop.title',
   health: 'health.title',
   offer: 'offer.title',
+  review: 'review.title',
   repayment: 'repay.title',
 };
 
 const STEP_HELP_KEYS: Record<SimpleStepId, SimpleStringKey> = {
   language: 'help.language',
-  shop: 'help.shop',
+  consent: 'help.consent',
+  about: 'help.about',
+  record: 'help.shop',
   health: 'help.health',
   offer: 'help.offer',
+  review: 'help.review',
   repayment: 'help.repayment',
 };
 
@@ -61,11 +70,14 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
     if (typeof window === 'undefined') return 'language';
     return parseStepFromHash(window.location.hash) ?? 'language';
   });
+  const [aboutShop, setAboutShop] = useState<SimpleAboutShop>({
+    shopType: 'kirana',
+    shopName: '',
+  });
   const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
   const [voiceShopRequest, setVoiceShopRequest] = useState<
     'tea' | 'vegetable' | 'mobile' | null
   >(null);
-  const [offerConfirmOpen, setOfferConfirmOpen] = useState(false);
   const [showFirstRunGuide, setShowFirstRunGuide] = useState(false);
   const [speechState, setSpeechState] = useState<SimpleSpeechState>(() =>
     simpleSpeech.getState()
@@ -118,12 +130,25 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       }
 
       if (targetStep === 'offer' && flow.reportData) {
+        const decision = flow.reportData.decision ?? (flow.reportData.eligibleAmount > 0 ? 'ELIGIBLE' : 'NOT_YET');
+        if (decision === 'NEEDS_MORE_DATA') {
+          return `${t(activeLang, 'offer.needsMoreDataTitle')}. ${t(activeLang, 'offer.needsMoreDataBody')}`;
+        }
+        if (decision === 'NOT_YET') {
+          return `${t(activeLang, 'offer.notYetTitle')}. ${t(activeLang, 'offer.notYetBody')}`;
+        }
         const skimOn100 = Math.round((Number(flow.reportData.skimRatePercent) || 0) * 10) / 10;
         const keepOn100 = Math.max(0, Math.round((100 - skimOn100) * 10) / 10);
         return t(activeLang, 'offer.spokenSummary', {
           amount: formatSimpleRupees(flow.reportData.eligibleAmount),
           skim: skimOn100,
           keep: keepOn100,
+        });
+      }
+
+      if (targetStep === 'review' && flow.reportData) {
+        return t(activeLang, 'offer.confirmSpoken', {
+          amount: formatSimpleRupees(flow.reportData.eligibleAmount),
         });
       }
 
@@ -160,7 +185,6 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
     (target: SimpleStepId) => {
       simpleSpeech.stop();
       setShowHelp(false);
-      setOfferConfirmOpen(false);
       if (target !== 'language') {
         setShowFirstRunGuide(false);
       }
@@ -183,7 +207,6 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
   const handleBack = useCallback(() => {
     simpleSpeech.stop();
     setShowHelp(false);
-    setOfferConfirmOpen(false);
     const prev = getPrevStep(step);
     if (!prev) return;
 
@@ -289,38 +312,41 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       }
       if (action === 'no') {
         setShowHelp(false);
-        setOfferConfirmOpen(false);
+        if (step === 'review') handleBack();
         return;
       }
-      if (step === 'shop' && (action === 'tea' || action === 'vegetable' || action === 'mobile')) {
+      if (step === 'record' && (action === 'tea' || action === 'vegetable' || action === 'mobile')) {
         setVoiceShopRequest(action);
         return;
       }
       if (step === 'offer' && action === 'yes') {
-        // Never commit money by voice alone; open on-screen confirmation requiring a tap.
-        setOfferConfirmOpen(true);
+        // Voice moves to the review confirmation screen; disbursal still requires an explicit tap.
+        if (flow.reportData?.decision === 'ELIGIBLE') {
+          navigateToStep('review');
+        }
         return;
       }
       if (action === 'next') {
-        if (step === 'shop' && !flow.reportData) return;
-        if (step === 'offer' && !flow.activeLoan) return;
+        if (step === 'record' && !flow.reportData) return;
+        if (step === 'offer' && flow.reportData?.decision !== 'ELIGIBLE') return;
+        if (step === 'review') return; // Never trigger loan disbursal via voice command
         handleNext();
       }
     },
     [
-      flow.activeLoan,
       flow.reportData,
       getSpokenSentenceForStep,
       handleBack,
       handleNext,
       lang,
+      navigateToStep,
       step,
     ]
   );
 
   const voice = useVoiceCommands({
     lang,
-    includeShopNames: step === 'shop',
+    includeShopNames: step === 'record',
     onCommand: handleVoiceCommand,
   });
 
@@ -332,7 +358,6 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       simpleSpeech.stop();
       voice.resetFeedback();
       setShowHelp(false);
-      setOfferConfirmOpen(false);
       const fromState =
         typeof stateStep === 'string' ? parseStepFromHash(`#${stateStep}`) : null;
       const fromHash = parseStepFromHash(window.location.hash);
@@ -374,13 +399,19 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
   }, [onSwitchToAdvanced, voice]);
 
   const stepNumber = getStepNumber(step);
+  const totalSteps = SIMPLE_STEPS.length;
   const screenHasTopDemoNotice =
-    step === 'health' || step === 'offer' || step === 'repayment';
+    step === 'consent' ||
+    step === 'health' ||
+    step === 'offer' ||
+    step === 'review' ||
+    step === 'repayment';
 
   return (
     <SimpleLayout
       currentStep={stepNumber}
-      stepLabel={t(lang, 'common.stepOf', { current: stepNumber, total: 5 })}
+      totalSteps={totalSteps}
+      stepLabel={t(lang, 'common.stepOf', { current: stepNumber, total: totalSteps })}
       isSpeaking={speechState.isSpeaking}
       onHome={() => navigateToStep('language')}
       onListenAgain={handleListenAgain}
@@ -463,9 +494,28 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
         />
       )}
 
-      {step === 'shop' && (
+      {step === 'consent' && (
+        <ConsentScreen
+          lang={lang}
+          onAgree={handleNext}
+          onBack={handleBack}
+        />
+      )}
+
+      {step === 'about' && (
+        <AboutShopScreen
+          lang={lang}
+          about={aboutShop}
+          onChange={setAboutShop}
+          onNext={handleNext}
+          onBack={handleBack}
+        />
+      )}
+
+      {step === 'record' && (
         <PickShopScreen
           lang={lang}
+          about={aboutShop}
           selectedShopId={selectedShopId}
           voiceShopRequest={voiceShopRequest}
           onClearVoiceShopRequest={() => setVoiceShopRequest(null)}
@@ -488,7 +538,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
             subtitle={t(lang, 'shop.subtitle')}
             nextLabel={t(lang, 'common.back')}
             backLabel={t(lang, 'common.back')}
-            onNext={() => navigateToStep('shop')}
+            onNext={() => navigateToStep('record')}
           />
         ))}
 
@@ -497,9 +547,8 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
           <LoanOfferScreenSimple
             lang={lang}
             report={flow.reportData}
-            confirmOpen={offerConfirmOpen}
-            onSetConfirmOpen={setOfferConfirmOpen}
-            onLoanApproved={handleLoanApproved}
+            onAcceptOffer={() => navigateToStep('review')}
+            onTryAnotherRecord={() => navigateToStep('record')}
             onBack={handleBack}
           />
         ) : (
@@ -508,7 +557,26 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
             subtitle={t(lang, 'shop.subtitle')}
             nextLabel={t(lang, 'common.back')}
             backLabel={t(lang, 'common.back')}
-            onNext={() => navigateToStep('shop')}
+            onNext={() => navigateToStep('record')}
+          />
+        ))}
+
+      {step === 'review' &&
+        (flow.reportData && flow.reportData.decision === 'ELIGIBLE' ? (
+          <ReviewOfferScreen
+            lang={lang}
+            report={flow.reportData}
+            onLoanApproved={handleLoanApproved}
+            onNotEligible={() => navigateToStep('offer')}
+            onBack={handleBack}
+          />
+        ) : (
+          <PlaceholderScreen
+            title={t(lang, 'offer.title')}
+            subtitle={t(lang, 'offer.notYetBody')}
+            nextLabel={t(lang, 'common.back')}
+            backLabel={t(lang, 'common.back')}
+            onNext={() => navigateToStep(flow.reportData ? 'offer' : 'record')}
           />
         ))}
 
@@ -527,7 +595,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
             subtitle={t(lang, 'offer.loanYouCanGet')}
             nextLabel={t(lang, 'common.back')}
             backLabel={t(lang, 'common.back')}
-            onNext={() => navigateToStep(flow.reportData ? 'offer' : 'shop')}
+            onNext={() => navigateToStep(flow.reportData ? 'offer' : 'record')}
           />
         ))}
     </SimpleLayout>

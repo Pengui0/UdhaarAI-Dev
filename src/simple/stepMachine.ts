@@ -48,6 +48,7 @@ export function isSimpleStepId(value: string): value is SimpleStepId {
 export function parseStepFromHash(hash: string): SimpleStepId | null {
   const cleaned = hash.replace(/^#/, '').trim().toLowerCase();
   if (!cleaned) return null;
+  if (cleaned === 'shop') return 'record';
   return isSimpleStepId(cleaned) ? cleaned : null;
 }
 
