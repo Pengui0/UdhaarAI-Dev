@@ -23,6 +23,7 @@ import {
   estimateProjectedRepaymentMonths,
   projectedSkimsCoverRepayment,
 } from './loanMath';
+import { computeLast30DaysRepaymentLedger } from './server/repayment/ledgerEngine';
 import { PollyTtsError, PollyTtsService } from './server/tts/pollyService';
 import { computeEligibility } from './server/underwriting/eligibility';
 import {
@@ -41,6 +42,9 @@ import {
   parseStatementImageBodySchema,
   parseStatementBodySchema,
   recalculateStatementBodySchema,
+  repaymentCloseBodySchema,
+  repaymentExtraBodySchema,
+  repaymentPreviewBodySchema,
   repaymentSkimBodySchema,
   speakBodySchema,
   underwriteBodySchema,
@@ -180,6 +184,7 @@ export async function createServerApp() {
   const dataRepo = createDataStoreRepository({ supabaseAdmin });
   const llmProvider: LlmProvider = createLlmProvider();
   const pollyService = new PollyTtsService();
+  const latestSessionTransactions = new Map<string, ParsedTxn[]>();
 
   function logConsentMetadata(
     reqId: unknown,
@@ -205,6 +210,7 @@ export async function createServerApp() {
     transactions: ParsedTxn[],
     ttlEpoch?: number
   ) {
+    latestSessionTransactions.set(merchantId || 'demo-merchant', transactions.slice(0, 5000));
     if (!merchantId) return null;
     if (dataRepo.mode === 'memory') return null;
 
@@ -605,6 +611,8 @@ export async function createServerApp() {
         lowBalanceDays: analytics.lowBalanceDays,
         eligible: eligibility.decision === 'ELIGIBLE',
       });
+      const { merchantId } = await resolveMerchantContext(req, res, dataRepo.mode);
+      latestSessionTransactions.set(merchantId || 'demo-merchant', transactions.slice(0, 5000));
 
       return res.json({
         success: true,
@@ -697,6 +705,8 @@ export async function createServerApp() {
         authedId || (dataRepo.mode === 'dynamodb' && validAnonSid ? `anon_${validAnonSid}` : 'demo-merchant');
 
       const deletedCount = await dataRepo.deleteMerchantData(targetMerchantId);
+      latestSessionTransactions.delete(targetMerchantId);
+      latestSessionTransactions.delete('demo-merchant');
 
       const isHttps = req.secure || req.get('x-forwarded-proto') === 'https';
       res.setHeader(
@@ -1167,120 +1177,233 @@ export async function createServerApp() {
     }
   });
 
+  async function applyRepaymentTransaction(
+    req: Request,
+    res: Response,
+    params: {
+      loanId?: string;
+      dbLoanId?: string | null;
+      incomingAmount: number;
+      customerName: string;
+      customerVpa: string;
+      skimRatePercent: number;
+      repaymentType: 'AUTO_SKIM' | 'DIRECT_REPAYMENT';
+      closeFullBalance?: boolean;
+    }
+  ) {
+    const { merchantId, ttlEpoch } = await resolveMerchantContext(req, res, dataRepo.mode);
+    if (dataRepo.mode === 'supabase' && !merchantId) {
+      return sendApiError(res, 401, 'UNAUTHORIZED', 'Sign in is required to record a repayment.');
+    }
+
+    const targetLoanId = params.dbLoanId || params.loanId;
+    if (!targetLoanId) {
+      return sendApiError(res, 404, 'LOAN_NOT_FOUND', 'Active loan was not found.');
+    }
+
+    const effectiveMerchantId = merchantId || 'demo-merchant';
+    const loanRow = await dataRepo.getLoanById(effectiveMerchantId, targetLoanId);
+    if (!loanRow) {
+      return sendApiError(res, 404, 'LOAN_NOT_FOUND', 'Active loan was not found.');
+    }
+
+    if (loanRow.status === 'CLOSED' || Number(loanRow.outstanding_balance) <= 0) {
+      return sendApiError(res, 400, 'LOAN_SETTLED', 'Loan is already settled.');
+    }
+
+    const remainingPayoff = Math.max(
+      0,
+      Math.round(
+        Math.min(
+          Number(loanRow.outstanding_balance),
+          Number(loanRow.total_repayable) - Number(loanRow.amount_repaid)
+        ) * 100
+      ) / 100
+    );
+
+    const isDirectRepayment = params.closeFullBalance || params.repaymentType === 'DIRECT_REPAYMENT';
+    const receivedAmount = params.closeFullBalance
+      ? remainingPayoff
+      : Math.round(params.incomingAmount * 100) / 100;
+    const appliedSkimRate = isDirectRepayment ? 100 : params.skimRatePercent;
+    const requestedSkim = Math.round(receivedAmount * (appliedSkimRate / 100) * 100) / 100;
+    const skimAmount = params.closeFullBalance
+      ? remainingPayoff
+      : Math.round(Math.min(requestedSkim, remainingPayoff) * 100) / 100;
+    const netMerchantSettled = Math.max(0, Math.round((receivedAmount - skimAmount) * 100) / 100);
+
+    const newAmountRepaid = Math.min(
+      Number(loanRow.total_repayable),
+      Math.round((Number(loanRow.amount_repaid) + skimAmount) * 100) / 100
+    );
+    const newOutstanding = Math.max(
+      0,
+      Math.round((Number(loanRow.total_repayable) - newAmountRepaid) * 100) / 100
+    );
+    const nextStatus: 'ACTIVE' | 'CLOSED' = newOutstanding <= 0 ? 'CLOSED' : 'ACTIVE';
+
+    await dataRepo.updateLoanBalance(effectiveMerchantId, loanRow.id, {
+      amount_repaid: newAmountRepaid,
+      outstanding_balance: newOutstanding,
+      status: nextStatus,
+    });
+
+    const savedEvent = await dataRepo.addSkimEvent(
+      effectiveMerchantId,
+      loanRow.id,
+      {
+        customer_name: params.customerName,
+        customer_vpa: params.customerVpa,
+        payment_amount: receivedAmount,
+        skim_amount: skimAmount,
+        net_settlement: netMerchantSettled,
+        skim_percentage: appliedSkimRate,
+        loan_balance_after: newOutstanding,
+        repayment_type: isDirectRepayment ? 'DIRECT_REPAYMENT' : 'AUTO_SKIM',
+      },
+      ttlEpoch
+    );
+
+    const skimEvent = {
+      id: savedEvent.id,
+      timestamp: new Date(savedEvent.created_at).toLocaleString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+      customerName: savedEvent.customer_name,
+      customerVpa: savedEvent.customer_vpa,
+      paymentAmount: Number(savedEvent.payment_amount),
+      skimAmount: Number(savedEvent.skim_amount),
+      netSettlement: Number(savedEvent.net_settlement),
+      skimPercentage: Number(savedEvent.skim_percentage),
+      loanBalanceAfter: Number(savedEvent.loan_balance_after),
+      repaymentType: savedEvent.repayment_type || (isDirectRepayment ? 'DIRECT_REPAYMENT' : 'AUTO_SKIM'),
+    };
+
+    return res.json({
+      success: true,
+      event: params.closeFullBalance ? 'LOAN_CLOSED_EARLY' : 'INCOMING_UPI_SKIM_SETTLED',
+      timestamp: new Date().toISOString(),
+      split: {
+        incomingCustomerPayment: receivedAmount,
+        autoSkimDeduction: skimAmount,
+        netMerchantBankSettled: netMerchantSettled,
+        skimRatePercent: appliedSkimRate,
+        loanBalanceAfter: newOutstanding,
+      },
+      skimEvent,
+      loan: {
+        amountRepaid: newAmountRepaid,
+        outstandingBalance: newOutstanding,
+        status: nextStatus === 'CLOSED' ? 'SETTLED' : 'ACTIVE',
+      },
+    });
+  }
+
   // 5. PAYMENT GATEWAY REPAYMENT AUTO-SKIM WEBHOOK
   app.post('/api/repayment/skim', async (req, res, next) => {
     try {
       const body = validateBody(repaymentSkimBodySchema, req, res);
       if (!body) return;
+      await applyRepaymentTransaction(req, res, body);
+    } catch (err: unknown) {
+      next(err);
+    }
+  });
 
-      const {
-        loanId,
-        dbLoanId,
-        incomingAmount,
-        customerName,
-        customerVpa,
-        skimRatePercent,
-        repaymentType,
-      } = body;
+  // 5B. EXTRA DIRECT LOAN REPAYMENT
+  app.post('/api/repayment/extra', async (req, res, next) => {
+    try {
+      const body = validateBody(repaymentExtraBodySchema, req, res);
+      if (!body) return;
+      await applyRepaymentTransaction(req, res, {
+        loanId: body.loanId,
+        dbLoanId: body.dbLoanId,
+        incomingAmount: body.amount,
+        customerName: 'Extra loan payment',
+        customerVpa: 'direct@udhaarai',
+        skimRatePercent: 100,
+        repaymentType: 'DIRECT_REPAYMENT',
+      });
+    } catch (err: unknown) {
+      next(err);
+    }
+  });
 
-      const { merchantId, ttlEpoch } = await resolveMerchantContext(req, res, dataRepo.mode);
+  // 5C. CLOSE LOAN EARLY
+  app.post('/api/repayment/close', async (req, res, next) => {
+    try {
+      const body = validateBody(repaymentCloseBodySchema, req, res);
+      if (!body) return;
+      await applyRepaymentTransaction(req, res, {
+        loanId: body.loanId,
+        dbLoanId: body.dbLoanId,
+        incomingAmount: 0,
+        customerName: 'Early loan closure',
+        customerVpa: 'closure@udhaarai',
+        skimRatePercent: 100,
+        repaymentType: 'DIRECT_REPAYMENT',
+        closeFullBalance: true,
+      });
+    } catch (err: unknown) {
+      next(err);
+    }
+  });
+
+  // 5D. SERVER-COMPUTED LAST-30-DAYS REPAYMENT LEDGER & PROJECTION
+  app.post('/api/repayment/preview', async (req, res, next) => {
+    try {
+      const body = validateBody(repaymentPreviewBodySchema, req, res);
+      if (!body) return;
+
+      const { merchantId } = await resolveMerchantContext(req, res, dataRepo.mode);
       if (dataRepo.mode === 'supabase' && !merchantId) {
-        return sendApiError(res, 401, 'UNAUTHORIZED', 'Sign in is required to record a repayment.');
-      }
-
-      const targetLoanId = dbLoanId || loanId;
-      if (!targetLoanId) {
-        return sendApiError(res, 404, 'LOAN_NOT_FOUND', 'Active loan was not found.');
+        return sendApiError(res, 401, 'UNAUTHORIZED', 'Sign in is required to view repayment schedule.');
       }
 
       const effectiveMerchantId = merchantId || 'demo-merchant';
-      const loanRow = await dataRepo.getLoanById(effectiveMerchantId, targetLoanId);
-      if (!loanRow) {
-        return sendApiError(res, 404, 'LOAN_NOT_FOUND', 'Active loan was not found.');
+      const targetLoanId = body.dbLoanId || body.loanId;
+      const loanRow = targetLoanId ? await dataRepo.getLoanById(effectiveMerchantId, targetLoanId) : null;
+
+      let sourceTransactions: Array<{
+        id?: string;
+        date: string;
+        direction: string;
+        amount: number;
+        counterparty?: string;
+        memo?: string;
+      }> = [];
+
+      const cached = latestSessionTransactions.get(effectiveMerchantId);
+      if (cached && cached.length > 0) {
+        sourceTransactions = cached;
+      } else if (Array.isArray(body.transactions)) {
+        sourceTransactions = body.transactions;
       }
 
-      if (loanRow.status === 'CLOSED' || Number(loanRow.outstanding_balance) <= 0) {
-        return sendApiError(res, 400, 'LOAN_SETTLED', 'Loan is already settled.');
-      }
+      const totalRepayable = loanRow
+        ? Number(loanRow.total_repayable)
+        : Number(body.totalRepayable ?? 0);
+      const outstandingBalance = loanRow
+        ? Number(loanRow.outstanding_balance)
+        : Number(body.outstandingBalance ?? totalRepayable);
+      const skimPercentage = loanRow
+        ? Number(loanRow.skim_percentage)
+        : Number(body.skimPercentage ?? 0);
+      const createdAt = loanRow ? loanRow.created_at : body.createdAt;
 
-      const receivedAmount = Math.round(incomingAmount * 100) / 100;
-      const isDirectRepayment = repaymentType === 'DIRECT_REPAYMENT';
-      const appliedSkimRate = isDirectRepayment ? 100 : skimRatePercent;
-      const requestedSkim = Math.round(receivedAmount * (appliedSkimRate / 100) * 100) / 100;
-      const remainingPayoff = Math.max(
-        0,
-        Math.min(
-          Number(loanRow.outstanding_balance),
-          Number(loanRow.total_repayable) - Number(loanRow.amount_repaid)
-        )
-      );
-      const skimAmount = Math.round(Math.min(requestedSkim, remainingPayoff) * 100) / 100;
-      const netMerchantSettled = Math.round((receivedAmount - skimAmount) * 100) / 100;
-
-      const newAmountRepaid = Math.min(
-        Number(loanRow.total_repayable),
-        Math.round((Number(loanRow.amount_repaid) + skimAmount) * 100) / 100
-      );
-      const newOutstanding = Math.max(0, Math.round((Number(loanRow.total_repayable) - newAmountRepaid) * 100) / 100);
-      const nextStatus: 'ACTIVE' | 'CLOSED' = newOutstanding <= 0 ? 'CLOSED' : 'ACTIVE';
-
-      await dataRepo.updateLoanBalance(effectiveMerchantId, loanRow.id, {
-        amount_repaid: newAmountRepaid,
-        outstanding_balance: newOutstanding,
-        status: nextStatus,
+      const ledger = computeLast30DaysRepaymentLedger(sourceTransactions, {
+        startingBalance: outstandingBalance,
+        outstandingBalance,
+        skimPercentage,
+        createdAt,
       });
-
-      const savedEvent = await dataRepo.addSkimEvent(
-        effectiveMerchantId,
-        loanRow.id,
-        {
-          customer_name: customerName,
-          customer_vpa: customerVpa,
-          payment_amount: receivedAmount,
-          skim_amount: skimAmount,
-          net_settlement: netMerchantSettled,
-          skim_percentage: appliedSkimRate,
-          loan_balance_after: newOutstanding,
-          repayment_type: isDirectRepayment ? 'DIRECT_REPAYMENT' : 'AUTO_SKIM',
-        },
-        ttlEpoch
-      );
-
-      const skimEvent = {
-        id: savedEvent.id,
-        timestamp: new Date(savedEvent.created_at).toLocaleString('en-IN', {
-          day: 'numeric',
-          month: 'short',
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
-        customerName: savedEvent.customer_name,
-        customerVpa: savedEvent.customer_vpa,
-        paymentAmount: Number(savedEvent.payment_amount),
-        skimAmount: Number(savedEvent.skim_amount),
-        netSettlement: Number(savedEvent.net_settlement),
-        skimPercentage: Number(savedEvent.skim_percentage),
-        loanBalanceAfter: Number(savedEvent.loan_balance_after),
-        repaymentType: savedEvent.repayment_type || (isDirectRepayment ? 'DIRECT_REPAYMENT' : 'AUTO_SKIM'),
-      };
 
       res.json({
         success: true,
-        event: 'INCOMING_UPI_SKIM_SETTLED',
-        timestamp: new Date().toISOString(),
-        split: {
-          incomingCustomerPayment: receivedAmount,
-          autoSkimDeduction: skimAmount,
-          netMerchantBankSettled: netMerchantSettled,
-          skimRatePercent: appliedSkimRate,
-          loanBalanceAfter: newOutstanding,
-        },
-        skimEvent,
-        loan: {
-          amountRepaid: newAmountRepaid,
-          outstandingBalance: newOutstanding,
-          status: nextStatus === 'CLOSED' ? 'SETTLED' : 'ACTIVE',
-        },
+        ...ledger,
       });
     } catch (err: unknown) {
       next(err);

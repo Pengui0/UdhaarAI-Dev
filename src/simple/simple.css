@@ -152,3 +152,20 @@
     transform: none !important;
   }
 }
+
+@media print {
+  .simple-root header,
+  .simple-root nav,
+  .simple-root .no-print,
+  .simple-root [data-simple-bottom-bar="true"] {
+    display: none !important;
+  }
+  .simple-root {
+    background: #FFFFFF !important;
+  }
+  .simple-print-sheet {
+    box-shadow: none !important;
+    border: 1px solid #D5DCEB !important;
+    margin-top: 0 !important;
+  }
+}

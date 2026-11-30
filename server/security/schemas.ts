@@ -97,6 +97,39 @@ export const repaymentSkimBodySchema = z.object({
   repaymentType: z.enum(['AUTO_SKIM', 'DIRECT_REPAYMENT']).default('AUTO_SKIM'),
 });
 
+export const repaymentExtraBodySchema = z.object({
+  loanId: z.string().trim().min(1).max(64).optional(),
+  dbLoanId: z.string().trim().min(1).max(64).nullable().optional(),
+  amount: z.coerce.number().finite().gt(0).max(100_000_000),
+});
+
+export const repaymentCloseBodySchema = z.object({
+  loanId: z.string().trim().min(1).max(64).optional(),
+  dbLoanId: z.string().trim().min(1).max(64).nullable().optional(),
+});
+
+export const repaymentPreviewBodySchema = z.object({
+  loanId: z.string().trim().min(1).max(64).optional(),
+  dbLoanId: z.string().trim().min(1).max(64).nullable().optional(),
+  totalRepayable: z.coerce.number().finite().gt(0).max(100_000_000).optional(),
+  outstandingBalance: z.coerce.number().finite().min(0).max(100_000_000).optional(),
+  skimPercentage: z.coerce.number().finite().min(0).max(100).optional(),
+  createdAt: z.string().trim().max(64).optional(),
+  transactions: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(120).optional(),
+        date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/),
+        direction: z.enum(['CREDIT', 'DEBIT']),
+        amount: z.coerce.number().finite().gt(0).max(1_000_000_000),
+        counterparty: z.string().max(120).optional(),
+        memo: z.string().max(500).optional(),
+      })
+    )
+    .max(5000)
+    .optional(),
+});
+
 export const speakBodySchema = z.object({
   text: z.string().trim().min(1, 'text is required.').max(1500, 'text must be at most 1500 characters.'),
   language: z.enum(['en', 'hi', 'ta', 'bn', 'mr']),

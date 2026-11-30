@@ -38,6 +38,7 @@ export const RepaymentDashboard: React.FC<RepaymentDashboardProps> = ({
   const [lastSkimEvent, setLastSkimEvent] = useState<SkimEvent | null>(null);
   const [soundboxAudioEnabled, setSoundboxAudioEnabled] = useState(true);
   const [isLiveStreamRunning, setIsLiveStreamRunning] = useState(false);
+  const [showDeveloperTools, setShowDeveloperTools] = useState(false);
 
   const liveStreamIntervalRef = useRef<any>(null);
   const inFlightRef = useRef(false);
@@ -211,9 +212,9 @@ export const RepaymentDashboard: React.FC<RepaymentDashboardProps> = ({
         </div>
       </motion.div>
 
-      {/* 2. INTERACTIVE UPI PAYMENT & SOUNDBOX SIMULATOR */}
+      {/* 2. DEVELOPER TOOLS (OFF BY DEFAULT) */}
       <motion.div
-        id="qr-skim-simulator-card"
+        id="developer-tools-simulator"
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1, duration: 0.35 }}
@@ -221,33 +222,63 @@ export const RepaymentDashboard: React.FC<RepaymentDashboardProps> = ({
           darkMode ? 'glass-card' : 'glass-card-light'
         }`}
       >
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center justify-between gap-3">
           <div>
             <h3 className="text-[14px] sm:text-[15px] font-bold text-white dark:text-white text-slate-900 flex items-center gap-2">
-              <span>UPI QR & Soundbox Simulator</span>
+              <span>Developer tools</span>
               <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#4C8BFF]/20 text-[#4C8BFF] border border-[#4C8BFF]/30">
-                Live Engine
+                Sale simulator
               </span>
             </h3>
             <p className="text-[11px] sm:text-[12px] text-white/50 dark:text-white/50 text-slate-500">
-              {paymentMode === 'DIRECT_REPAYMENT'
-                ? 'Make a direct loan repayment — the full amount reduces the outstanding balance.'
-                : `Record a customer QR sale — ${activeLoan.skimPercentage}% is applied to the loan and the rest settles to the merchant.`}
+              Test incoming QR auto-skim and soundbox events manually. Off by default.
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setShowDeveloperTools((prev) => {
+                if (prev) setIsLiveStreamRunning(false);
+                return !prev;
+              });
+            }}
+            aria-expanded={showDeveloperTools}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+              showDeveloperTools
+                ? 'bg-[#23D18B]/20 text-[#23D18B] border-[#23D18B]/30'
+                : 'bg-white/10 dark:bg-white/10 bg-black/5 text-white/80 dark:text-white/80 text-slate-700 border-white/15'
+            }`}
+          >
+            {showDeveloperTools ? 'Hide tools' : 'Enable tools'}
+          </button>
+        </div>
 
-          {/* Soundbox Audio Switch & Live Broadcast Stream Toggle */}
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setSoundboxAudioEnabled(!soundboxAudioEnabled)}
-              title={soundboxAudioEnabled ? 'Mute Soundbox Chime' : 'Enable Soundbox Chime'}
-              className={`p-2 rounded-full border transition-all cursor-pointer ${
-                soundboxAudioEnabled
-                  ? 'bg-[#23D18B]/20 text-[#23D18B] border-[#23D18B]/30'
-                  : 'bg-white/10 text-white/50 border-white/15'
-              }`}
-            >
-              {soundboxAudioEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+        {showDeveloperTools && (
+          <div id="qr-skim-simulator-card" className="mt-4 pt-4 border-t border-white/10 dark:border-white/10 border-black/5">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h4 className="text-[13px] font-bold text-white dark:text-white text-slate-900">
+                  UPI QR & Soundbox Simulator
+                </h4>
+                <p className="text-[11px] sm:text-[12px] text-white/50 dark:text-white/50 text-slate-500">
+                  {paymentMode === 'DIRECT_REPAYMENT'
+                    ? 'Make a direct loan repayment — the full amount reduces the outstanding balance.'
+                    : `Record a customer QR sale — ${activeLoan.skimPercentage}% is applied to the loan and the rest settles to the merchant.`}
+                </p>
+              </div>
+
+              {/* Soundbox Audio Switch & Live Broadcast Stream Toggle */}
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setSoundboxAudioEnabled(!soundboxAudioEnabled)}
+                  title={soundboxAudioEnabled ? 'Mute Soundbox Chime' : 'Enable Soundbox Chime'}
+                  className={`p-2 rounded-full border transition-all cursor-pointer ${
+                    soundboxAudioEnabled
+                      ? 'bg-[#23D18B]/20 text-[#23D18B] border-[#23D18B]/30'
+                      : 'bg-white/10 text-white/50 border-white/15'
+                  }`}
+                >
+                  {soundboxAudioEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
             </button>
 
             <button
@@ -406,10 +437,12 @@ export const RepaymentDashboard: React.FC<RepaymentDashboardProps> = ({
                 <div className="text-white/50 text-[10px]">
                   Rem: ₹{lastSkimEvent.loanBalanceAfter.toLocaleString('en-IN')}
                 </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+          </div>
+        )}
       </motion.div>
 
       {/* 3. AUTO-SKIM SETTLEMENT LEDGER */}

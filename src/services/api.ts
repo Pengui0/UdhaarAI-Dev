@@ -663,6 +663,130 @@ export const apiService = {
     };
   },
 
+  async previewRepaymentLedger(params: {
+    loanId?: string;
+    dbLoanId?: string | null;
+    totalRepayable?: number;
+    outstandingBalance?: number;
+    skimPercentage?: number;
+    createdAt?: string;
+    transactions?: Array<{
+      id?: string;
+      date: string;
+      direction: 'CREDIT' | 'DEBIT';
+      amount: number;
+      counterparty?: string;
+      memo?: string;
+    }>;
+  }): Promise<{
+    windowStart: string | null;
+    windowEnd: string | null;
+    totalCreditsInWindow: number;
+    totalShareInWindow: number;
+    rows: Array<{
+      id: string;
+      date: string;
+      counterparty: string;
+      saleAmount: number;
+      shareTaken: number;
+      balanceAfter: number;
+    }>;
+    projection: {
+      averageDailyCredits: number;
+      expectedMonthlyShare: number;
+      expectedMonths: number | null;
+      bestCaseMonths: number | null;
+      slowCaseMonths: number | null;
+    };
+    nextReviewDate: string;
+  }> {
+    const res = await fetchWithTimeout('/api/repayment/preview', {
+      method: 'POST',
+      headers: await authHeaders(),
+      body: JSON.stringify(params),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success) {
+      throw new ApiServiceError(
+        extractApiError(json, 'Could not load repayment ledger.'),
+        json?.error?.code
+      );
+    }
+    return {
+      windowStart: json.windowStart ?? null,
+      windowEnd: json.windowEnd ?? null,
+      totalCreditsInWindow: Number(json.totalCreditsInWindow) || 0,
+      totalShareInWindow: Number(json.totalShareInWindow) || 0,
+      rows: Array.isArray(json.rows) ? json.rows : [],
+      projection: json.projection || {
+        averageDailyCredits: 0,
+        expectedMonthlyShare: 0,
+        expectedMonths: null,
+        bestCaseMonths: null,
+        slowCaseMonths: null,
+      },
+      nextReviewDate: String(json.nextReviewDate || ''),
+    };
+  },
+
+  async makeExtraRepayment(
+    loanId: string,
+    amount: number,
+    dbLoanId?: string | null
+  ): Promise<SkimPaymentResult> {
+    const res = await fetchWithTimeout('/api/repayment/extra', {
+      method: 'POST',
+      headers: await authHeaders(),
+      body: JSON.stringify({
+        loanId,
+        dbLoanId: dbLoanId ?? undefined,
+        amount,
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.skimEvent || !json.loan) {
+      if (json?.error?.code === 'LOAN_NOT_FOUND' && dbLoanId == null) {
+        throw new ApiServiceError(
+          'This session loan was cleared when the in-memory server restarted. Start a new loan to continue.',
+          'DEMO_LOAN_EXPIRED'
+        );
+      }
+      throw new ApiServiceError(
+        extractApiError(json, 'Extra repayment could not be recorded.'),
+        json?.error?.code
+      );
+    }
+    return json as SkimPaymentResult;
+  },
+
+  async closeLoanEarly(
+    loanId: string,
+    dbLoanId?: string | null
+  ): Promise<SkimPaymentResult> {
+    const res = await fetchWithTimeout('/api/repayment/close', {
+      method: 'POST',
+      headers: await authHeaders(),
+      body: JSON.stringify({
+        loanId,
+        dbLoanId: dbLoanId ?? undefined,
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.skimEvent || !json.loan) {
+      if (json?.error?.code === 'LOAN_NOT_FOUND' && dbLoanId == null) {
+        throw new ApiServiceError(
+          'This session loan was cleared when the in-memory server restarted. Start a new loan to continue.',
+          'DEMO_LOAN_EXPIRED'
+        );
+      }
+      throw new ApiServiceError(
+        extractApiError(json, 'Loan closure could not be completed.'),
+        json?.error?.code
+      );
+    }
+    return json as SkimPaymentResult;
+  },
+
   async synthesizeSpeech(text: string, language: LanguageCode): Promise<Blob> {
     const res = await fetchWithTimeout('/api/speak', {
       method: 'POST',

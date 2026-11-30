@@ -7,9 +7,11 @@ import {
   CheckCircle2,
   Clock,
   Coins,
+  Download,
   FileUp,
   IndianRupee,
   Percent,
+  Printer,
   Scale,
   UserCheck,
   Users,
@@ -32,6 +34,7 @@ import { ErrorCard } from '../components/ErrorCard';
 import { RupeeAmount } from '../components/RupeeAmount';
 import { ScreenHeroBand } from '../components/ScreenHeroBand';
 import { SpeakButton } from '../components/SpeakButton';
+import { buildLoanSummaryHtml, downloadPrintableHtml } from '../utils/printableHtml';
 
 export interface ReviewOfferScreenProps {
   lang: LanguageCode;
@@ -259,8 +262,39 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
     onBack();
   };
 
-  // Success state: 'Loan plan saved'
+  // Success state: 'Loan started'
   if (recordedLoan) {
+    const handleDownloadLoanSummary = () => {
+      const html = buildLoanSummaryHtml({
+        refNumber: recordedLoan.id,
+        disbursedDate: recordedLoan.disbursedDate,
+        merchantName: recordedLoan.merchantName,
+        shopName: recordedLoan.shopName,
+        lenderName: recordedLoan.lenderName,
+        principalAmount: recordedLoan.principalAmount,
+        tenureMonths: recordedLoan.tenureMonths,
+        monthlyCost: totals.monthlyCost,
+        totalRepayable: recordedLoan.totalRepayable,
+        skimPercentage: recordedLoan.skimPercentage,
+        labels: {
+          title: t(lang, 'review.recordedTitle'),
+          refLabel: t(lang, 'review.refNumberLabel'),
+          dateLabel: t(lang, 'review.dateLabel'),
+          shopLabel: t(lang, 'shop.title'),
+          lenderLabel: t(lang, 'review.lenderLine'),
+          amountLabel: t(lang, 'offer.breakdownAmount'),
+          monthsLabel: t(lang, 'offer.tenureLabel'),
+          monthlyCostLabel: t(lang, 'offer.breakdownMonthlyCost', {
+            rate: recordedLoan.interestRateMonthly,
+          }),
+          totalLabel: t(lang, 'offer.breakdownTotalRepay'),
+          shareLabel: t(lang, 'offer.breakdownSkim'),
+          printBtn: t(lang, 'review.printSummary'),
+        },
+      });
+      downloadPrintableHtml(`loan-summary-${recordedLoan.id}.html`, html);
+    };
+
     return (
       <section className="flex flex-1 flex-col gap-4">
         <ScreenHeroBand
@@ -271,33 +305,103 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
 
         <div
           role="status"
-          className="simple-card relative z-10 -mt-6 flex flex-col items-center gap-4 border-[var(--simple-success)] text-center"
+          className="simple-card simple-print-sheet relative z-10 -mt-6 flex flex-col items-center gap-4 border-[var(--simple-success)] text-center"
         >
           <span
             aria-hidden="true"
-            className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--simple-green-bg)] text-[var(--simple-success)]"
+            className="no-print flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--simple-green-bg)] text-[var(--simple-success)]"
           >
             <CheckCircle2 className="h-6 w-6" strokeWidth={2} />
           </span>
           <RupeeAmount amount={recordedLoan.principalAmount} size="xl" />
-          <p className="text-[17px] font-semibold text-[var(--simple-ink)]">
-            {t(lang, 'review.recordedBody')}
-          </p>
-          <SpeakButton
-            label={t(lang, 'review.readAgain')}
-            spokenLabel={`${t(lang, 'review.recordedTitle')}. ${t(
-              lang,
-              'review.recordedBody'
-            )}`}
-            onClick={() => {
-              simpleSpeech.unlock();
-              void simpleSpeech.speak(
-                `${t(lang, 'review.recordedTitle')}. ${t(lang, 'review.recordedBody')}`,
-                lang
-              );
-            }}
-            className="w-full"
-          />
+          <dl className="grid w-full grid-cols-2 gap-2 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3.5 py-2.5 text-left text-[15px]">
+            <div>
+              <dt className="text-[13px] font-semibold text-[var(--simple-ink-muted)]">
+                {t(lang, 'review.refNumberLabel')}
+              </dt>
+              <dd className="simple-amount font-bold text-[var(--simple-ink)]" data-testid="loan-ref-number">
+                {recordedLoan.id}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[13px] font-semibold text-[var(--simple-ink-muted)]">
+                {t(lang, 'review.dateLabel')}
+              </dt>
+              <dd className="font-bold text-[var(--simple-ink)]" data-testid="loan-start-date">
+                {recordedLoan.disbursedDate}
+              </dd>
+            </div>
+          </dl>
+
+          <dl className="w-full divide-y divide-[var(--simple-border)] border-t border-[var(--simple-border)] pt-2 text-left text-[15px]">
+            <div className="flex items-center justify-between py-2">
+              <dt className="font-semibold text-[var(--simple-ink-muted)]">
+                {t(lang, 'offer.tenureLabel')}
+              </dt>
+              <dd className="simple-amount font-bold text-[var(--simple-ink)]">
+                {recordedLoan.tenureMonths} mo
+              </dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="font-semibold text-[var(--simple-ink-muted)]">
+                {t(lang, 'offer.breakdownTotalRepay')}
+              </dt>
+              <dd className="simple-amount font-bold text-[var(--simple-ink)]">
+                {formatSimpleRupees(recordedLoan.totalRepayable)}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <dt className="font-semibold text-[var(--simple-ink-muted)]">
+                {t(lang, 'offer.breakdownSkim')}
+              </dt>
+              <dd className="simple-amount font-bold text-[var(--simple-ink)]">
+                {Math.round(recordedLoan.skimPercentage * 10) / 10}%
+              </dd>
+            </div>
+          </dl>
+
+          <div className="no-print grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={handleDownloadLoanSummary}
+              data-spoken-label={t(lang, 'review.downloadSummary')}
+              className="simple-tap-target simple-btn-press inline-flex min-h-[56px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[var(--simple-brand)] bg-[var(--simple-surface)] px-4 py-3 text-[16px] font-bold text-[var(--simple-brand-dark)] hover:bg-[var(--simple-surface-alt)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
+            >
+              <Download aria-hidden="true" className="h-5 w-5 shrink-0" />
+              <span>{t(lang, 'review.downloadSummary')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== 'undefined' && typeof window.print === 'function') {
+                  window.print();
+                }
+              }}
+              data-spoken-label={t(lang, 'review.printSummary')}
+              className="simple-tap-target simple-btn-press inline-flex min-h-[56px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[var(--simple-border-strong)] bg-[var(--simple-surface-alt)] px-4 py-3 text-[16px] font-bold text-[var(--simple-ink)] hover:border-[var(--simple-brand)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
+            >
+              <Printer aria-hidden="true" className="h-5 w-5 shrink-0" />
+              <span>{t(lang, 'review.printSummary')}</span>
+            </button>
+          </div>
+
+          <div className="no-print w-full">
+            <SpeakButton
+              label={t(lang, 'review.readAgain')}
+              spokenLabel={`${t(lang, 'review.recordedTitle')}. ${t(
+                lang,
+                'review.refNumberLabel'
+              )} ${recordedLoan.id}. ${t(lang, 'review.recordedBody')}`}
+              onClick={() => {
+                simpleSpeech.unlock();
+                void simpleSpeech.speak(
+                  `${t(lang, 'review.recordedTitle')}. ${t(lang, 'review.recordedBody')}`,
+                  lang
+                );
+              }}
+              className="w-full"
+            />
+          </div>
         </div>
 
         <BottomActionBar

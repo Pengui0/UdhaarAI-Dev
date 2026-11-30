@@ -661,6 +661,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
           <RepaymentScreenSimple
             lang={lang}
             activeLoan={flow.activeLoan}
+            reportTransactions={flow.reportData?.transactions}
             onUpdateLoan={(updated) => flow.setActiveLoan(updated)}
             onRecoverLoan={handleRecoverLoan}
             onBack={handleBack}
