@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Building2,
   Calendar,
@@ -135,16 +135,19 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenSimpleProps> = ({
   const [isUpdating, setIsUpdating] = useState(decision === 'ELIGIBLE');
   const [showFormula, setShowFormula] = useState(false);
   const [showSummarySheet, setShowSummarySheet] = useState(false);
+  const offerRequestIdRef = useRef(0);
 
   const syncWithServer = useCallback(
     async (amt: number, tenure?: number) => {
       if (verifiedDecision !== 'ELIGIBLE' || maxLimit <= 0) return;
+      const requestId = ++offerRequestIdRef.current;
       setIsUpdating(true);
       setVerificationError(false);
       try {
         const res = await apiService.recalculateOffer(
           buildUnderwriteRequestPayload(report, amt, tenure)
         );
+        if (requestId !== offerRequestIdRef.current) return;
         setVerifiedDecision(res.decision);
         if (res.decision !== 'ELIGIBLE') {
           setVerifiedReasons(report.reasons || []);
@@ -173,6 +176,7 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenSimpleProps> = ({
           });
         }
       } catch (err) {
+        if (requestId !== offerRequestIdRef.current) return;
         const details = err instanceof Error && 'details' in err
           ? (err as Error & { details?: { decision?: typeof decision; reasons?: string[]; checks?: typeof report.checks } }).details
           : undefined;
@@ -184,10 +188,19 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenSimpleProps> = ({
           setVerificationError(true);
         }
       } finally {
-        setIsUpdating(false);
+        if (requestId === offerRequestIdRef.current) {
+          setIsUpdating(false);
+        }
       }
     },
     [verifiedDecision, maxLimit, onOfferChanged, report]
+  );
+
+  useEffect(
+    () => () => {
+      offerRequestIdRef.current += 1;
+    },
+    []
   );
 
   useEffect(() => {
@@ -267,11 +280,25 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenSimpleProps> = ({
     );
     const nextTenure = Math.max(minNeededForNext, selectedTenure);
     setSelectedTenure(nextTenure);
+    setServerOffer(null);
+    onOfferChanged?.({
+      amount: next,
+      tenureMonths: nextTenure,
+      interestRateMonthly: effectiveInterestRate,
+      skimRatePercent: effectiveSkimRate,
+    });
     void syncWithServer(next, nextTenure);
   };
 
   const handleTenurePick = (months: number) => {
     setSelectedTenure(months);
+    setServerOffer(null);
+    onOfferChanged?.({
+      amount: selectedAmount,
+      tenureMonths: months,
+      interestRateMonthly: effectiveInterestRate,
+      skimRatePercent: effectiveSkimRate,
+    });
     void syncWithServer(selectedAmount, months);
   };
 

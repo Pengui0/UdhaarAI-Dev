@@ -173,6 +173,10 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
 
   const getSpokenSentenceForStep = useCallback(
     (targetStep: SimpleStepId, activeLang: LanguageCode): string => {
+      if (targetStep === 'record') {
+        return `${t(activeLang, 'shop.title')}. ${t(activeLang, 'help.shop')} ${t(activeLang, 'record.useSample')}. ${t(activeLang, 'record.uploadOwn')}.`;
+      }
+
       if (targetStep === 'health' && flow.reportData) {
         const signal = computeHealthTrafficLight({
           decision: flow.reportData.decision,
@@ -220,14 +224,23 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
             ? `${t(activeLang, 'offer.needsMoreDataTitle')}. ${t(activeLang, 'offer.needsMoreDataBody')}`
             : `${t(activeLang, 'offer.notYetTitle')}. ${t(activeLang, 'offer.notYetBody')}`;
         }
+        const reviewReport = selectedOfferOverride
+          ? {
+              ...flow.reportData,
+              eligibleAmount: selectedOfferOverride.amount,
+              tenureMonths: selectedOfferOverride.tenureMonths,
+              interestRate: selectedOfferOverride.interestRateMonthly,
+              skimRatePercent: selectedOfferOverride.skimRatePercent,
+            }
+          : flow.reportData;
         const totals = computeLoanReviewTotals(
-          flow.reportData.eligibleAmount,
-          flow.reportData.tenureMonths,
-          flow.reportData.interestRate
+          reviewReport.eligibleAmount,
+          reviewReport.tenureMonths,
+          reviewReport.interestRate
         );
         return t(activeLang, 'review.spokenSummary', {
-          amount: formatSimpleRupees(flow.reportData.eligibleAmount),
-          months: flow.reportData.tenureMonths,
+          amount: formatSimpleRupees(reviewReport.eligibleAmount),
+          months: reviewReport.tenureMonths,
           monthly: formatSimpleRupees(totals.monthlyCost),
           total: formatSimpleRupees(totals.totalToRepay),
         });
@@ -247,7 +260,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       const help = t(activeLang, STEP_HELP_KEYS[targetStep]);
       return `${title}. ${help}`;
     },
-    [flow.activeLoan, flow.reportData]
+    [flow.activeLoan, flow.reportData, selectedOfferOverride]
   );
 
   // Speak screen's main sentence on entry once audio has been unlocked
@@ -439,6 +452,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
 
     const syncFromLocation = (stateStep?: unknown) => {
       simpleSpeech.stop();
+      lastSpokenStepRef.current = null;
       setShowHelp(false);
       const fromState =
         typeof stateStep === 'string' ? parseStepFromHash(`#${stateStep}`) : null;
