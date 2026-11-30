@@ -1,4 +1,4 @@
-export const en = {
+﻿export const en = {
   'header.home': 'Home',
   'header.listenAgain': 'Listen again',
   'header.stop': 'Stop',
@@ -230,22 +230,6 @@ export const en = {
   'repay.presetAmount': 'Pay {amount}',
   'repay.spokenSummary': 'Still to pay is {amount}. Tap a button to try a customer payment.',
 
-  'voice.micIdle': 'Speak',
-  'voice.micListening': 'Listening...',
-  'voice.listeningCue': 'I am listening',
-  'voice.heardPrefix': 'Heard: {text}',
-  'voice.notUnderstood': 'I did not hear a command. Press Speak, then say one short command like “next” or “help”.',
-  'voice.permissionDenied': 'Mic is blocked. Use the buttons on screen.',
-  'voice.offline': 'Your browser voice service did not respond. In Brave, try Chrome or Edge and allow microphone access for this site. Then press Speak again. You can keep using the screen buttons.',
-  'voice.vocab.next': 'next,continue,ahead,forward',
-  'voice.vocab.back': 'back,previous,return',
-  'voice.vocab.repeat': 'repeat,listen,again,speak',
-  'voice.vocab.yes': 'yes,yeah,ok,okay,sure,confirm',
-  'voice.vocab.no': 'no,cancel,stop',
-  'voice.vocab.help': 'help,guide,support',
-  'voice.vocab.tea': 'tea,chai,tea stall',
-  'voice.vocab.vegetable': 'vegetable,veg,sabzi,mandi',
-  'voice.vocab.mobile': 'mobile,phone,repair',
 } as const;
 
 export type SimpleStringKey = keyof typeof en;

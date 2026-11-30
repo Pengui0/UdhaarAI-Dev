@@ -3,7 +3,6 @@ import { AlertCircle, Gauge } from 'lucide-react';
 import './simple.css';
 import { SimpleLayout } from './components/SimpleLayout';
 import { HelpSheet, getHelpSpokenText } from './components/HelpSheet';
-import { VoiceMicButton } from './components/VoiceMicButton';
 import { LanguageScreen } from './screens/LanguageScreen';
 import { ConsentScreen } from './screens/ConsentScreen';
 import { AboutShopScreen } from './screens/AboutShopScreen';
@@ -33,7 +32,6 @@ import { computeHealthTrafficLight } from './healthSignal';
 import { computeLoanReviewTotals } from './reviewHoldController';
 import { hasSeenFirstRunGuide, markFirstRunGuideSeen } from './guideState';
 import { simpleSpeech, type SimpleSpeechState } from './speech';
-import { useVoiceCommands, type VoiceCommandAction } from './useVoiceCommands';
 import { AppFlowState } from '../hooks/useAppFlowState';
 import type { ActiveLoan, CashflowReportData, LanguageCode } from '../types';
 
@@ -68,7 +66,6 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
   flow,
   onSwitchToAdvanced,
 }) => {
-  const [hasConsented, setHasConsented] = useState(false);
   const hasConsentedRef = useRef(false);
   const [step, setStep] = useState<SimpleStepId>(() => {
     if (typeof window === 'undefined') return 'language';
@@ -83,9 +80,6 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
     udyamNumber: '',
   });
   const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
-  const [voiceShopRequest, setVoiceShopRequest] = useState<
-    'tea' | 'vegetable' | 'mobile' | null
-  >(null);
   const [showFirstRunGuide, setShowFirstRunGuide] = useState(false);
   const [speechState, setSpeechState] = useState<SimpleSpeechState>(() =>
     simpleSpeech.getState()
@@ -226,13 +220,11 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
 
   const handleConsentAgree = useCallback(() => {
     hasConsentedRef.current = true;
-    setHasConsented(true);
     navigateToStep('about', true);
   }, [navigateToStep]);
 
   const handleConsentNoThanks = useCallback(() => {
     hasConsentedRef.current = false;
-    setHasConsented(false);
     navigateToStep('language', false);
   }, [navigateToStep]);
 
@@ -330,70 +322,12 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
     navigateToStep('offer');
   }, [flow, navigateToStep]);
 
-  const handleVoiceCommand = useCallback(
-    (action: VoiceCommandAction) => {
-      simpleSpeech.unlock();
-      if (action === 'help') {
-        setShowHelp(true);
-        void simpleSpeech.speak(getHelpSpokenText(lang, step), lang);
-        return;
-      }
-      if (action === 'repeat') {
-        void simpleSpeech.speak(getSpokenSentenceForStep(step, lang), lang);
-        return;
-      }
-      if (action === 'back') {
-        handleBack();
-        return;
-      }
-      if (action === 'no') {
-        setShowHelp(false);
-        if (step === 'review') handleBack();
-        return;
-      }
-      if (step === 'record' && (action === 'tea' || action === 'vegetable' || action === 'mobile')) {
-        setVoiceShopRequest(action);
-        return;
-      }
-      if (step === 'offer' && action === 'yes') {
-        // Voice moves to the review confirmation screen; disbursal still requires an explicit tap.
-        if (flow.reportData?.decision === 'ELIGIBLE') {
-          navigateToStep('review');
-        }
-        return;
-      }
-      if (action === 'next') {
-        if (step === 'consent' && !hasConsentedRef.current) return;
-        if (step === 'record' && (!flow.reportData || flow.reportData.decision === 'NEEDS_MORE_DATA')) return;
-        if (step === 'offer' && flow.reportData?.decision !== 'ELIGIBLE') return;
-        if (step === 'review') return; // Never trigger loan disbursal via voice command
-        handleNext();
-      }
-    },
-    [
-      flow.reportData,
-      getSpokenSentenceForStep,
-      handleBack,
-      handleNext,
-      lang,
-      navigateToStep,
-      step,
-    ]
-  );
-
-  const voice = useVoiceCommands({
-    lang,
-    includeShopNames: step === 'record',
-    onCommand: handleVoiceCommand,
-  });
-
   // Sync browser Back/Forward & Android hardware Back
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
     const syncFromLocation = (stateStep?: unknown) => {
       simpleSpeech.stop();
-      voice.resetFeedback();
       setShowHelp(false);
       const fromState =
         typeof stateStep === 'string' ? parseStepFromHash(`#${stateStep}`) : null;
@@ -421,11 +355,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('hashchange', handleHashChange);
     };
-  }, [voice]);
-
-  useEffect(() => {
-    voice.resetFeedback();
-  }, [step]);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -435,9 +365,8 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
 
   const handleSwitchToAdvanced = useCallback(() => {
     simpleSpeech.stop();
-    voice.stopListening();
     onSwitchToAdvanced();
-  }, [onSwitchToAdvanced, voice]);
+  }, [onSwitchToAdvanced]);
 
   const stepNumber = getStepNumber(step);
   const totalSteps = SIMPLE_STEPS.length;
@@ -503,17 +432,6 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
         )}
       </div>
 
-      {voice.isSupported && (
-        <VoiceMicButton
-          lang={lang}
-          status={voice.status}
-          heardText={voice.heardText}
-          message={voice.message}
-          onStart={voice.startListening}
-          onStop={voice.stopListening}
-        />
-      )}
-
       {showHelp && (
         <HelpSheet
           lang={lang}
@@ -558,8 +476,6 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
           lang={lang}
           about={aboutShop}
           selectedShopId={selectedShopId}
-          voiceShopRequest={voiceShopRequest}
-          onClearVoiceShopRequest={() => setVoiceShopRequest(null)}
           onShopParsed={handleShopParsed}
           onNext={handleNext}
           onBack={handleBack}

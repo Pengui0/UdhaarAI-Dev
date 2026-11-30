@@ -1,4 +1,4 @@
-import type { SimpleStrings } from './en';
+﻿import type { SimpleStrings } from './en';
 
 /**
  * MACHINE-WRITTEN TRANSLATION (Marathi / मराठी).
@@ -236,20 +236,4 @@ export const mr: SimpleStrings = {
   'repay.presetAmount': '{amount} भरा',
   'repay.spokenSummary': 'बाकी {amount} भरायचे आहेत. तपासण्यासाठी बटण दाबा.',
 
-  'voice.micIdle': 'बोला',
-  'voice.micListening': 'ऐकत आहे...',
-  'voice.listeningCue': 'मी ऐकत आहे',
-  'voice.heardPrefix': 'ऐकले: {text}',
-  'voice.notUnderstood': 'आदेश ऐकू आला नाही. Speak दाबा आणि “पुढे” किंवा “मदत” असा एक छोटा आदेश बोला.',
-  'voice.permissionDenied': 'माईक बंद आहे. पडद्यावरील बटण दाबा.',
-  'voice.offline': 'ब्राउझरची आवाज सेवा प्रतिसाद देत नाही. Brave मध्ये या साइटसाठी माइकची परवानगी द्या किंवा Chrome/Edge मध्ये उघडा. मग Speak दाबा. स्क्रीनवरील बटणेही वापरू शकता.',
-  'voice.vocab.next': 'पुढे,पुढचे,चला',
-  'voice.vocab.back': 'मागे,परत,बॅक',
-  'voice.vocab.repeat': 'पुन्हा,ऐका,सांगा',
-  'voice.vocab.yes': 'हो,होय,चालेल,हवे',
-  'voice.vocab.no': 'नाही,नको,थांबा',
-  'voice.vocab.help': 'मदत,हेल्प',
-  'voice.vocab.tea': 'चहा,चहाचे दुकान',
-  'voice.vocab.vegetable': 'भाजी,भाजीपाला,बाजार',
-  'voice.vocab.mobile': 'मोबाईल,फोन,दुरुस्ती',
 };

@@ -331,7 +331,7 @@ export async function createServerApp() {
   });
 
   // 2B. PDF PASSBOOK PARSING (in-memory only, max 10 MB)
-  app.post('/api/parse-pdf-statement', uploadLimiter, async (req, res, next) => {
+  app.post('/api/parse-pdf-statement', uploadLimiter, async (req, res) => {
     let parser: PDFParse | null = null;
     try {
       const body = validateBody(parsePdfStatementBodySchema, req, res);
@@ -867,7 +867,7 @@ export async function createServerApp() {
   });
 
   // 6. LIVE TRANSACTION STREAM SIMULATOR GENERATOR
-  app.get('/api/stream/random-tx', (req, res) => {
+  app.get('/api/stream/random-tx', (_req, res) => {
     const customers = [
       { name: 'Rahul Sharma', vpa: 'rahul@okaxis', amt: 150 },
       { name: 'Pooja Verma', vpa: 'pooja@ybl', amt: 350 },
@@ -911,7 +911,7 @@ export async function createServerApp() {
       path.join(process.cwd(), 'dist');
 
     app.use(express.static(distPath));
-    app.get('*', (req, res) => {
+    app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }

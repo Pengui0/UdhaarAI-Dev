@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -34,8 +34,6 @@ export interface RecordScreenProps {
   lang: LanguageCode;
   about?: SimpleAboutShop;
   selectedShopId: string | null;
-  voiceShopRequest?: 'tea' | 'vegetable' | 'mobile' | null;
-  onClearVoiceShopRequest?: () => void;
   onShopParsed: (report: CashflowReportData, shopId: string) => void;
   onNext: () => void;
   onBack: () => void;
@@ -79,8 +77,6 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
   lang,
   about,
   selectedShopId,
-  voiceShopRequest,
-  onClearVoiceShopRequest,
   onShopParsed,
   onNext,
   onBack,
@@ -146,20 +142,6 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
     },
     [about?.ownerName, about?.shopName, lang, runParse]
   );
-
-  useEffect(() => {
-    if (!voiceShopRequest) return;
-    const map: Record<'tea' | 'vegetable' | 'mobile', ShopPreset['id']> = {
-      tea: 'tea-stall',
-      vegetable: 'vegetable-vendor',
-      mobile: 'mobile-repair',
-    };
-    const preset = SIMPLE_SHOP_PRESETS.find((p) => p.id === map[voiceShopRequest]);
-    onClearVoiceShopRequest?.();
-    if (preset && !isLoading) {
-      handleSelectPreset(preset);
-    }
-  }, [handleSelectPreset, isLoading, onClearVoiceShopRequest, voiceShopRequest]);
 
   const handleUploadFile = async (file: File) => {
     const isText = /\.(csv|txt)$/i.test(file.name);

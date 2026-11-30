@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   UploadCloud,
   CheckCircle2,
@@ -79,7 +79,7 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
   // Custom simulation inputs
   const [customIncome, setCustomIncome] = useState(85000);
   const [customExpenses, setCustomExpenses] = useState(51000);
-  const [customDailyScans, setCustomDailyScans] = useState(48);
+  const customDailyScans = 48;
   const [customShopName, setCustomShopName] = useState('Shiv Shakti General Store');
   const [customMerchantName, setCustomMerchantName] = useState('Suresh Patel');
 

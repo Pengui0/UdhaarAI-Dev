@@ -1,4 +1,4 @@
-import type { SimpleStrings } from './en';
+﻿import type { SimpleStrings } from './en';
 
 /**
  * MACHINE-WRITTEN TRANSLATION (Hindi / हिन्दी).
@@ -236,20 +236,4 @@ export const hi: SimpleStrings = {
   'repay.presetAmount': '{amount} दें',
   'repay.spokenSummary': 'बाकी {amount} देना है। ग्राहक पेमेंट आज़माने के लिए बटन दबाएं।',
 
-  'voice.micIdle': 'बोलें',
-  'voice.micListening': 'सुन रहे हैं...',
-  'voice.listeningCue': 'मैं सुन रहा हूँ',
-  'voice.heardPrefix': 'सुना: {text}',
-  'voice.notUnderstood': 'कोई आदेश सुनाई नहीं दिया। Speak दबाएँ और “आगे” या “मदद” जैसा छोटा आदेश बोलें।',
-  'voice.permissionDenied': 'माइक बंद है। स्क्रीन के बटन दबाएं।',
-  'voice.offline': 'ब्राउज़र की आवाज़ सेवा ने जवाब नहीं दिया। Brave में इस साइट के लिए माइक की अनुमति दें, या Chrome/Edge में खोलें। फिर Speak दबाएँ। स्क्रीन के बटन भी इस्तेमाल कर सकते हैं।',
-  'voice.vocab.next': 'आगे,अगला,चलो,नेक्स्ट',
-  'voice.vocab.back': 'पीछे,वापस,बैक',
-  'voice.vocab.repeat': 'दोहराएं,फिर से,फिर सुनो,बोलो',
-  'voice.vocab.yes': 'हाँ,जी,ठीक,चाहिए,मंज़ूर',
-  'voice.vocab.no': 'नहीं,रुकें,बंद,अभी नहीं',
-  'voice.vocab.help': 'मदद,सहायता,हेल्प',
-  'voice.vocab.tea': 'चाय,चाय दुकान,टी स्टॉल',
-  'voice.vocab.vegetable': 'सब्ज़ी,सब्जी,मंडी',
-  'voice.vocab.mobile': 'मोबाइल,फ़ोन,रिपेयर',
 };

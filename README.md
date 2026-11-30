@@ -19,7 +19,7 @@ The Simple Mode flow guides a merchant through:
 7. Reviewing offer details and explicitly confirming on screen.
 8. Trying simulated QR Auto-Skim repayments.
 
-Voice commands are optional and depend on browser speech recognition. Press **Speak** and say a short command such as "next", "back", "repeat", or "help". On the statement step, you can also say "tea", "vegetable", or "mobile" to choose a demo statement. "Yes" on an eligible offer opens the review screen; approving the demo still requires an on-screen action. The app listens for one command per press and does not upload microphone audio to the UdhaarAI server. The browser's speech service may process audio according to that browser provider's settings. Recognition may require internet and may not work in every browser. If voice fails in Brave, try Chrome or Edge and allow microphone access for the site; screen controls remain available. The app also reads instructions aloud using Amazon Polly for English and Hindi when configured, with browser speech synthesis as a fallback.
+Simple Mode can read instructions aloud using Amazon Polly for English and Hindi when configured, with browser speech synthesis as a fallback. It does not currently support microphone voice commands. The visible buttons and keyboard-accessible controls handle navigation and actions.
 
 ### Advanced Mode
 
@@ -38,7 +38,7 @@ Statement parsing produces transaction and cashflow analytics. The server evalua
 | Low-balance days | At most 8 per month | `NOT_YET` |
 | Top-customer concentration | At most 60% | `NOT_YET` |
 
-Insufficient-data results take priority if both data and financial checks fail. The API returns the decision, reason codes, and individual checks. The offer screen explains the result. The disbursement endpoint runs eligibility checks again on the server, and the review flow requires an explicit on-screen action; voice commands alone cannot approve or disburse a simulated loan.
+Insufficient-data results take priority if both data and financial checks fail. The API returns the decision, reason codes, and individual checks. The offer screen explains the result. The disbursement endpoint runs eligibility checks again on the server, and the review flow requires an explicit on-screen action.
 
 These thresholds are fixed prototype rules, not a trained or validated credit policy. The 300-900 ML readiness score is a separate analytical demo and does not override eligibility checks. Interest, tenure, and repayment settings shown in the interface are also simulated.
 
@@ -116,7 +116,7 @@ The server listens on port 3000 by default. Set `PORT` to use another port. See 
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Supabase project credentials | Configures optional browser authentication. |
 | `DYNAMODB_TABLE_NAME` | Table name; defaults to `udhaarai-data` | Selects the DynamoDB table when `DATA_STORE=dynamodb`. |
 
-Amazon Polly speech output supports English (`en-IN`) and Hindi (`hi-IN`) in this app. Other supported interface languages use browser speech synthesis when available. Voice input uses the browser's SpeechRecognition API and is separate from Polly text-to-speech.
+Amazon Polly speech output supports English (`en-IN`) and Hindi (`hi-IN`) in this app. Other supported interface languages use browser speech synthesis when available.
 
 ## API quick check
 

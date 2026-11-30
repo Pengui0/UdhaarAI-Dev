@@ -1,4 +1,4 @@
-import type { SimpleStrings } from './en';
+﻿import type { SimpleStrings } from './en';
 
 /**
  * MACHINE-WRITTEN TRANSLATION (Bengali / বাংলা).
@@ -236,20 +236,4 @@ export const bn: SimpleStrings = {
   'repay.presetAmount': '{amount} দিন',
   'repay.spokenSummary': 'বাকি দিতে হবে {amount}। চেষ্টা করতে বোতামে চাপ দিন।',
 
-  'voice.micIdle': 'বলুন',
-  'voice.micListening': 'শুনছি...',
-  'voice.listeningCue': 'আমি শুনছি',
-  'voice.heardPrefix': 'শোনা গেল: {text}',
-  'voice.notUnderstood': 'কোনো নির্দেশ শোনা যায়নি। Speak চাপুন, তারপর “পরের” বা “সাহায্য” বলুন।',
-  'voice.permissionDenied': 'মাইক বন্ধ আছে। পর্দার বোতামে চাপ দিন।',
-  'voice.offline': 'ব্রাউজারের ভয়েস পরিষেবা সাড়া দেয়নি। Brave-এ এই সাইটের মাইকের অনুমতি দিন, অথবা Chrome/Edge-এ খুলুন। তারপর Speak চাপুন। পর্দার বোতামও ব্যবহার করতে পারেন।',
-  'voice.vocab.next': 'পরের,এগোও,সামনে',
-  'voice.vocab.back': 'পিছনে,ফিরে,ব্যাক',
-  'voice.vocab.repeat': 'আবার,শুনুন,বলুন',
-  'voice.vocab.yes': 'হ্যাঁ,ঠিক আছে,চাই',
-  'voice.vocab.no': 'না,থাক,বন্ধ',
-  'voice.vocab.help': 'সাহায্য,হেল্প',
-  'voice.vocab.tea': 'চা,চায়ের দোকান',
-  'voice.vocab.vegetable': 'সবজি,সব্জি,বাজার',
-  'voice.vocab.mobile': 'মোবাইল,ফোন,মেরামত',
 };

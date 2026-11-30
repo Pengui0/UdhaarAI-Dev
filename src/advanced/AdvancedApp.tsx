@@ -228,9 +228,6 @@ export const AdvancedApp: React.FC<AdvancedAppProps> = ({
                 darkMode={darkMode}
                 report={reportData}
                 selectedLanguage={selectedLanguage}
-                onSelectLanguage={(lang) => {
-                  setSelectedLanguage(lang);
-                }}
                 onProceedToLoan={() => setCurrentScreen('loan-offer')}
               />
             </motion.div>

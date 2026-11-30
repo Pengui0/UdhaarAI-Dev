@@ -35,7 +35,6 @@ interface CashflowReportScreenProps {
   darkMode: boolean;
   report: CashflowReportData;
   selectedLanguage: LanguageCode;
-  onSelectLanguage: (lang: LanguageCode) => void;
   onProceedToLoan: () => void;
 }
 
@@ -43,7 +42,6 @@ export const CashflowReportScreen: React.FC<CashflowReportScreenProps> = ({
   darkMode,
   report,
   selectedLanguage,
-  onSelectLanguage,
   onProceedToLoan,
 }) => {
   const [audioStatus, setAudioStatus] = useState<'idle' | 'loading' | 'playing' | 'error'>('idle');

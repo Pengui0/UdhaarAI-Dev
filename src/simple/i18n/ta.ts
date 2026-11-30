@@ -1,4 +1,4 @@
-import type { SimpleStrings } from './en';
+﻿import type { SimpleStrings } from './en';
 
 /**
  * MACHINE-WRITTEN TRANSLATION (Tamil / தமிழ்).
@@ -236,20 +236,4 @@ export const ta: SimpleStrings = {
   'repay.presetAmount': '{amount} செலுத்து',
   'repay.spokenSummary': 'இன்னும் செலுத்த வேண்டியது {amount}. முயற்சிக்க ஒரு பொத்தானை அழுத்தவும்.',
 
-  'voice.micIdle': 'பேசு',
-  'voice.micListening': 'கேட்கிறது...',
-  'voice.listeningCue': 'நான் கேட்கிறேன்',
-  'voice.heardPrefix': 'கேட்டது: {text}',
-  'voice.notUnderstood': 'கட்டளை கேட்கவில்லை. Speak-ஐ அழுத்தி, “அடுத்து” அல்லது “உதவி” போன்ற ஒரு சிறிய கட்டளையைச் சொல்லவும்.',
-  'voice.permissionDenied': 'மைக் அனுமதி இல்லை. பொத்தானை அழுத்தவும்.',
-  'voice.offline': 'உலாவியின் குரல் சேவை பதிலளிக்கவில்லை. Brave-இல் இந்த தளத்திற்கு மைக் அனுமதி அளிக்கவும் அல்லது Chrome/Edge-இல் திறக்கவும். பிறகு Speak-ஐ அழுத்தவும். திரைப் பொத்தான்களையும் பயன்படுத்தலாம்.',
-  'voice.vocab.next': 'அடுத்து,முன்னே,தொடர்',
-  'voice.vocab.back': 'பின்,திரும்பு,பின்னால்',
-  'voice.vocab.repeat': 'மீண்டும்,கேள்,திரும்பச் சொல்',
-  'voice.vocab.yes': 'ஆம்,ஆமா,சரி,வேண்டும்',
-  'voice.vocab.no': 'இல்லை,வேண்டாம்,நிறுத்து',
-  'voice.vocab.help': 'உதவி,வழிகாட்டி',
-  'voice.vocab.tea': 'டீ,தேநீர்,டீ கடை',
-  'voice.vocab.vegetable': 'காய்கறி,சந்தை',
-  'voice.vocab.mobile': 'மொபைல்,ஃபோன்,பழுது',
 };
