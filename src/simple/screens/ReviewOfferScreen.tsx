@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ActiveLoan, CashflowReportData, LanguageCode } from '../../types';
-import { apiService } from '../../services/api';
+import { ApiServiceError, apiService } from '../../services/api';
 import { SimpleStringKey, formatSimpleRupees, t } from '../i18n';
 import {
   classifyDisburseFailure,
@@ -101,6 +101,7 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
     reasons: string[];
   } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [canRetryDisbursement, setCanRetryDisbursement] = useState(true);
 
   const totals = useMemo(
     () =>
@@ -166,6 +167,7 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
 
   const handleConfirmDisburse = useCallback(async () => {
     setErrorMessage(null);
+    setCanRetryDisbursement(true);
     setDeclineState(null);
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -222,7 +224,16 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
           void simpleSpeech.speak(spokenDecline, lang);
         }
       } else {
-        const msg = t(lang, 'error.loanStart');
+        const confirmationMismatch =
+          err instanceof ApiServiceError &&
+          err.code === 'INVALID_LOAN_CONFIRMATION';
+        const msg = t(
+          lang,
+          confirmationMismatch
+            ? 'error.loanConfirmationMismatch'
+            : 'error.loanStart'
+        );
+        setCanRetryDisbursement(!confirmationMismatch);
         setErrorMessage(msg);
         if (simpleSpeech.audioUnlocked) {
           void simpleSpeech.speak(msg, lang);
@@ -262,8 +273,13 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
     onBack();
   };
 
-  // Success state: 'Loan started'
+  // Success state: demo repayment plan saved.
   if (recordedLoan) {
+    const recordedTotals = computeLoanReviewTotals(
+      recordedLoan.disbursedAmount,
+      recordedLoan.tenureMonths,
+      recordedLoan.interestRateMonthly
+    );
     const handleDownloadLoanSummary = () => {
       const html = buildLoanSummaryHtml({
         refNumber: recordedLoan.id,
@@ -271,11 +287,12 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
         merchantName: recordedLoan.merchantName,
         shopName: recordedLoan.shopName,
         lenderName: recordedLoan.lenderName,
-        principalAmount: recordedLoan.principalAmount,
+        disbursedAmount: recordedLoan.disbursedAmount,
         tenureMonths: recordedLoan.tenureMonths,
-        monthlyCost: totals.monthlyCost,
+        monthlyCost: recordedTotals.monthlyCost,
         totalRepayable: recordedLoan.totalRepayable,
         skimPercentage: recordedLoan.skimPercentage,
+        disclaimer: t(lang, 'review.recordedBody'),
         labels: {
           title: t(lang, 'review.recordedTitle'),
           refLabel: t(lang, 'review.refNumberLabel'),
@@ -287,7 +304,7 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
           monthlyCostLabel: t(lang, 'offer.breakdownMonthlyCost', {
             rate: recordedLoan.interestRateMonthly,
           }),
-          totalLabel: t(lang, 'offer.breakdownTotalRepay'),
+          totalLabel: t(lang, 'review.demoTotalRepay'),
           shareLabel: t(lang, 'offer.breakdownSkim'),
           printBtn: t(lang, 'review.printSummary'),
         },
@@ -305,7 +322,7 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
 
         <div
           role="status"
-          className="simple-card simple-print-sheet relative z-10 -mt-6 flex flex-col items-center gap-4 border-[var(--simple-success)] text-center"
+          className="simple-card simple-print-sheet flex flex-col items-center gap-4 border-[var(--simple-success)] text-center"
         >
           <span
             aria-hidden="true"
@@ -313,7 +330,18 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
           >
             <CheckCircle2 className="h-6 w-6" strokeWidth={2} />
           </span>
-          <RupeeAmount amount={recordedLoan.principalAmount} size="xl" />
+          <p
+            role="note"
+            className="w-full rounded-xl border border-[var(--simple-warn)] bg-[var(--simple-amber-bg)] px-3.5 py-3 text-left text-[14px] font-semibold leading-snug text-[var(--simple-amber-ink)]"
+          >
+            {t(lang, 'review.recordedBody')}
+          </p>
+          <div className="space-y-1">
+            <p className="text-[14px] font-bold text-[var(--simple-ink-muted)]">
+              {t(lang, 'review.loanAmountLabel')}
+            </p>
+            <RupeeAmount amount={recordedLoan.disbursedAmount} size="xl" />
+          </div>
           <dl className="grid w-full grid-cols-2 gap-2 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3.5 py-2.5 text-left text-[15px]">
             <div>
               <dt className="text-[13px] font-semibold text-[var(--simple-ink-muted)]">
@@ -344,7 +372,7 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
             </div>
             <div className="flex items-center justify-between py-2">
               <dt className="font-semibold text-[var(--simple-ink-muted)]">
-                {t(lang, 'offer.breakdownTotalRepay')}
+                {t(lang, 'review.demoTotalRepay')}
               </dt>
               <dd className="simple-amount font-bold text-[var(--simple-ink)]">
                 {formatSimpleRupees(recordedLoan.totalRepayable)}
@@ -438,7 +466,7 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
           icon={<Clock className="h-6 w-6" strokeWidth={2} />}
         />
 
-        <div className="simple-card relative z-10 -mt-6 space-y-3 border-[var(--simple-warn)]">
+        <div className="simple-card space-y-3 border-[var(--simple-warn)]">
           <p className="text-[17px] font-bold text-[var(--simple-ink)]">{body}</p>
 
           {declineState.reasons.length > 0 && (
@@ -514,21 +542,29 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
       />
 
       {errorMessage && (
-        <div className="relative z-10 -mt-6">
+        <div>
           <ErrorCard
             message={errorMessage}
-            retryLabel={t(lang, 'common.tryAgain')}
-            retrySpokenLabel={t(lang, 'common.tryAgain')}
+            retryLabel={
+              canRetryDisbursement ? t(lang, 'common.tryAgain') : undefined
+            }
+            retrySpokenLabel={
+              canRetryDisbursement ? t(lang, 'common.tryAgain') : undefined
+            }
             backLabel={t(lang, 'review.cancel')}
             backSpokenLabel={t(lang, 'review.cancel')}
-            onRetry={() => void handleConfirmDisburse()}
+            onRetry={
+              canRetryDisbursement
+                ? () => void handleConfirmDisburse()
+                : undefined
+            }
             onBack={handleCancelAll}
           />
         </div>
       )}
 
-      {/* Single summary card overlapping hero edge where every item has Listen */}
-      <div className={`simple-card space-y-3 ${errorMessage ? '' : 'relative z-10 -mt-6'}`}>
+      {/* Single summary card where every item has Listen */}
+      <div className="simple-card space-y-3">
         <div className="pb-1">
           <RupeeAmount amount={report.eligibleAmount} size="xl" showCoinIcon />
         </div>

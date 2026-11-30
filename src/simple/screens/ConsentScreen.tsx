@@ -121,8 +121,8 @@ export const ConsentScreen: React.FC<ConsentScreenProps> = ({
         icon={<FileText className="h-6 w-6" strokeWidth={2} />}
       />
 
-      {/* 1. What we will read (overlapping hero edge) */}
-      <div className="simple-card relative z-10 -mt-6 space-y-3.5">
+      {/* 1. What we will read */}
+      <div className="simple-card space-y-3.5">
         <div className="flex items-center gap-2.5">
           <FileText
             aria-hidden="true"

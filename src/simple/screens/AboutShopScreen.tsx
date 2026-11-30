@@ -87,15 +87,15 @@ export const AboutShopScreen: React.FC<AboutShopScreenProps> = ({
   };
 
   return (
-    <section className="flex flex-1 flex-col gap-4">
+    <section className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3.5">
       <ScreenHeroBand
         title={t(lang, 'about.title')}
         subtitle={t(lang, 'about.subtitle')}
         icon={<Store className="h-6 w-6" strokeWidth={2} />}
       />
 
-      {/* Owner name overlapping card */}
-      <div className="simple-card relative z-10 -mt-6 space-y-2">
+      {/* Keep each input card in normal document flow so labels stay in reading order. */}
+      <div className="simple-card space-y-2">
         <label
           htmlFor="simple-owner-name"
           className="simple-label block text-[var(--simple-ink)]"
@@ -143,11 +143,11 @@ export const AboutShopScreen: React.FC<AboutShopScreenProps> = ({
       </div>
 
       {/* Years in business */}
-      <fieldset className="simple-card space-y-2.5">
-        <legend className="simple-label text-[var(--simple-ink)]">
+      <div className="simple-card space-y-2.5">
+        <p id="simple-years-label" className="simple-label text-[var(--simple-ink)]">
           {t(lang, 'about.yearsLabel')}
-        </legend>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        </p>
+        <div role="group" aria-labelledby="simple-years-label" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {YEARS_BANDS.map((band) => {
             const selected = about.yearsInBusiness === band.id;
             const label = t(lang, band.labelKey);
@@ -173,7 +173,7 @@ export const AboutShopScreen: React.FC<AboutShopScreenProps> = ({
             );
           })}
         </div>
-      </fieldset>
+      </div>
 
       {/* Optional UDYAM number */}
       <div className="simple-card space-y-2">
@@ -219,6 +219,7 @@ export const AboutShopScreen: React.FC<AboutShopScreenProps> = ({
       </div>
 
       <BottomActionBar
+        compact
         primary={{
           icon: <ArrowRight className="h-6 w-6" strokeWidth={2} />,
           label: t(lang, 'common.next'),

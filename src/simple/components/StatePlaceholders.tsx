@@ -70,8 +70,8 @@ export const EmptyStateCard: React.FC<EmptyStateCardProps> = ({
 
 export interface ErrorStateCardProps {
   message: string;
-  retryLabel: string;
-  onRetry: () => void;
+  retryLabel?: string;
+  onRetry?: () => void;
   backLabel?: string;
   onBack?: () => void;
 }
@@ -100,13 +100,15 @@ export const ErrorStateCard: React.FC<ErrorStateCardProps> = ({
     </div>
 
     <div className="mt-4 flex flex-col gap-2.5">
-      <BigButton
-        icon={<RefreshCw className="h-6 w-6" strokeWidth={2} />}
-        label={retryLabel}
-        spokenLabel={retryLabel}
-        onClick={onRetry}
-        variant="primary"
-      />
+      {onRetry && retryLabel && (
+        <BigButton
+          icon={<RefreshCw className="h-6 w-6" strokeWidth={2} />}
+          label={retryLabel}
+          spokenLabel={retryLabel}
+          onClick={onRetry}
+          variant="primary"
+        />
+      )}
       {onBack && backLabel && (
         <BigButton
           icon={<ArrowLeft className="h-6 w-6" strokeWidth={2} />}

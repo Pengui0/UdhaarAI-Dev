@@ -3,7 +3,7 @@ import { ErrorStateCard } from './StatePlaceholders';
 
 export interface ErrorCardProps {
   message: string;
-  onRetry: () => void;
+  onRetry?: () => void;
   retryLabel?: string;
   retrySpokenLabel?: string;
   onBack?: () => void;

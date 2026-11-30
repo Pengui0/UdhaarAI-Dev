@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect } from 'react';
 import { ArrowLeft, HelpCircle, SlidersHorizontal } from 'lucide-react';
 import { StepBar } from './StepBar';
 import { ListenDockProvider } from './ListenDockContext';
@@ -69,6 +69,14 @@ export const SimpleLayout: React.FC<SimpleLayoutProps> = ({
 }) => {
   const labels = { ...DEFAULT_HEADER_LABELS, ...headerLabels };
   const showBack = currentStep > 1 && typeof onBack === 'function';
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const previousScrollBehavior = root.style.scrollBehavior;
+    root.style.scrollBehavior = 'auto';
+    window.scrollTo(0, 0);
+    root.style.scrollBehavior = previousScrollBehavior;
+  }, [currentStep]);
 
   return (
     <div className="simple-root flex min-h-screen flex-col">
@@ -147,8 +155,8 @@ export const SimpleLayout: React.FC<SimpleLayoutProps> = ({
       >
         <main
           key={currentStep}
-          className={`simple-screen-enter mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-3 md:max-w-2xl md:gap-5 md:px-6 ${
-            hasBottomBar ? 'pb-40' : 'pb-16'
+          className={`simple-screen-fade-enter mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-3 md:max-w-2xl md:gap-5 md:px-6 ${
+            hasBottomBar ? 'pb-40 md:pb-28' : 'pb-16'
           }`}
         >
           {children}

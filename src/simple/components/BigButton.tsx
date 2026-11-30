@@ -55,7 +55,7 @@ export const BigButton: React.FC<BigButtonProps> = ({
       <span aria-hidden="true" className="flex shrink-0 items-center justify-center">
         {loading ? <Loader2 className="h-6 w-6 animate-spin" strokeWidth={2} /> : icon}
       </span>
-      <span className="text-center leading-snug">
+      <span className="min-w-0 break-words text-center leading-snug">
         {loading && loadingLabel ? loadingLabel : label}
       </span>
     </button>

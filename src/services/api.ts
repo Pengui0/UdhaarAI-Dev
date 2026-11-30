@@ -511,8 +511,34 @@ export const apiService = {
         }
       );
     }
+
+    const loanPayload = json.loan as Record<string, unknown>;
+    const rawDisbursedAmount =
+      loanPayload.disbursedAmount ?? loanPayload.disbursed_amount;
+    const rawTotalRepayable =
+      loanPayload.totalRepayable ?? loanPayload.total_repayable;
+    const disbursedAmount = Number(rawDisbursedAmount);
+    const totalRepayable = Number(rawTotalRepayable);
+    if (
+      rawDisbursedAmount === undefined ||
+      rawTotalRepayable === undefined ||
+      !Number.isFinite(disbursedAmount) ||
+      disbursedAmount <= 0 ||
+      Math.abs(disbursedAmount - amount) > 0.01 ||
+      !Number.isFinite(totalRepayable) ||
+      totalRepayable < disbursedAmount
+    ) {
+      throw new ApiServiceError(
+        'The server returned loan details that do not match the confirmed offer.',
+        'INVALID_LOAN_CONFIRMATION',
+        { status: res.status }
+      );
+    }
+
     return {
       ...json.loan,
+      disbursedAmount,
+      totalRepayable,
       dbLoanId: json.loan.dbLoanId,
       lenderLogo: '🏛️',
       creditScoreChange: 0,
@@ -654,7 +680,12 @@ export const apiService = {
       throw new ApiServiceError(
         extractApiError(json, 'Could not update loan terms.'),
         json?.error?.code,
-        { status: res.status }
+        {
+          status: res.status,
+          decision: json?.decision,
+          reasons: Array.isArray(json?.reasons) ? json.reasons : undefined,
+          checks: Array.isArray(json?.checks) ? json.checks : undefined,
+        }
       );
     }
     return {

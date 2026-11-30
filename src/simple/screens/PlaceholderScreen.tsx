@@ -27,7 +27,7 @@ export const PlaceholderScreen: React.FC<PlaceholderScreenProps> = ({
         icon={<Inbox className="h-6 w-6" strokeWidth={2} />}
       />
 
-      <div className="relative z-10 -mt-6">
+      <div>
         <EmptyStateCard
           title={title}
           subtitle={subtitle}

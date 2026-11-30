@@ -2,6 +2,12 @@ import type { CashflowReportData } from '../types';
 
 export const OFFER_STEP = 5000;
 
+export function resolveLoanDecision(
+  report: Pick<CashflowReportData, 'decision' | 'eligibleAmount'>
+): NonNullable<CashflowReportData['decision']> {
+  return report.decision ?? (report.eligibleAmount > 0 ? 'ELIGIBLE' : 'NOT_YET');
+}
+
 export function clampOfferAmount(
   rawAmount: number,
   minAmount: number,

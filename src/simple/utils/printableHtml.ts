@@ -4,11 +4,12 @@ export interface PrintableLoanSummaryInput {
   merchantName: string;
   shopName: string;
   lenderName: string;
-  principalAmount: number;
+  disbursedAmount: number;
   tenureMonths: number;
   monthlyCost: number;
   totalRepayable: number;
   skimPercentage: number;
+  disclaimer: string;
   labels: {
     title: string;
     refLabel: string;
@@ -107,11 +108,12 @@ export function buildLoanSummaryHtml(input: PrintableLoanSummaryInput): string {
     <button class="no-print print-btn" onclick="window.print()">${escapeHtml(labels.printBtn)}</button>
     <h1>${escapeHtml(labels.title)}</h1>
     <div class="meta">${escapeHtml(labels.refLabel)}: <strong>${escapeHtml(input.refNumber)}</strong> &bull; ${escapeHtml(labels.dateLabel)}: ${escapeHtml(input.disbursedDate)}</div>
+    <p class="meta">${escapeHtml(input.disclaimer)}</p>
     <table class="grid">
       <tbody>
         <tr><th>${escapeHtml(labels.shopLabel)}</th><td class="num">${escapeHtml(input.shopName)} (${escapeHtml(input.merchantName)})</td></tr>
         <tr><th>${escapeHtml(labels.lenderLabel)}</th><td class="num">${escapeHtml(input.lenderName)}</td></tr>
-        <tr><th>${escapeHtml(labels.amountLabel)}</th><td class="num"><strong>${escapeHtml(fmtInr(input.principalAmount))}</strong></td></tr>
+        <tr><th>${escapeHtml(labels.amountLabel)}</th><td class="num"><strong>${escapeHtml(fmtInr(input.disbursedAmount))}</strong></td></tr>
         <tr><th>${escapeHtml(labels.monthsLabel)}</th><td class="num">${escapeHtml(input.tenureMonths)}</td></tr>
         <tr><th>${escapeHtml(labels.monthlyCostLabel)}</th><td class="num">${escapeHtml(fmtInr(input.monthlyCost))}</td></tr>
         <tr><th>${escapeHtml(labels.totalLabel)}</th><td class="num"><strong>${escapeHtml(fmtInr(input.totalRepayable))}</strong></td></tr>

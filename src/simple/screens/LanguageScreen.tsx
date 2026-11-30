@@ -26,8 +26,8 @@ export const LanguageScreen: React.FC<LanguageScreenProps> = ({
         icon={<Globe className="h-6 w-6" strokeWidth={2} />}
       />
 
-      {/* Five big language buttons overlapping hero edge */}
-      <div className="simple-card relative z-10 -mt-6">
+      {/* Five big language buttons */}
+      <div className="simple-card">
         <div className="grid grid-cols-1 gap-3 min-[350px]:grid-cols-2">
           {SIMPLE_LANGUAGES.map((langOption, index) => {
             const isSelected = selectedLanguage === langOption.code;

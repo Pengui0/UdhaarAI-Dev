@@ -7,10 +7,7 @@ export interface ScreenHeroBandProps {
   children?: React.ReactNode;
 }
 
-/**
- * Deep-blue gradient header band matching banking app headers, designed so
- * the primary surface card below overlaps its lower edge smoothly (-mt-5).
- */
+/** Deep-blue gradient heading band used at the top of each simple-flow screen. */
 export const ScreenHeroBand: React.FC<ScreenHeroBandProps> = ({
   title,
   subtitle,
@@ -18,7 +15,7 @@ export const ScreenHeroBand: React.FC<ScreenHeroBandProps> = ({
   children,
 }) => {
   return (
-    <div className="simple-hero-band -mx-3 px-4 pt-5 pb-9 md:mx-0 md:rounded-[var(--simple-radius-card)] md:px-6">
+    <div className="simple-hero-band -mx-3 px-4 pt-5 pb-5 md:mx-0 md:rounded-[var(--simple-radius-card)] md:px-6">
       <div className="flex items-start gap-3">
         {icon && (
           <span

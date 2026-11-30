@@ -264,7 +264,7 @@ export const RepaymentScreenSimple: React.FC<RepaymentScreenSimpleProps> = ({
       />
 
       {/* 1. Top hero card: Still to pay, paid so far, progress ring, next review date */}
-      <div className="simple-card simple-print-sheet relative z-10 -mt-6 space-y-4">
+      <div className="simple-card simple-print-sheet space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-[14px] font-bold text-[var(--simple-ink-muted)]">

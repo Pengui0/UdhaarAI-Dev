@@ -113,6 +113,14 @@ test('E2E API: kirana ELIGIBLE -> disburse 200; thin NEEDS_MORE_DATA -> 409; 80%
   assert.equal(kiranaDisburse.status, 200);
   assert.equal(kiranaDisburse.json.success, true);
   assert.equal(kiranaDisburse.json.loan.lenderName, 'Partner lender (simulated)');
+  assert.equal(
+    kiranaDisburse.json.loan.disbursedAmount,
+    kiranaParse.json.underwriting.eligibleAmount
+  );
+  assert.ok(
+    kiranaDisburse.json.loan.totalRepayable >=
+      kiranaDisburse.json.loan.disbursedAmount
+  );
 
   // 2. Thin sample -> NEEDS_MORE_DATA -> disburse returns 409 NOT_ELIGIBLE
   const thinCsv = fs.readFileSync(

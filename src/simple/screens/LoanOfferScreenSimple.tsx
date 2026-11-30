@@ -31,6 +31,7 @@ import {
   clampOfferAmount,
   computeSlowWeekComparison,
   formatEligibilityMetric,
+  resolveLoanDecision,
 } from '../offerController';
 import { simpleSpeech } from '../speech';
 import { BigButton } from '../components/BigButton';
@@ -105,7 +106,11 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenSimpleProps> = ({
   onTryAnotherRecord,
   onBack,
 }) => {
-  const decision = report.decision ?? (report.eligibleAmount > 0 ? 'ELIGIBLE' : 'NOT_YET');
+  const decision = resolveLoanDecision(report);
+  const [verifiedDecision, setVerifiedDecision] = useState(decision);
+  const [verifiedReasons, setVerifiedReasons] = useState(report.reasons || []);
+  const [verifiedChecks, setVerifiedChecks] = useState(report.checks || []);
+  const [verificationError, setVerificationError] = useState(false);
   const maxLimit = Math.max(0, Math.floor((report.eligibleAmount || 0) / OFFER_STEP) * OFFER_STEP);
   const minLimit = Math.min(25000, maxLimit);
 
@@ -127,18 +132,26 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenSimpleProps> = ({
     skimRatePercent: number;
     tenureMonths: number;
   } | null>(null);
-  const [isUpdating, setIsUpdating] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(decision === 'ELIGIBLE');
   const [showFormula, setShowFormula] = useState(false);
   const [showSummarySheet, setShowSummarySheet] = useState(false);
 
   const syncWithServer = useCallback(
     async (amt: number, tenure?: number) => {
-      if (decision !== 'ELIGIBLE' || maxLimit <= 0) return;
+      if (verifiedDecision !== 'ELIGIBLE' || maxLimit <= 0) return;
       setIsUpdating(true);
+      setVerificationError(false);
       try {
         const res = await apiService.recalculateOffer(
           buildUnderwriteRequestPayload(report, amt, tenure)
         );
+        setVerifiedDecision(res.decision);
+        if (res.decision !== 'ELIGIBLE') {
+          setVerifiedReasons(report.reasons || []);
+          setVerifiedChecks(report.checks || []);
+          setServerOffer(null);
+          return;
+        }
         if (res.offer) {
           setServerOffer({
             allowedTenures: res.offer.allowedTenures,
@@ -159,22 +172,31 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenSimpleProps> = ({
             skimRatePercent: res.offer.skimRatePercent,
           });
         }
-      } catch {
-        // Keep locally clamped calculation if request fails transiently
+      } catch (err) {
+        const details = err instanceof Error && 'details' in err
+          ? (err as Error & { details?: { decision?: typeof decision; reasons?: string[]; checks?: typeof report.checks } }).details
+          : undefined;
+        if (details?.decision && details.decision !== 'ELIGIBLE') {
+          setVerifiedDecision(details.decision);
+          setVerifiedReasons(details.reasons || []);
+          setVerifiedChecks(details.checks || []);
+        } else {
+          setVerificationError(true);
+        }
       } finally {
         setIsUpdating(false);
       }
     },
-    [decision, maxLimit, onOfferChanged, report]
+    [verifiedDecision, maxLimit, onOfferChanged, report]
   );
 
   useEffect(() => {
-    if (decision === 'ELIGIBLE' && maxLimit > 0) {
+    if (verifiedDecision === 'ELIGIBLE' && maxLimit > 0) {
       void syncWithServer(selectedAmount, initialOfferOverride?.tenureMonths);
     }
     // Only run on mount or report change
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [report.reportId, maxLimit, decision]);
+  }, [report.reportId, maxLimit, verifiedDecision]);
 
   const fallbackMinTenure = useMemo(
     () =>
@@ -254,11 +276,11 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenSimpleProps> = ({
   };
 
   // Not-eligible states: respectful card showing failed checks + improvements + Try another record
-  if (decision !== 'ELIGIBLE') {
-    const isNeedsMoreData = decision === 'NEEDS_MORE_DATA';
+  if (verifiedDecision !== 'ELIGIBLE') {
+    const isNeedsMoreData = verifiedDecision === 'NEEDS_MORE_DATA';
     const title = t(lang, 'offer.notYetTitle');
     const body = t(lang, isNeedsMoreData ? 'offer.needsMoreDataBody' : 'offer.notYetBody');
-    const failedChecks = (report.checks || []).filter((c) => !c.passed);
+    const failedChecks = verifiedChecks.filter((c) => !c.passed);
 
     return (
       <section className="flex flex-1 flex-col gap-4">
@@ -268,7 +290,7 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenSimpleProps> = ({
           icon={<Clock className="h-6 w-6" strokeWidth={2} />}
         />
 
-        <div className="simple-card relative z-10 -mt-6 space-y-3 border-[var(--simple-warn)]">
+        <div className="simple-card space-y-3 border-[var(--simple-warn)]">
           <div className="flex items-center gap-2.5 text-[var(--simple-warn)]">
             <Clock aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
             <h2 className="text-[20px] font-extrabold">{t(lang, 'offer.declineFailedTitle')}</h2>
@@ -282,7 +304,7 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenSimpleProps> = ({
                   actual: c.actual,
                   required: c.required,
                 }))
-              : (report.reasons || []).map((code) => ({
+              : verifiedReasons.map((code) => ({
                   code,
                   actual: undefined as number | undefined,
                   required: undefined as number | undefined,
@@ -363,8 +385,20 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenSimpleProps> = ({
         icon={<Coins className="h-6 w-6" strokeWidth={2} />}
       />
 
-      {/* Overlapping Pre-Approved Limit Card */}
-      <div className="simple-card relative z-10 -mt-6 space-y-4">
+      {/* Pre-Approved Limit Card */}
+      <div className="simple-card space-y-4">
+        {verificationError && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--simple-warn)] bg-[var(--simple-amber-bg)] px-3 py-2 text-[14px] font-semibold text-[var(--simple-amber-ink)]">
+            <span>{t(lang, 'error.generic')}</span>
+            <button
+              type="button"
+              onClick={() => void syncWithServer(selectedAmount, selectedTenure)}
+              className="rounded-lg px-2 py-1 font-extrabold underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
+            >
+              {t(lang, 'common.tryAgain')}
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-[14px] font-bold text-[var(--simple-ink-muted)]">
@@ -715,6 +749,7 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenSimpleProps> = ({
           label: t(lang, 'offer.accept'),
           spokenLabel: t(lang, 'offer.accept'),
           onClick: onAcceptOffer,
+          disabled: isUpdating || verificationError,
         }}
         secondary={{
           label: t(lang, 'offer.notNow'),

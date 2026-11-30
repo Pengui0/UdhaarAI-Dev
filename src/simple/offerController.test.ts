@@ -4,7 +4,27 @@ import {
   clampOfferAmount,
   computeSlowWeekComparison,
   formatEligibilityMetric,
+  resolveLoanDecision,
 } from './offerController.ts';
+
+test('resolveLoanDecision keeps a positive legacy offer eligible when decision is missing', () => {
+  assert.equal(resolveLoanDecision({ eligibleAmount: 25000 }), 'ELIGIBLE');
+});
+
+test('resolveLoanDecision honors an explicit underwriting decision', () => {
+  assert.equal(
+    resolveLoanDecision({ decision: 'NOT_YET', eligibleAmount: 150000 }),
+    'NOT_YET'
+  );
+  assert.equal(
+    resolveLoanDecision({ decision: 'NEEDS_MORE_DATA', eligibleAmount: 150000 }),
+    'NEEDS_MORE_DATA'
+  );
+});
+
+test('resolveLoanDecision rejects a report without a decision or positive offer', () => {
+  assert.equal(resolveLoanDecision({ eligibleAmount: 0 }), 'NOT_YET');
+});
 
 test('clampOfferAmount keeps amount inside [min, max] as multiples of 5000', () => {
   assert.equal(clampOfferAmount(10000, 25000, 70000), 25000);

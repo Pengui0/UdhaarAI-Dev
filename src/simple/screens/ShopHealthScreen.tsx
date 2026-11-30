@@ -16,7 +16,7 @@ import {
 import type { CashflowReportData, LanguageCode } from '../../types';
 import { formatSimpleRupees, t } from '../i18n';
 import { computeHealthTrafficLight, getCheckCopyKeys } from '../healthSignal';
-import { formatEligibilityMetric } from '../offerController';
+import { formatEligibilityMetric, resolveLoanDecision } from '../offerController';
 import { simpleSpeech } from '../speech';
 import { BottomActionBar } from '../components/BottomActionBar';
 import { MoneyBar } from '../components/MoneyBar';
@@ -56,7 +56,7 @@ export const ShopHealthScreen: React.FC<ShopHealthScreenProps> = ({
     monthsCovered: report.monthsCovered,
   });
 
-  const decision = report.decision ?? (report.eligibleAmount > 0 ? 'ELIGIBLE' : 'NOT_YET');
+  const decision = resolveLoanDecision(report);
   const decisionChipText =
     decision === 'ELIGIBLE'
       ? t(lang, 'health.decisionEligible')
@@ -96,7 +96,7 @@ export const ShopHealthScreen: React.FC<ShopHealthScreenProps> = ({
       />
 
       {/* Eligibility Summary Chip + Health Traffic Light */}
-      <div className="simple-card relative z-10 -mt-6 space-y-3">
+      <div className="simple-card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[15px] font-bold text-[var(--simple-ink-muted)]">
             {t(lang, 'health.checksTitle')}

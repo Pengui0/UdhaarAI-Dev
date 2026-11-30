@@ -104,6 +104,19 @@
   animation: simpleScreenEnter var(--simple-motion-enter) ease-out;
 }
 
+@keyframes simpleScreenFadeEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.simple-screen-fade-enter {
+  animation: simpleScreenFadeEnter var(--simple-motion-enter) ease-out;
+}
+
 .simple-headline {
   font-size: var(--simple-text-headline);
   line-height: 1.3;
@@ -150,6 +163,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .simple-screen-enter,
+  .simple-screen-fade-enter,
   .simple-gentle-pulse,
   .simple-guide-pulse,
   .simple-btn-press,

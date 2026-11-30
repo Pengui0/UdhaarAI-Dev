@@ -35,6 +35,7 @@ import {
   t,
 } from './i18n';
 import { computeHealthTrafficLight } from './healthSignal';
+import { resolveLoanDecision } from './offerController';
 import { computeLoanReviewTotals } from './reviewHoldController';
 import { hasSeenFirstRunGuide, markFirstRunGuideSeen } from './guideState';
 import { simpleSpeech, type SimpleSpeechState } from './speech';
@@ -192,7 +193,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       }
 
       if (targetStep === 'offer' && flow.reportData) {
-        const decision = flow.reportData.decision ?? (flow.reportData.eligibleAmount > 0 ? 'ELIGIBLE' : 'NOT_YET');
+        const decision = resolveLoanDecision(flow.reportData);
         if (decision === 'NEEDS_MORE_DATA') {
           return `${t(activeLang, 'offer.needsMoreDataTitle')}. ${t(activeLang, 'offer.needsMoreDataBody')}`;
         }
@@ -208,7 +209,17 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
         });
       }
 
+      if (targetStep === 'review' && !flow.reportData) {
+        return `${t(activeLang, 'shop.title')}. ${t(activeLang, 'shop.subtitle')}`;
+      }
+
       if (targetStep === 'review' && flow.reportData) {
+        const decision = resolveLoanDecision(flow.reportData);
+        if (decision !== 'ELIGIBLE') {
+          return decision === 'NEEDS_MORE_DATA'
+            ? `${t(activeLang, 'offer.needsMoreDataTitle')}. ${t(activeLang, 'offer.needsMoreDataBody')}`
+            : `${t(activeLang, 'offer.notYetTitle')}. ${t(activeLang, 'offer.notYetBody')}`;
+        }
         const totals = computeLoanReviewTotals(
           flow.reportData.eligibleAmount,
           flow.reportData.tenureMonths,
@@ -628,31 +639,43 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
         ))}
 
       {step === 'review' &&
-        (flow.reportData && flow.reportData.decision === 'ELIGIBLE' ? (
-          <ReviewOfferScreen
-            lang={lang}
-            report={
-              selectedOfferOverride
-                ? {
-                    ...flow.reportData,
-                    eligibleAmount: selectedOfferOverride.amount,
-                    tenureMonths: selectedOfferOverride.tenureMonths,
-                    interestRate: selectedOfferOverride.interestRateMonthly,
-                    skimRatePercent: selectedOfferOverride.skimRatePercent,
-                  }
-                : flow.reportData
-            }
-            onLoanApproved={handleLoanApproved}
-            onNotEligible={() => navigateToStep('record')}
-            onBack={handleBack}
-          />
+        (flow.reportData ? (
+          resolveLoanDecision(flow.reportData) === 'ELIGIBLE' ? (
+            <ReviewOfferScreen
+              lang={lang}
+              report={
+                selectedOfferOverride
+                  ? {
+                      ...flow.reportData,
+                      eligibleAmount: selectedOfferOverride.amount,
+                      tenureMonths: selectedOfferOverride.tenureMonths,
+                      interestRate: selectedOfferOverride.interestRateMonthly,
+                      skimRatePercent: selectedOfferOverride.skimRatePercent,
+                    }
+                  : flow.reportData
+              }
+              onLoanApproved={handleLoanApproved}
+              onNotEligible={() => navigateToStep('record')}
+              onBack={handleBack}
+            />
+          ) : (
+            <LoanOfferScreenSimple
+              lang={lang}
+              report={flow.reportData}
+              initialOfferOverride={selectedOfferOverride}
+              onOfferChanged={setSelectedOfferOverride}
+              onAcceptOffer={() => navigateToStep('offer')}
+              onTryAnotherRecord={() => navigateToStep('record')}
+              onBack={handleBack}
+            />
+          )
         ) : (
           <PlaceholderScreen
-            title={t(lang, 'offer.title')}
-            subtitle={t(lang, 'offer.notYetBody')}
-            nextLabel={t(lang, 'common.back')}
+            title={t(lang, 'shop.title')}
+            subtitle={t(lang, 'shop.subtitle')}
+            nextLabel={t(lang, 'common.next')}
             backLabel={t(lang, 'common.back')}
-            onNext={() => navigateToStep(flow.reportData ? 'offer' : 'record')}
+            onNext={() => navigateToStep('record')}
           />
         ))}
 

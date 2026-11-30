@@ -156,6 +156,8 @@ export interface SkimPaymentResult {
 
 export interface ActiveLoan {
   id: string;
+  merchantName?: string;
+  shopName?: string;
   /** Primary key of the persisted loan record (when a backend is configured). */
   dbLoanId?: string | null;
   lenderName: string;

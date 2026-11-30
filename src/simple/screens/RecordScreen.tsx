@@ -554,7 +554,7 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
           icon={<FileSpreadsheet className="h-6 w-6" strokeWidth={2} />}
         />
 
-        <div className="simple-card relative z-10 -mt-6 space-y-3">
+        <div className="simple-card space-y-3">
           {stageRows.map((row) => (
             <div
               key={row.key}
@@ -624,7 +624,7 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
         />
 
         {imageTransactions && (
-          <div className="simple-card relative z-10 -mt-6 space-y-3">
+          <div className="simple-card space-y-3">
             <h2 className="text-[19px] font-extrabold text-[var(--simple-ink)]">
               {t(lang, 'record.photoReviewTitle')}
             </h2>
@@ -660,7 +660,7 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
 
         {/* Banking Summary Card */}
         <div
-          className={`simple-card space-y-3 ${imageTransactions ? '' : 'relative z-10 -mt-6'}`}
+          className="simple-card space-y-3"
         >
           {(localAccount.bankLabel.trim() || maskedDigits) && (
             <div className="flex flex-wrap items-center gap-2 text-[14px] font-bold text-[var(--simple-ink-muted)]">
@@ -1092,7 +1092,7 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
       />
 
       {errorMessage && (
-        <div className="relative z-10 -mt-6 space-y-2.5">
+        <div className="space-y-2.5">
           <ErrorCard
             message={errorMessage}
             onRetry={() => {
@@ -1118,7 +1118,7 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
       )}
 
       {/* Tile 1: Upload Statement + Format Example Table */}
-      <div className={`simple-card space-y-3 ${errorMessage ? '' : 'relative z-10 -mt-6'}`}>
+      <div className="simple-card space-y-3">
         <input
           ref={fileInputRef}
           type="file"
