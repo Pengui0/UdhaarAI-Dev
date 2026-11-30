@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Coins } from 'lucide-react';
 import { formatSimpleRupees } from '../i18n';
 
@@ -26,6 +26,47 @@ export const RupeeAmount: React.FC<RupeeAmountProps> = ({
   prefix = '',
   className = '',
 }) => {
+  const target = Math.abs(Number(amount) || 0);
+  const [displayAmount, setDisplayAmount] = useState<number>(target);
+  const prevTargetRef = useRef<number>(target);
+
+  useEffect(() => {
+    const startVal = prevTargetRef.current;
+    prevTargetRef.current = target;
+
+    if (typeof window === 'undefined' || startVal === target) {
+      setDisplayAmount(target);
+      return;
+    }
+
+    const prefersReduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      setDisplayAmount(target);
+      return;
+    }
+
+    let rafId = 0;
+    const durationMs = 200;
+    const startTime = performance.now();
+
+    const tick = (now: number) => {
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed / durationMs);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setDisplayAmount(Math.round(startVal + (target - startVal) * eased));
+      if (t < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        setDisplayAmount(target);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [target]);
+
   const sizeClass =
     size === 'xl'
       ? 'text-[36px] leading-tight'
@@ -33,7 +74,7 @@ export const RupeeAmount: React.FC<RupeeAmountProps> = ({
         ? 'text-[28px] leading-tight'
         : 'text-[22px] leading-snug';
 
-  const formatted = formatSimpleRupees(Math.abs(amount));
+  const formatted = formatSimpleRupees(displayAmount);
   const sign = amount < 0 ? '-' : prefix;
 
   return (

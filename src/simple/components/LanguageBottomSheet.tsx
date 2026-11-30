@@ -56,7 +56,7 @@ export const LanguageBottomSheet: React.FC<LanguageBottomSheetProps> = ({
             type="button"
             onClick={onClose}
             aria-label={closeLabel}
-            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] text-[var(--simple-ink)] hover:bg-[var(--simple-border)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
+            className="inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] text-[var(--simple-ink)] hover:bg-[var(--simple-border)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
           >
             <X aria-hidden="true" className="h-6 w-6" strokeWidth={2} />
           </button>

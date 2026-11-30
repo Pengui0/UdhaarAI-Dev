@@ -728,7 +728,7 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
               <button
                 type="button"
                 onClick={() => setShowRejectedModal(true)}
-                className="min-h-[44px] cursor-pointer rounded-xl border border-[var(--simple-warn)] px-3 py-1.5 text-[14px] font-bold text-[var(--simple-warn)] hover:bg-[var(--simple-amber-bg)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
+                className="min-h-[48px] min-w-[48px] cursor-pointer rounded-xl border border-[var(--simple-warn)] px-3.5 py-2 text-[14px] font-bold text-[var(--simple-warn)] hover:bg-[var(--simple-amber-bg)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
               >
                 {t(lang, 'record.seeWhy')}
               </button>
@@ -789,7 +789,7 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
             />
           </label>
 
-          <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+          <div className="flex flex-wrap gap-2 pb-1">
             {FILTER_OPTIONS.map((opt) => {
               const selected = activeFilter === opt.id;
               return (
@@ -801,7 +801,7 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
                     setActiveFilter(opt.id);
                     setScrollTop(0);
                   }}
-                  className={`min-h-[44px] shrink-0 cursor-pointer rounded-full border px-3.5 py-1.5 text-[14px] font-bold transition-colors focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] ${
+                  className={`min-h-[48px] min-w-[60px] shrink-0 cursor-pointer rounded-full border px-4 py-2 text-[14px] font-bold transition-colors focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] ${
                     selected
                       ? 'border-[var(--simple-brand)] bg-[var(--simple-brand)] text-white'
                       : 'border-[var(--simple-border)] bg-[var(--simple-surface-alt)] text-[var(--simple-ink)]'
@@ -935,7 +935,7 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
                   type="button"
                   onClick={() => setShowRejectedModal(false)}
                   aria-label={t(lang, 'common.close')}
-                  className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-[var(--simple-border)] text-[var(--simple-ink)]"
+                  className="inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-xl border border-[var(--simple-border)] text-[var(--simple-ink)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -983,7 +983,7 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
                   type="button"
                   onClick={() => setSelectedTxn(null)}
                   aria-label={t(lang, 'common.close')}
-                  className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-[var(--simple-border)] text-[var(--simple-ink)]"
+                  className="inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-xl border border-[var(--simple-border)] text-[var(--simple-ink)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -1160,27 +1160,27 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
             <span>{t(lang, 'record.formatTitle')}</span>
           </div>
           <div className="overflow-x-auto rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface)]">
-            <table className="w-full text-left text-[13px] text-[var(--simple-ink)]">
+            <table className="w-full table-fixed text-left text-[11px] text-[var(--simple-ink)] sm:text-[13px]">
               <thead className="border-b border-[var(--simple-border)] bg-[var(--simple-surface-alt)] font-bold">
                 <tr>
-                  <th className="px-2.5 py-1.5">{t(lang, 'record.exampleColDate')}</th>
-                  <th className="px-2.5 py-1.5">{t(lang, 'record.exampleColInOut')}</th>
-                  <th className="px-2.5 py-1.5">{t(lang, 'record.exampleColAmount')}</th>
-                  <th className="px-2.5 py-1.5">{t(lang, 'record.exampleColNote')}</th>
+                  <th className="w-[30%] px-1.5 py-1.5">{t(lang, 'record.exampleColDate')}</th>
+                  <th className="w-[26%] px-1.5 py-1.5">{t(lang, 'record.exampleColInOut')}</th>
+                  <th className="w-[22%] px-1.5 py-1.5">{t(lang, 'record.exampleColAmount')}</th>
+                  <th className="w-[22%] px-1.5 py-1.5">{t(lang, 'record.exampleColNote')}</th>
                 </tr>
               </thead>
               <tbody className="font-mono">
                 <tr className="border-b border-[var(--simple-border)]">
-                  <td className="px-2.5 py-1.5">2026-04-01</td>
-                  <td className="px-2.5 py-1.5 text-[var(--simple-success)]">{t(lang, 'record.exampleIn')}</td>
-                  <td className="px-2.5 py-1.5">450</td>
-                  <td className="px-2.5 py-1.5">Chai</td>
+                  <td className="px-1.5 py-1.5">2026-04-01</td>
+                  <td className="px-1.5 py-1.5 text-[var(--simple-success)]">{t(lang, 'record.exampleIn')}</td>
+                  <td className="simple-amount px-1.5 py-1.5">450</td>
+                  <td className="px-1.5 py-1.5">Chai</td>
                 </tr>
                 <tr>
-                  <td className="px-2.5 py-1.5">2026-04-02</td>
-                  <td className="px-2.5 py-1.5">{t(lang, 'record.exampleOut')}</td>
-                  <td className="px-2.5 py-1.5">180</td>
-                  <td className="px-2.5 py-1.5">Milk</td>
+                  <td className="px-1.5 py-1.5">2026-04-02</td>
+                  <td className="px-1.5 py-1.5">{t(lang, 'record.exampleOut')}</td>
+                  <td className="simple-amount px-1.5 py-1.5">180</td>
+                  <td className="px-1.5 py-1.5">Milk</td>
                 </tr>
               </tbody>
             </table>
@@ -1188,7 +1188,7 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
           <button
             type="button"
             onClick={handleDownloadSample}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-[15px] font-bold text-[var(--simple-brand)] underline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
+            className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 px-1 text-[15px] font-bold text-[var(--simple-brand)] underline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
           >
             <Download aria-hidden="true" className="h-4 w-4" />
             <span>{t(lang, 'record.downloadSample')}</span>

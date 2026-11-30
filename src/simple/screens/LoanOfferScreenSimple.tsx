@@ -459,7 +459,7 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenSimpleProps> = ({
           <p className="text-[16px] font-extrabold text-[var(--simple-ink)]">
             {t(lang, 'offer.tenureLabel')}
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {allowedTenures.map((months) => {
               const active = effectiveTenure === months;
               return (
@@ -468,7 +468,7 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenSimpleProps> = ({
                   type="button"
                   aria-pressed={active}
                   onClick={() => handleTenurePick(months)}
-                  className={`min-h-[48px] min-w-[72px] cursor-pointer rounded-xl border px-3.5 py-2 text-[16px] font-extrabold ${
+                  className={`min-h-[48px] w-full cursor-pointer rounded-xl border px-3 py-2 text-[16px] font-extrabold ${
                     active
                       ? 'border-[var(--simple-brand)] bg-[var(--simple-brand)] text-white'
                       : 'border-[var(--simple-border)] bg-[var(--simple-surface-alt)] text-[var(--simple-ink)]'
@@ -484,14 +484,14 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenSimpleProps> = ({
 
       {/* 4. Live Server-Computed Cost Breakdown Card */}
       <div className="simple-card space-y-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[18px] font-extrabold text-[var(--simple-ink)]">
             {t(lang, 'offer.breakdownTitle')}
           </h2>
           <button
             type="button"
             onClick={() => setShowFormula((v) => !v)}
-            className="min-h-[44px] cursor-pointer text-[14px] font-bold text-[var(--simple-brand)] underline"
+            className="inline-flex min-h-[48px] shrink-0 cursor-pointer items-center px-1 text-[14px] font-bold text-[var(--simple-brand)] underline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
           >
             {t(lang, 'offer.seeFormula')}
           </button>
@@ -654,7 +654,7 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenSimpleProps> = ({
                 type="button"
                 onClick={() => setShowSummarySheet(false)}
                 aria-label={t(lang, 'common.close')}
-                className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-[var(--simple-border)] text-[var(--simple-ink)]"
+                className="inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-xl border border-[var(--simple-border)] text-[var(--simple-ink)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
               >
                 <X className="h-5 w-5" />
               </button>

@@ -48,8 +48,12 @@
   --simple-text-label: 14px;
   --simple-text-headline: 28px;
   --simple-tap-min: 56px;
+  --simple-tap-utility: 48px;
   --simple-radius-card: 16px;
   --simple-radius-btn: 16px;
+  --simple-motion-enter: 200ms;
+  --simple-motion-press: 160ms;
+  --simple-focus-ring: 4px solid var(--simple-ink);
 
   font-family: var(--simple-font-sans);
   font-size: var(--simple-text-base);
@@ -74,7 +78,11 @@
 }
 
 .simple-btn-press {
-  transition: transform 180ms ease-out, background-color 180ms ease-out, border-color 180ms ease-out, box-shadow 180ms ease-out;
+  transition:
+    transform var(--simple-motion-press) ease-out,
+    background-color var(--simple-motion-press) ease-out,
+    border-color var(--simple-motion-press) ease-out,
+    box-shadow var(--simple-motion-press) ease-out;
 }
 
 .simple-btn-press:active:not(:disabled) {
@@ -93,7 +101,7 @@
 }
 
 .simple-screen-enter {
-  animation: simpleScreenEnter 200ms ease-out;
+  animation: simpleScreenEnter var(--simple-motion-enter) ease-out;
 }
 
 .simple-headline {
