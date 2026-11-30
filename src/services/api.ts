@@ -614,6 +614,55 @@ export const apiService = {
     }
   },
 
+  /** Recalculates offer breakdown through /api/underwrite for a chosen amount/tenure. */
+  async recalculateOffer(params: {
+    monthlyInflow: number;
+    monthlyOutflow: number;
+    dailyTxnCount: number;
+    volatilityScore: number;
+    lowBalanceDays: number;
+    topCustomerConcentration: number;
+    monthsCovered: number;
+    creditCount: number;
+    requestedAmount?: number;
+    requestedTenureMonths?: number;
+  }): Promise<{
+    decision: 'ELIGIBLE' | 'NEEDS_MORE_DATA' | 'NOT_YET';
+    offer: {
+      maxAmount: number;
+      minAmount: number;
+      selectedAmount: number;
+      step: number;
+      tenureMonths: number;
+      allowedTenures: number[];
+      minFeasibleTenure: number;
+      interestRateMonthly: number;
+      monthlyCost: number;
+      totalCost: number;
+      totalToRepay: number;
+      skimRatePercent: number;
+      workedExampleOn100: { sale: number; toLoan: number; kept: number };
+    } | null;
+  }> {
+    const res = await fetchWithTimeout('/api/underwrite', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success) {
+      throw new ApiServiceError(
+        extractApiError(json, 'Could not update loan terms.'),
+        json?.error?.code,
+        { status: res.status }
+      );
+    }
+    return {
+      decision: json.decision,
+      offer: json.offer ?? null,
+    };
+  },
+
   async synthesizeSpeech(text: string, language: LanguageCode): Promise<Blob> {
     const res = await fetchWithTimeout('/api/speak', {
       method: 'POST',

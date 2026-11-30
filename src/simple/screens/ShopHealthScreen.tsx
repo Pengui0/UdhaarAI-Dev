@@ -16,6 +16,7 @@ import {
 import type { CashflowReportData, LanguageCode } from '../../types';
 import { formatSimpleRupees, t } from '../i18n';
 import { computeHealthTrafficLight, getCheckCopyKeys } from '../healthSignal';
+import { formatEligibilityMetric } from '../offerController';
 import { simpleSpeech } from '../speech';
 import { BottomActionBar } from '../components/BottomActionBar';
 import { MoneyBar } from '../components/MoneyBar';
@@ -55,6 +56,19 @@ export const ShopHealthScreen: React.FC<ShopHealthScreenProps> = ({
     monthsCovered: report.monthsCovered,
   });
 
+  const decision = report.decision ?? (report.eligibleAmount > 0 ? 'ELIGIBLE' : 'NOT_YET');
+  const decisionChipText =
+    decision === 'ELIGIBLE'
+      ? t(lang, 'health.decisionEligible')
+      : decision === 'NEEDS_MORE_DATA'
+        ? t(lang, 'health.decisionNeedsMore')
+        : t(lang, 'health.decisionNotYet');
+
+  const decisionChipClass =
+    decision === 'ELIGIBLE'
+      ? 'border-[var(--simple-success)] bg-[var(--simple-green-bg)] text-[var(--simple-success)]'
+      : 'border-[var(--simple-warn)] bg-[var(--simple-amber-bg)] text-[var(--simple-warn)]';
+
   const word = t(lang, signal.wordKey);
   const sentence = t(lang, signal.sentenceKey);
   const maxMoney = Math.max(report.avgMonthlyIncome, report.avgMonthlyExpenses, 1);
@@ -76,33 +90,58 @@ export const ShopHealthScreen: React.FC<ShopHealthScreenProps> = ({
   return (
     <section className="flex flex-1 flex-col gap-4">
       <ScreenHeroBand
-        title={t(lang, 'health.title')}
+        title={t(lang, 'health.checkHeading')}
         subtitle={sentence}
         icon={<Activity className="h-6 w-6" strokeWidth={2} />}
       />
 
-      <div className="relative z-10 -mt-6">
+      {/* Eligibility Summary Chip + Health Traffic Light */}
+      <div className="simple-card relative z-10 -mt-6 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[15px] font-bold text-[var(--simple-ink-muted)]">
+            {t(lang, 'health.checksTitle')}
+          </span>
+          <span
+            role="status"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-[15px] font-extrabold ${decisionChipClass}`}
+          >
+            {decision === 'ELIGIBLE' ? (
+              <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
+            ) : (
+              <XCircle aria-hidden="true" className="h-4 w-4" />
+            )}
+            <span>{decisionChipText}</span>
+          </span>
+        </div>
+
         <TrafficLight
           status={signal.status}
           word={word}
           sentence={sentence}
-          spokenLabel={`${word}. ${sentence}`}
+          spokenLabel={`${decisionChipText}. ${word}. ${sentence}`}
         />
       </div>
 
-      {/* Checks from eligibility engine as tappable picture rows */}
+      {/* Checklist card driven directly by server checks array */}
       {checks.length > 0 && (
         <div className="simple-card space-y-3">
           <h2 className="text-[19px] font-extrabold text-[var(--simple-ink)]">
             {t(lang, 'health.checksTitle')}
           </h2>
-          <ul className="space-y-2">
+          <ul className="space-y-2.5">
             {checks.map((chk) => {
               const Icon = CHECK_ICON[chk.code] ?? CheckCircle2;
               const copy = getCheckCopyKeys(chk.code);
               const label = copy ? t(lang, copy.labelKey) : chk.code;
               const improveText = copy ? t(lang, copy.improveKey) : '';
-              const spoken = chk.passed || !improveText ? label : `${label}. ${improveText}`;
+              const actualStr = formatEligibilityMetric(chk.code, chk.actual);
+              const reqStr = formatEligibilityMetric(chk.code, chk.required);
+              const yourLine = t(lang, 'health.checkYourValue', { value: actualStr });
+              const reqLine = t(lang, 'health.checkRequiredValue', { value: reqStr });
+              const spoken = chk.passed
+                ? `${label}. ${yourLine}. ${t(lang, 'health.checkPassed')}`
+                : `${label}. ${yourLine}. ${reqLine}. ${improveText}`;
+
               return (
                 <li key={chk.code}>
                   <button
@@ -113,19 +152,27 @@ export const ShopHealthScreen: React.FC<ShopHealthScreenProps> = ({
                     }}
                     aria-label={spoken}
                     data-spoken-label={spoken}
-                    className={`simple-tap-target simple-btn-press flex w-full cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-3 text-left text-[17px] font-bold focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] ${
+                    className={`simple-tap-target simple-btn-press flex w-full cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-3 text-left focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] ${
                       chk.passed
                         ? 'border-[var(--simple-success)]/35 bg-[var(--simple-green-bg)] text-[var(--simple-success)]'
-                        : 'border-[var(--simple-warn)]/40 bg-[var(--simple-amber-bg)] text-[var(--simple-warn)]'
+                        : 'border-[var(--simple-warn)]/45 bg-[var(--simple-amber-bg)] text-[var(--simple-warn)]'
                     }`}
                   >
                     <span
                       aria-hidden="true"
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--simple-surface)]"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--simple-surface)] text-[var(--simple-brand)]"
                     >
-                      <Icon className="h-6 w-6" strokeWidth={2} />
+                      <Icon className="h-5 w-5" strokeWidth={2} />
                     </span>
-                    <span className="min-w-0 flex-1 break-words text-[var(--simple-ink)]">{label}</span>
+                    <span className="min-w-0 flex-1 space-y-0.5">
+                      <span className="block break-words text-[16px] font-extrabold text-[var(--simple-ink)]">
+                        {label}
+                      </span>
+                      <span className="flex flex-wrap gap-x-3 text-[13px] font-bold text-[var(--simple-ink-muted)]">
+                        <span>{yourLine}</span>
+                        <span>{reqLine}</span>
+                      </span>
+                    </span>
                     {chk.passed ? (
                       <CheckCircle2 aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
                     ) : (
@@ -188,7 +235,7 @@ export const ShopHealthScreen: React.FC<ShopHealthScreenProps> = ({
           <h2 className="text-[19px] font-extrabold text-[var(--simple-warn)]">
             {t(lang, 'health.whatToImprove')}
           </h2>
-          <ul className="space-y-1.5 text-[17px] font-semibold text-[var(--simple-ink)]">
+          <ul className="space-y-1.5 text-[16px] font-semibold text-[var(--simple-ink)]">
             {failedChecks.map((chk) => {
               const copy = getCheckCopyKeys(chk.code);
               if (!copy) return null;

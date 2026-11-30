@@ -9,7 +9,7 @@ import { ConsentScreen } from './screens/ConsentScreen';
 import { AboutShopScreen } from './screens/AboutShopScreen';
 import { RecordScreen } from './screens/RecordScreen';
 import { ShopHealthScreen } from './screens/ShopHealthScreen';
-import { LoanOfferScreenSimple } from './screens/LoanOfferScreenSimple';
+import { LoanOfferScreenSimple, type SelectedOfferOverride } from './screens/LoanOfferScreenSimple';
 import { ReviewOfferScreen } from './screens/ReviewOfferScreen';
 import { RepaymentScreenSimple } from './screens/RepaymentScreenSimple';
 import { PlaceholderScreen } from './screens/PlaceholderScreen';
@@ -129,6 +129,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
     last4Digits: '',
   });
   const [selectedShopId, setSelectedShopId] = useState<string | null>(savedSimpleFlow.selectedShopId ?? null);
+  const [selectedOfferOverride, setSelectedOfferOverride] = useState<SelectedOfferOverride | null>(null);
   const [showFirstRunGuide, setShowFirstRunGuide] = useState(false);
   const [speechState, setSpeechState] = useState<SimpleSpeechState>(() =>
     simpleSpeech.getState()
@@ -306,6 +307,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
     hasConsentedRef.current = false;
     pendingConsentRef.current = null;
     setSelectedShopId(null);
+    setSelectedOfferOverride(null);
     setAboutShop({
       ownerName: '',
       shopType: 'tea-stall',
@@ -402,6 +404,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
     (report: CashflowReportData, shopId: string) => {
       flow.applyParsedReport(report);
       setSelectedShopId(shopId);
+      setSelectedOfferOverride(null);
     },
     [flow]
   );
@@ -608,6 +611,8 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
           <LoanOfferScreenSimple
             lang={lang}
             report={flow.reportData}
+            initialOfferOverride={selectedOfferOverride}
+            onOfferChanged={setSelectedOfferOverride}
             onAcceptOffer={() => navigateToStep('review')}
             onTryAnotherRecord={() => navigateToStep('record')}
             onBack={handleBack}
@@ -626,7 +631,17 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
         (flow.reportData && flow.reportData.decision === 'ELIGIBLE' ? (
           <ReviewOfferScreen
             lang={lang}
-            report={flow.reportData}
+            report={
+              selectedOfferOverride
+                ? {
+                    ...flow.reportData,
+                    eligibleAmount: selectedOfferOverride.amount,
+                    tenureMonths: selectedOfferOverride.tenureMonths,
+                    interestRate: selectedOfferOverride.interestRateMonthly,
+                    skimRatePercent: selectedOfferOverride.skimRatePercent,
+                  }
+                : flow.reportData
+            }
             onLoanApproved={handleLoanApproved}
             onNotEligible={() => navigateToStep('record')}
             onBack={handleBack}

@@ -740,6 +740,8 @@ export async function createServerApp() {
         topCustomerConcentration,
         monthsCovered = 3,
         creditCount = 30,
+        requestedAmount,
+        requestedTenureMonths,
       } = body;
 
       const eligibility = computeEligibility(
@@ -769,6 +771,131 @@ export async function createServerApp() {
         eligible: eligibility.decision === 'ELIGIBLE',
       });
 
+      let offer: {
+        maxAmount: number;
+        minAmount: number;
+        selectedAmount: number;
+        step: number;
+        tenureMonths: number;
+        allowedTenures: number[];
+        minFeasibleTenure: number;
+        interestRateMonthly: number;
+        monthlyCost: number;
+        totalCost: number;
+        totalToRepay: number;
+        skimRatePercent: number;
+        workedExampleOn100: { sale: number; toLoan: number; kept: number };
+      } | null = null;
+
+      if (eligibility.decision !== 'ELIGIBLE') {
+        if (requestedAmount !== undefined) {
+          return res.status(409).json({
+            success: false,
+            error: {
+              code: 'NOT_ELIGIBLE',
+              message: 'Statement is not eligible for a loan offer yet.',
+            },
+            decision: eligibility.decision,
+            reasons: eligibility.reasons,
+            checks: eligibility.checks,
+          });
+        }
+      } else {
+        const minLimit = Math.min(25000, eligibleAmount);
+        if (requestedAmount !== undefined) {
+          if (!Number.isInteger(requestedAmount) || requestedAmount % 5000 !== 0) {
+            return sendApiError(
+              res,
+              400,
+              'INVALID_REQUESTED_AMOUNT',
+              'requestedAmount must be a positive multiple of 5000.'
+            );
+          }
+          if (requestedAmount < minLimit || requestedAmount > eligibleAmount) {
+            return sendApiError(
+              res,
+              400,
+              'AMOUNT_OUT_OF_RANGE',
+              `requestedAmount must be between ${minLimit} and ${eligibleAmount}.`
+            );
+          }
+        }
+
+        const selectedAmount = requestedAmount ?? eligibleAmount;
+        const minFeasibleTenure = estimateProjectedRepaymentMonths(
+          selectedAmount,
+          monthlyInflow,
+          interestRateMonthly,
+          recommendedSkimRate,
+          120
+        );
+        const standardWindows = [3, 6, 9, 12, 18, 24, 36, 48, 60];
+        const allowedTenures = Array.from(
+          new Set([
+            minFeasibleTenure,
+            ...standardWindows.filter((m) =>
+              projectedSkimsCoverRepayment(
+                selectedAmount,
+                monthlyInflow,
+                recommendedSkimRate,
+                interestRateMonthly,
+                m
+              )
+            ),
+          ])
+        )
+          .filter((m) => m >= minFeasibleTenure && m <= 120)
+          .sort((a, b) => a - b)
+          .slice(0, 5);
+
+        if (requestedTenureMonths !== undefined) {
+          if (
+            !projectedSkimsCoverRepayment(
+              selectedAmount,
+              monthlyInflow,
+              recommendedSkimRate,
+              interestRateMonthly,
+              requestedTenureMonths
+            )
+          ) {
+            return sendApiError(
+              res,
+              400,
+              'INVALID_REQUESTED_TENURE',
+              `requestedTenureMonths must be at least ${minFeasibleTenure} months to cover repayment.`
+            );
+          }
+        }
+
+        const selectedTenure = requestedTenureMonths ?? minFeasibleTenure;
+        const totals = calculateLoanRepaymentTotals(
+          selectedAmount,
+          interestRateMonthly,
+          selectedTenure
+        );
+        const skimOn100 = Math.round(recommendedSkimRate * 10) / 10;
+
+        offer = {
+          maxAmount: eligibleAmount,
+          minAmount: minLimit,
+          selectedAmount,
+          step: 5000,
+          tenureMonths: selectedTenure,
+          allowedTenures,
+          minFeasibleTenure,
+          interestRateMonthly,
+          monthlyCost: totals.monthlyInterest,
+          totalCost: totals.totalInterest,
+          totalToRepay: totals.totalRepayable,
+          skimRatePercent: recommendedSkimRate,
+          workedExampleOn100: {
+            sale: 100,
+            toLoan: skimOn100,
+            kept: Math.max(0, Math.round((100 - skimOn100) * 10) / 10),
+          },
+        };
+      }
+
       const scoreResult = computeCreditScoreWithEngine({
         avgMonthlyIncome: monthlyInflow,
         avgMonthlyExpenses: monthlyOutflow,
@@ -787,6 +914,7 @@ export async function createServerApp() {
         decision: eligibility.decision,
         reasons: eligibility.reasons,
         checks: eligibility.checks,
+        offer,
         metrics: {
           monthlyInflow,
           monthlyOutflow,

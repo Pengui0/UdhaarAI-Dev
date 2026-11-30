@@ -40,6 +40,8 @@ export const underwriteBodySchema = z.object({
   topCustomerConcentration: nonNegativeFinite(100).default(8.4),
   monthsCovered: z.coerce.number().finite().min(0).max(120).optional(),
   creditCount: z.coerce.number().finite().min(0).max(1_000_000).optional(),
+  requestedAmount: z.coerce.number().finite().positive().max(100_000_000).optional(),
+  requestedTenureMonths: z.coerce.number().int().min(1).max(120).optional(),
   category: z.string().trim().max(80).optional(),
   merchantName: z.string().trim().max(80).optional(),
   language: z.string().trim().max(30).optional(),
