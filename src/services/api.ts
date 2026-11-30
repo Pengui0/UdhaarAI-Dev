@@ -1,4 +1,11 @@
-import { LanguageCode, MerchantPersona, CashflowReportData, SkimPaymentResult, ActiveLoan } from '../types';
+import {
+  LanguageCode,
+  MerchantPersona,
+  CashflowReportData,
+  SkimPaymentResult,
+  ActiveLoan,
+  StatementParseReport,
+} from '../types';
 import { SoundboxAudioService } from './soundboxAudio';
 import { getSupabaseClient } from '../lib/supabaseClient';
 
@@ -91,6 +98,7 @@ export interface ParsedStatementResult {
     debitCount: number;
     totalCount: number;
   };
+  parseReport?: StatementParseReport;
   transactions?: Array<{
     id: string;
     date: string;

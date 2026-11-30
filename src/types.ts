@@ -81,6 +81,24 @@ export interface MerchantPersona {
   }>;
 }
 
+export interface StatementParseReport {
+  totalRows: number;
+  acceptedRows: number;
+  rejectedRows: Array<{
+    line: number;
+    reason: string;
+    rawLine: string;
+  }>;
+  firstDate: string | null;
+  lastDate: string | null;
+  monthsCovered: number;
+  creditCount: number;
+  debitCount: number;
+  duplicatesRemoved: number;
+  selfTransfersExcluded: number;
+  categoryCounts: Record<UPITransaction['category'], number>;
+}
+
 export interface CashflowReportData {
   reportId: string;
   generatedAt: string;
@@ -97,6 +115,7 @@ export interface CashflowReportData {
   cashBufferDays: number;
   creditCount?: number;
   debitCount?: number;
+  parseReport?: StatementParseReport;
   eligibleAmount: number;
   interestRate: number;
   tenureMonths: number;

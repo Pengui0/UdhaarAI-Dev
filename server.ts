@@ -6,8 +6,9 @@ import { PDFParse } from 'pdf-parse';
 import dotenv from 'dotenv';
 import type { z } from 'zod';
 import {
-  parseRawStatement,
-  parsePdfStatementText,
+  buildParseReport,
+  parseRawStatementWithReport,
+  parsePdfStatementWithReport,
   computeAnalytics,
   computeCreditScoreWithEngine,
   type ParsedAnalytics,
@@ -303,7 +304,8 @@ export async function createServerApp() {
       }
 
       const { merchantId, ttlEpoch } = await resolveMerchantContext(req, res, dataRepo.mode);
-      const parsedTransactions = parseRawStatement(rawText);
+      const { transactions: parsedTransactions, report: rawParseReport } =
+        parseRawStatementWithReport(rawText);
       if (parsedTransactions.length < 5) {
         return sendApiError(
           res,
@@ -314,6 +316,7 @@ export async function createServerApp() {
       }
 
       const transactions = await enrichTransactionsWithLlm(parsedTransactions, res);
+      const parseReport = buildParseReport(rawParseReport, transactions);
 
       const analytics = computeAnalytics(transactions);
       const businessTxns = transactions.filter((t) => t.category !== 'PERSONAL_TRANSFER');
@@ -346,6 +349,7 @@ export async function createServerApp() {
         success: true,
         transactionCount: transactions.length,
         txnCounts,
+        parseReport,
         transactions: transactions.slice(0, 500), // cap payload size
         analytics,
         creditScoreEstimate,
@@ -392,7 +396,8 @@ export async function createServerApp() {
       const { merchantId, ttlEpoch } = await resolveMerchantContext(req, res, dataRepo.mode);
       parser = new PDFParse({ data: pdfBytes });
       const extraction = await parser.getText();
-      const parsedTransactions = parsePdfStatementText(extraction.text);
+      const { transactions: parsedTransactions, report: rawParseReport } =
+        parsePdfStatementWithReport(extraction.text);
       if (parsedTransactions.length < 5) {
         return sendApiError(
           res,
@@ -403,6 +408,7 @@ export async function createServerApp() {
       }
 
       const transactions = await enrichTransactionsWithLlm(parsedTransactions, res);
+      const parseReport = buildParseReport(rawParseReport, transactions);
 
       const analytics = computeAnalytics(transactions);
       const businessTxns = transactions.filter((t) => t.category !== 'PERSONAL_TRANSFER');
@@ -435,6 +441,7 @@ export async function createServerApp() {
         success: true,
         transactionCount: transactions.length,
         txnCounts,
+        parseReport,
         transactions: transactions.slice(0, 500),
         analytics,
         creditScoreEstimate,
@@ -517,8 +524,10 @@ export async function createServerApp() {
       const rows = extracted.map((item) =>
         `${item.date},${item.direction},${item.amount},${item.memo.replace(/[\r\n,]+/g, ' ')}`
       );
-      const parsedTransactions = parseRawStatement(`date,direction,amount,memo\n${rows.join('\n')}`);
+      const { transactions: parsedTransactions, report: rawParseReport } =
+        parseRawStatementWithReport(`date,direction,amount,memo\n${rows.join('\n')}`);
       const transactions = await enrichTransactionsWithLlm(parsedTransactions, res);
+      const parseReport = buildParseReport(rawParseReport, transactions);
       const analytics = computeAnalytics(transactions);
       const businessTxns = transactions.filter((txn) => txn.category !== 'PERSONAL_TRANSFER');
       const txnCounts = {
@@ -550,6 +559,7 @@ export async function createServerApp() {
         source: 'image',
         transactionCount: transactions.length,
         txnCounts,
+        parseReport,
         transactions: transactions.slice(0, 500),
         analytics,
         creditScoreEstimate: scoreResult.creditScore,

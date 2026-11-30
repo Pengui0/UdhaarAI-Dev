@@ -23,6 +23,31 @@ export interface MonthlyCashflowPoint {
   qrSharePercent: number;
 }
 
+export interface RejectedParseRow {
+  line: number;
+  reason: string;
+  rawLine: string;
+}
+
+export interface ParseReport {
+  totalRows: number;
+  acceptedRows: number;
+  rejectedRows: RejectedParseRow[];
+  firstDate: string | null;
+  lastDate: string | null;
+  monthsCovered: number;
+  creditCount: number;
+  debitCount: number;
+  duplicatesRemoved: number;
+  selfTransfersExcluded: number;
+  categoryCounts: Record<ParsedTxn['category'], number>;
+}
+
+export interface StatementParseResult {
+  transactions: ParsedTxn[];
+  report: ParseReport;
+}
+
 export interface ParsedAnalytics {
   avgMonthlyIncome: number;
   avgMonthlyExpenses: number;
@@ -70,109 +95,327 @@ export function categorize(memo: string, direction: 'CREDIT' | 'DEBIT'): ParsedT
   return 'SUPPLIER_OUTFLOW';
 }
 
-/**
- * Parses raw CSV-style transaction text: "date,direction,amount,memo" per line.
- * Tolerant of a header row, blank lines, and extra whitespace.
- */
-export function parseRawStatement(rawText: string): ParsedTxn[] {
-  const structuredRows = parseBankDelimitedStatement(rawText);
-  if (structuredRows.length > 0) return structuredRows;
+function emptyCategoryCounts(): Record<ParsedTxn['category'], number> {
+  return {
+    CUSTOMER_QR_INFLOW: 0,
+    SUPPLIER_OUTFLOW: 0,
+    UTILITY_EXPENSE: 0,
+    RENT: 0,
+    PERSONAL_TRANSFER: 0,
+  };
+}
 
-  const lines = rawText
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0 && !/^date\s*,\s*direction/i.test(l));
+export function buildParseReport(
+  rawStats: {
+    totalRows: number;
+    rejectedRows: RejectedParseRow[];
+    duplicatesRemoved: number;
+  },
+  transactions: ParsedTxn[]
+): ParseReport {
+  const categoryCounts = emptyCategoryCounts();
+  let selfTransfersExcluded = 0;
+  let creditCount = 0;
+  let debitCount = 0;
 
-  const txns: ParsedTxn[] = [];
+  for (const t of transactions) {
+    categoryCounts[t.category] = (categoryCounts[t.category] || 0) + 1;
+    if (t.category === 'PERSONAL_TRANSFER') {
+      selfTransfersExcluded += 1;
+    } else if (t.direction === 'CREDIT') {
+      creditCount += 1;
+    } else {
+      debitCount += 1;
+    }
+  }
+
+  const businessDates = transactions
+    .filter((t) => t.category !== 'PERSONAL_TRANSFER')
+    .map((t) => t.date)
+    .sort();
+  const datePool =
+    businessDates.length > 0
+      ? businessDates
+      : transactions.map((t) => t.date).sort();
+
+  const firstDate = datePool.length > 0 ? datePool[0] : null;
+  const lastDate = datePool.length > 0 ? datePool[datePool.length - 1] : null;
+  const monthsCovered = new Set(datePool.map((d) => d.slice(0, 7))).size;
+
+  return {
+    totalRows: rawStats.totalRows,
+    acceptedRows: transactions.length,
+    rejectedRows: rawStats.rejectedRows,
+    firstDate,
+    lastDate,
+    monthsCovered,
+    creditCount,
+    debitCount,
+    duplicatesRemoved: rawStats.duplicatesRemoved,
+    selfTransfersExcluded,
+    categoryCounts,
+  };
+}
+
+function normalizeDirectionValue(raw?: string): 'CREDIT' | 'DEBIT' | null {
+  const val = (raw || '').trim().toUpperCase();
+  if (val === 'CREDIT' || val === 'CR') return 'CREDIT';
+  if (val === 'DEBIT' || val === 'DR') return 'DEBIT';
+  return null;
+}
+
+function parsePositiveAmount(raw?: string): number | null {
+  if (!raw) return null;
+  const cleaned = raw
+    .trim()
+    .replace(/^['"]|['"]$/g, '')
+    .replace(/[₹,\s]/g, '')
+    .replace(/^(?:INR|RS\.?)/i, '')
+    .replace(/^\+/, '');
+  if (!/^\d+(?:\.\d+)?$/.test(cleaned)) return null;
+  const num = Number(cleaned);
+  if (!Number.isFinite(num) || num <= 0 || num >= 1_000_000_000_000) return null;
+  return Math.round(num * 100) / 100;
+}
+
+function parseCsvRecords(rawText: string): Array<{ line: number; rawLine: string }> {
+  const stripped = rawText.replace(/^\uFEFF/, '');
+  const lines = stripped.split(/\r?\n/);
+  const rows: Array<{ line: number; rawLine: string }> = [];
+  let buffer = '';
+  let startLine = 1;
+  let inQuotes = false;
+
+  const countQuotesToggle = (chunk: string, initialInQuotes: boolean) => {
+    let q = initialInQuotes;
+    for (let i = 0; i < chunk.length; i++) {
+      if (chunk[i] === '"') {
+        if (q && chunk[i + 1] === '"') {
+          i++;
+        } else {
+          q = !q;
+        }
+      }
+    }
+    return q;
+  };
 
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const firstComma = line.indexOf(',');
-    const secondComma = line.indexOf(',', firstComma + 1);
-    const thirdComma = line.indexOf(',', secondComma + 1);
-    if (firstComma === -1 || secondComma === -1 || thirdComma === -1) continue;
+    const rawLine = lines[i];
+    if (!inQuotes) {
+      if (!rawLine.trim()) continue;
+      startLine = i + 1;
+      buffer = rawLine;
+    } else {
+      buffer += ` ${rawLine}`;
+    }
+    inQuotes = countQuotesToggle(rawLine, inQuotes);
+    if (!inQuotes) {
+      rows.push({ line: startLine, rawLine: buffer });
+      buffer = '';
+    }
+  }
+  if (buffer.trim()) {
+    rows.push({ line: startLine, rawLine: buffer });
+  }
+  return rows;
+}
 
-    const dateRaw = line.slice(0, firstComma).trim();
-    const dirRaw = line.slice(firstComma + 1, secondComma).trim().toUpperCase();
-    const amtRaw = line.slice(secondComma + 1, thirdComma).trim();
-    const memo = line.slice(thirdComma + 1).trim();
+/**
+ * Parses raw CSV/TXT transaction statements and returns both accepted
+ * transactions and a structured ParseReport with line-level rejection reasons,
+ * duplicate removal counts, and self-transfer counts.
+ */
+export function parseRawStatementWithReport(rawText: string): StatementParseResult {
+  const physicalRows = parseCsvRecords(rawText);
+  if (physicalRows.length === 0) {
+    return {
+      transactions: [],
+      report: buildParseReport({ totalRows: 0, rejectedRows: [], duplicatesRemoved: 0 }, []),
+    };
+  }
 
-    const amount = parseFloat(amtRaw);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateRaw)) continue;
-    if (dirRaw !== 'CREDIT' && dirRaw !== 'DEBIT') continue;
-    if (isNaN(amount) || amount <= 0) continue;
+  const firstRaw = physicalRows[0].rawLine;
+  const delimiter = firstRaw.includes('\t') ? '\t' : ',';
+  const firstCells = splitDelimitedLine(firstRaw, delimiter);
+  const headerKeys = firstCells.map((value) =>
+    value.toLowerCase().replace(/[^a-z0-9]/g, '')
+  );
+  const findHeader = (...names: string[]) =>
+    headerKeys.findIndex((header) =>
+      names.some((name) => header === name || header.includes(name))
+    );
 
-    const direction = dirRaw as 'CREDIT' | 'DEBIT';
-    const category = categorize(memo, direction);
-    const counterparty = extractCounterparty(memo, direction);
+  const dateIdx = findHeader('date', 'transactiondate', 'valuedate');
+  const directionIdx = findHeader(
+    'direction',
+    'drcr',
+    'crdr',
+    'transactiontype',
+    'type'
+  );
+  const debitIdx = findHeader('withdrawal', 'debit', 'dramount');
+  const creditIdx = findHeader('deposit', 'credit', 'cramount');
+  const amountIdx = findHeader('amount', 'transactionamount');
+  const memoIdx = findHeader(
+    'memo',
+    'narration',
+    'particulars',
+    'description',
+    'remarks',
+    'details'
+  );
+
+  const hasHeader =
+    dateIdx >= 0 &&
+    (directionIdx >= 0 || debitIdx >= 0 || creditIdx >= 0 || amountIdx >= 0);
+
+  const isBankSplitColumns = hasHeader && (debitIdx >= 0 || creditIdx >= 0) && directionIdx < 0;
+  const effDateIdx = hasHeader ? dateIdx : 0;
+  const effDirIdx = hasHeader ? directionIdx : 1;
+  const effAmountIdx = hasHeader ? amountIdx : 2;
+  const effMemoIdx = hasHeader ? memoIdx : 3;
+
+  const dataRows = hasHeader ? physicalRows.slice(1) : physicalRows;
+  const txns: ParsedTxn[] = [];
+  const rejectedRows: RejectedParseRow[] = [];
+  const seenKeys = new Set<string>();
+  let duplicatesRemoved = 0;
+
+  for (let idx = 0; idx < dataRows.length; idx++) {
+    const { line, rawLine } = dataRows[idx];
+    const cells = splitDelimitedLine(rawLine, delimiter);
+
+    if (cells.length < (isBankSplitColumns ? 2 : 3)) {
+      rejectedRows.push({
+        line,
+        reason: 'Missing required columns (expected date, direction, amount, memo).',
+        rawLine,
+      });
+      continue;
+    }
+
+    const rawDate = (cells[effDateIdx] || '').trim();
+    const date = normalisePassbookDate(rawDate);
+    if (!date) {
+      rejectedRows.push({
+        line,
+        reason: `Invalid calendar date "${rawDate}".`,
+        rawLine,
+      });
+      continue;
+    }
+
+    let direction: 'CREDIT' | 'DEBIT' | null = null;
+    let amount: number | null = null;
+    let rawDirForReason = '';
+    let rawAmtForReason = '';
+
+    if (isBankSplitColumns) {
+      const debitRaw = debitIdx >= 0 ? cells[debitIdx] : '';
+      const creditRaw = creditIdx >= 0 ? cells[creditIdx] : '';
+      const debitVal = parsePositiveAmount(debitRaw);
+      const creditVal = parsePositiveAmount(creditRaw);
+      if (debitVal !== null && creditVal === null) {
+        direction = 'DEBIT';
+        amount = debitVal;
+      } else if (creditVal !== null && debitVal === null) {
+        direction = 'CREDIT';
+        amount = creditVal;
+      } else {
+        rawAmtForReason = `${debitRaw || ''}/${creditRaw || ''}`;
+      }
+    } else {
+      rawDirForReason = (cells[effDirIdx] || '').trim();
+      direction = normalizeDirectionValue(rawDirForReason);
+      rawAmtForReason = (cells[effAmountIdx] || '').trim();
+
+      if (!direction && amountIdx >= 0) {
+        const typeText = rawDirForReason.toUpperCase();
+        if (/\b(CR|CREDIT)\b/.test(typeText) || /^\+/.test(rawAmtForReason)) {
+          direction = 'CREDIT';
+        } else if (/\b(DR|DEBIT)\b/.test(typeText) || /^-/.test(rawAmtForReason)) {
+          direction = 'DEBIT';
+        }
+      }
+
+      if (direction) {
+        amount = parsePositiveAmount(rawAmtForReason);
+      }
+    }
+
+    if (!direction) {
+      rejectedRows.push({
+        line,
+        reason: `Invalid direction "${rawDirForReason}" — expected CREDIT or DEBIT.`,
+        rawLine,
+      });
+      continue;
+    }
+
+    if (amount === null) {
+      rejectedRows.push({
+        line,
+        reason: `Invalid amount "${rawAmtForReason}" — expected a positive number.`,
+        rawLine,
+      });
+      continue;
+    }
+
+    let memo = '';
+    if (effMemoIdx >= 0) {
+      if (!hasHeader && effMemoIdx === 3 && cells.length > 4) {
+        memo = cells.slice(effMemoIdx).join(', ').trim();
+      } else {
+        memo = (cells[effMemoIdx] || '').trim();
+      }
+    }
+    if (!memo && hasHeader && !isBankSplitColumns && cells.length > effAmountIdx + 1) {
+      memo = cells.slice(effAmountIdx + 1).join(', ').trim();
+    }
+    const cleanMemo = memo || 'Statement transaction';
+
+    const dedupeKey = `${date}|${direction}|${amount.toFixed(2)}|${cleanMemo
+      .replace(/\s+/g, ' ')
+      .toLowerCase()}`;
+    if (seenKeys.has(dedupeKey)) {
+      duplicatesRemoved += 1;
+      continue;
+    }
+    seenKeys.add(dedupeKey);
+
+    const category = categorize(cleanMemo, direction);
+    const counterparty = extractCounterparty(cleanMemo, direction);
 
     txns.push({
-      id: `TXN-${i}-${dateRaw}`,
-      date: dateRaw,
+      id: `TXN-${line}-${date}`,
+      date,
       direction,
       amount,
-      memo,
+      memo: cleanMemo,
       counterparty,
       category,
     });
   }
 
-  return txns;
+  return {
+    transactions: txns,
+    report: buildParseReport(
+      {
+        totalRows: dataRows.length,
+        rejectedRows,
+        duplicatesRemoved,
+      },
+      txns
+    ),
+  };
 }
 
-/** Supports common bank CSV/TXT headers such as Date, Narration, Withdrawal,
- * Deposit, Balance and Amount + Dr/Cr without changing the legacy CSV format. */
-function parseBankDelimitedStatement(rawText: string): ParsedTxn[] {
-  const lines = rawText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  if (lines.length < 2) return [];
-  const delimiter = lines[0].includes('\t') ? '\t' : ',';
-  const headers = splitDelimitedLine(lines[0], delimiter).map((value) => value.toLowerCase().replace(/[^a-z0-9]/g, ''));
-  const findHeader = (...names: string[]) => headers.findIndex((header) => names.some((name) => header === name || header.includes(name)));
-  const dateIndex = findHeader('date', 'transactiondate', 'valuedate');
-  const narrationIndex = findHeader('narration', 'particulars', 'description', 'remarks', 'details');
-  const debitIndex = findHeader('withdrawal', 'debit', 'dramount');
-  const creditIndex = findHeader('deposit', 'credit', 'cramount');
-  const amountIndex = findHeader('amount', 'transactionamount');
-  const directionIndex = findHeader('drcr', 'crdr', 'transactiontype', 'type');
-  if (dateIndex < 0 || (debitIndex < 0 && creditIndex < 0 && amountIndex < 0)) return [];
-
-  const txns: ParsedTxn[] = [];
-  for (let rowIndex = 1; rowIndex < lines.length; rowIndex++) {
-    const row = splitDelimitedLine(lines[rowIndex], delimiter);
-    const date = normalisePassbookDate(row[dateIndex] || '');
-    if (!date) continue;
-    const debit = numericCell(row[debitIndex]);
-    const credit = numericCell(row[creditIndex]);
-    const rawAmount = row[amountIndex] || '';
-    const amountValue = numericCell(rawAmount);
-    const type = (row[directionIndex] || '').toUpperCase();
-    let direction: 'CREDIT' | 'DEBIT' | null = null;
-    let amount = 0;
-
-    if (debit > 0) {
-      direction = 'DEBIT';
-      amount = debit;
-    } else if (credit > 0) {
-      direction = 'CREDIT';
-      amount = credit;
-    } else if (amountValue > 0) {
-      direction = /\b(CR|CREDIT)\b/.test(type) || /^\+/.test(rawAmount.trim()) ? 'CREDIT' : /\b(DR|DEBIT)\b/.test(type) || /^-/.test(rawAmount.trim()) ? 'DEBIT' : null;
-      amount = amountValue;
-    }
-    if (!direction || amount <= 0) continue;
-
-    const memo = (row[narrationIndex] || 'Bank statement transaction').trim();
-    txns.push({
-      id: `BANK-TXN-${rowIndex}-${date}`,
-      date,
-      direction,
-      amount,
-      memo,
-      counterparty: extractCounterparty(memo, direction),
-      category: categorize(memo, direction),
-    });
-  }
-  return txns;
+/**
+ * Parses raw CSV/TXT transaction text into valid ParsedTxn rows.
+ */
+export function parseRawStatement(rawText: string): ParsedTxn[] {
+  return parseRawStatementWithReport(rawText).transactions;
 }
 
 function splitDelimitedLine(line: string, delimiter: string): string[] {
@@ -195,36 +438,55 @@ function splitDelimitedLine(line: string, delimiter: string): string[] {
   return cells;
 }
 
-function numericCell(value?: string): number {
-  if (!value || value.trim() === '-') return 0;
-  const parsed = Number(value.replace(/[₹,\s]/g, '').replace(/^\+/, '').replace(/[^0-9.-]/g, ''));
-  return Number.isFinite(parsed) ? Math.abs(parsed) : 0;
-}
-
 /**
- * Parses text extracted from a bank passbook PDF. Unlike CSV exports, passbook
- * rows vary by bank, so this accepts the common date + narration + CR/DR +
- * amount shape and intentionally skips ambiguous rows rather than guessing.
+ * Parses text extracted from a bank passbook PDF and returns accepted rows
+ * plus a ParseReport.
  */
-export function parsePdfStatementText(extractedText: string): ParsedTxn[] {
+export function parsePdfStatementWithReport(extractedText: string): StatementParseResult {
   const text = extractedText.replace(/\u00a0/g, ' ').replace(/\r/g, '');
   const datePattern = /(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{2,4})/g;
   const dateMatches = [...text.matchAll(datePattern)];
   const txns: ParsedTxn[] = [];
+  const rejectedRows: RejectedParseRow[] = [];
+  const seenKeys = new Set<string>();
+  let duplicatesRemoved = 0;
 
   for (let i = 0; i < dateMatches.length; i++) {
     const match = dateMatches[i];
     const nextMatch = dateMatches[i + 1];
     const row = text.slice(match.index!, nextMatch?.index).replace(/\s+/g, ' ').trim();
     const date = normalisePassbookDate(match[0]);
-    if (!date) continue;
+    if (!date) {
+      rejectedRows.push({
+        line: i + 1,
+        reason: `Unrecognized date "${match[0]}".`,
+        rawLine: row.slice(0, 160),
+      });
+      continue;
+    }
 
     const remainder = row.slice(match[0].length).trim();
     const direction = detectPassbookDirection(remainder);
     const amount = extractPassbookAmount(remainder, direction);
-    if (!direction || !amount) continue;
+    if (!direction || !amount) {
+      rejectedRows.push({
+        line: i + 1,
+        reason: !direction ? 'Could not tell money in or out on this PDF row.' : 'Could not read amount on this PDF row.',
+        rawLine: row.slice(0, 160),
+      });
+      continue;
+    }
 
     const memo = remainder.slice(0, 220);
+    const dedupeKey = `${date}|${direction}|${amount.toFixed(2)}|${memo
+      .replace(/\s+/g, ' ')
+      .toLowerCase()}`;
+    if (seenKeys.has(dedupeKey)) {
+      duplicatesRemoved += 1;
+      continue;
+    }
+    seenKeys.add(dedupeKey);
+
     txns.push({
       id: `PDF-TXN-${i}-${date}`,
       date,
@@ -236,7 +498,21 @@ export function parsePdfStatementText(extractedText: string): ParsedTxn[] {
     });
   }
 
-  return txns;
+  return {
+    transactions: txns,
+    report: buildParseReport(
+      {
+        totalRows: dateMatches.length,
+        rejectedRows,
+        duplicatesRemoved,
+      },
+      txns
+    ),
+  };
+}
+
+export function parsePdfStatementText(extractedText: string): ParsedTxn[] {
+  return parsePdfStatementWithReport(extractedText).transactions;
 }
 
 function normalisePassbookDate(value: string): string | null {
@@ -338,14 +614,18 @@ export function computeAnalytics(txns: ParsedTxn[]): ParsedAnalytics {
     };
   });
 
+  const monthCount = monthlyData.length;
   const incomeValues = monthlyData.map((m) => m.inflow);
   const expenseValues = monthlyData.map((m) => m.outflow);
-  const avgMonthlyIncome = Math.round(incomeValues.reduce((a, b) => a + b, 0) / incomeValues.length);
-  const avgMonthlyExpenses = Math.round(expenseValues.reduce((a, b) => a + b, 0) / expenseValues.length);
+  const avgMonthlyIncome =
+    monthCount > 0 ? Math.round(incomeValues.reduce((a, b) => a + b, 0) / monthCount) : 0;
+  const avgMonthlyExpenses =
+    monthCount > 0 ? Math.round(expenseValues.reduce((a, b) => a + b, 0) / monthCount) : 0;
 
   // Volatility = coefficient of variation of monthly income, as a %
-  const mean = incomeValues.reduce((a, b) => a + b, 0) / incomeValues.length;
-  const variance = incomeValues.reduce((s, v) => s + Math.pow(v - mean, 2), 0) / incomeValues.length;
+  const mean = monthCount > 0 ? incomeValues.reduce((a, b) => a + b, 0) / monthCount : 0;
+  const variance =
+    monthCount > 0 ? incomeValues.reduce((s, v) => s + Math.pow(v - mean, 2), 0) / monthCount : 0;
   const stdDev = Math.sqrt(variance);
   const volatilityScore = mean > 0 ? Math.round((stdDev / mean) * 1000) / 10 : 0;
   const volatilityLabel: ParsedAnalytics['volatilityLabel'] =
@@ -370,8 +650,8 @@ export function computeAnalytics(txns: ParsedTxn[]): ParsedAnalytics {
   const topCustomerConcentration =
     totalCustomerInflow > 0 ? Math.round((topCustomerAmount / totalCustomerInflow) * 1000) / 10 : 0;
 
-  // Simulate running daily balance to find genuine low-balance days
-  const sortedTxns = [...txns].sort((a, b) => a.date.localeCompare(b.date));
+  // Simulate running daily balance on business transactions to find genuine low-balance days
+  const sortedTxns = [...business].sort((a, b) => a.date.localeCompare(b.date));
   const openingBalance = 5000;
   let balance = openingBalance;
   const dailyEndBalance = new Map<string, number>();
@@ -385,8 +665,8 @@ export function computeAnalytics(txns: ParsedTxn[]): ParsedAnalytics {
     if (bal < LOW_BALANCE_THRESHOLD) lowBalanceDays++;
   }
 
-  const distinctDays = new Set(txns.map((t) => t.date)).size;
-  const dailyTxnCount = distinctDays > 0 ? Math.round((txns.length / distinctDays) * 10) / 10 : 0;
+  const distinctDays = new Set(business.map((t) => t.date)).size;
+  const dailyTxnCount = distinctDays > 0 ? Math.round((business.length / distinctDays) * 10) / 10 : 0;
 
   return {
     avgMonthlyIncome,
@@ -398,7 +678,7 @@ export function computeAnalytics(txns: ParsedTxn[]): ParsedAnalytics {
     topCustomerName,
     dailyTxnCount,
     monthsCovered: sortedMonths.length,
-    totalTransactions: txns.length,
+    totalTransactions: business.length,
     monthlyData,
     excludedSelfTransfers,
   };
