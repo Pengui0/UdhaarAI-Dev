@@ -217,5 +217,22 @@ Command: `git grep -ni -E "RBI|compliant|encrypted|certified|NBFC|verified|bank-
 - **Blocked / Not Present:** `ml/data/adaption/parse_pairs.jsonl` does not exist in the repository, so Adaption Labs dataset cleanup, few-shot row selection, and robustness runs remain **NOT VERIFIED / BLOCKED** awaiting the source file.
 - **Not Verified Locally:**
   - Live AWS Bedrock, live AWS Polly audio synthesis, live DynamoDB, live Supabase Postgres, and live EC2 deployment (**NOT VERIFIED** without AWS credentials/cloud environment).
-  - Interactive touch/hold UI walkthrough in a real mobile/desktop browser across the updated 8 screens (**NOT VERIFIED** after these edits).
-  - Native-speaker review of the `232` translated strings in [docs/STRINGS_REVIEW.csv](docs/STRINGS_REVIEW.csv) (`reviewed by native speaker` column intentionally blank).
+  - Native-speaker review of the translated strings in [docs/STRINGS_REVIEW.csv](docs/STRINGS_REVIEW.csv) (`reviewed by native speaker` column intentionally blank).
+
+---
+
+## 12. Banking Intake, Offer/Review/Repayment Rebuild & Visual QA — **PASS** *(local + Playwright)* / **NOT VERIFIED** *(AWS)*
+
+- **Server & Simple Mode Rebuilds:**
+  - Permission/Consent screen ([src/simple/screens/ConsentScreen.tsx](src/simple/screens/ConsentScreen.tsx)) with `DELETE /api/my-data` cleanup across memory/DynamoDB/Supabase adapters and single prototype notice (`ConsentScreen` only).
+  - Statement `ParseReport` (`rejectedRows` physical 1-based line diagnostics, Dec–Jan cross-year calendar months, dedupe, self-transfer exclusion) and category-override recalculation (`POST /api/recalculate-statement`).
+  - Interactive eligibility checks & customizable ₹5,000-step offer terms (`POST /api/underwrite`), slow-week EMI comparison, 3-second Review hold with printable `'Loan started'` summary, and server-computed `'Based on your last 30 days of sales'` ledger & finish projections (`POST /api/repayment/preview`), `'Pay extra'` (`POST /api/repayment/extra`), `'Close loan early'` (`POST /api/repayment/close`), and downloadable printable statement, with Advanced sale simulation moved under collapsed **Developer tools**.
+- **Verified Automated Checks (post-edit):**
+  - `npm run lint` (`tsc --noEmit`) -> exit `0`
+  - `npm test` -> `40/40` passed (`0` failed), including `server/repayment/ledgerEngine.test.ts`, `statementParser.test.ts`, `underwriteOffer.test.ts`, `e2eApi.test.ts`
+  - Simple Mode tests -> `36/36` passed (`0` failed), including `i18n.test.ts` (`380` keys aligned with `docs/STRINGS_REVIEW.csv`, `< 12` words in `en.ts`, zero missing keys across `en`/`hi`/`ta`/`bn`/`mr`), `ledgerController.test.ts`, `offerController.test.ts`, `reviewHoldController.test.ts`
+  - `npm run eval` -> exit `0` (`evaluated=0`, `excluded_examples=5`)
+  - `npm run build` -> exit `0` (`dist/server.cjs` + Vite bundle)
+- **Playwright Visual QA (`360x740`, `412x915`, `768x1024`, 200% zoom):**
+  - Eliminated floating audio overlap across all screens (`Listen / Stop` docked cleanly in `BottomActionBar`), raised header/modal/filter controls to `>= 48px` height (`In` chip width measured `47px` at default pill padding), eliminated Tamil header ellipsis truncation and expected-format column clipping at `360px`, verified balanced `2x2` / `4x1` tenure pills, `aria-live` announcements, `.simple-amount` tabular numerals, and clean `200%` zoom reflow (`overflow=false`).
+- **Not Verified Locally:** Live AWS Bedrock, Amazon Polly (`audio/mpeg`), DynamoDB (`DATA_STORE=dynamodb`), Supabase (`DATA_STORE=supabase`), and EC2/CloudFront production deploy remain **NOT VERIFIED** without AWS credentials/cloud environment.

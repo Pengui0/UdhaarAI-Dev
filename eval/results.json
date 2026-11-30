@@ -1,6 +1,6 @@
 {
-  "date": "2026-11-29T17:16:45.791Z",
-  "commitHash": "14b6c27",
+  "date": "2026-11-30T08:59:35.676Z",
+  "commitHash": "a30dea3",
   "evaluatedRows": 0,
   "excludedExampleRows": 5,
   "warning": "WARNING: Only 0 labelled row(s) found (minimum 30 recommended). Evaluation metrics are not statistically meaningful.",
@@ -8,6 +8,20 @@
     {
       "provider": "deterministic",
       "modelId": "rules-engine",
+      "evaluatedRows": 0,
+      "directionAccuracy": null,
+      "amountAccuracy": null,
+      "categoryAccuracy": null,
+      "counterpartyTypeAccuracy": null,
+      "jsonValidityRate": null,
+      "fallbackRate": null,
+      "latencyP50Ms": null,
+      "latencyP95Ms": null,
+      "diffs": []
+    },
+    {
+      "provider": "gemini",
+      "modelId": "gemini-2.0-flash / gemini-1.5-flash",
       "evaluatedRows": 0,
       "directionAccuracy": null,
       "amountAccuracy": null,

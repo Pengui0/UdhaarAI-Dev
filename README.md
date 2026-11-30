@@ -11,21 +11,21 @@ UdhaarAI is a prototype for exploring how transaction history could support cash
 The Simple Mode flow guides a merchant through:
 
 1. Choosing a language: English, Hindi, Tamil, Bengali, or Marathi.
-2. Reviewing a consent and demo notice.
-3. Entering basic shop details.
-4. Trying a sample shop, uploading CSV/TXT or a text-based PDF, or taking/selecting a statement photo the browser can open.
-5. Reviewing the cashflow checks and their result.
-6. Seeing a simulated offer when the checks pass, or clear reasons when they do not.
-7. Reviewing offer details and explicitly confirming on screen.
-8. Trying simulated QR Auto-Skim repayments.
+2. Reviewing the permission card (prototype notice, read/keep rules, and one-tap **Delete my record** via `DELETE /api/my-data`).
+3. Entering basic shop details (shop name, type, years in business, optional UDYAM, and a preview code without real SMS).
+4. Trying a sample shop or uploading CSV, TXT, or text-based PDF files, with `ParseReport` row diagnostics (`POST /api/parse-statement`), windowed payments ledger, and category edits (`POST /api/recalculate-statement`).
+5. Reviewing the readiness indicator, money in/out bars, and all 6 deterministic checks (`ShopHealthScreen`).
+6. Customizing the eligible loan amount (in ₹5,000 steps) and tenure (`POST /api/underwrite`), comparing a half-sales slow week against a fixed EMI, or viewing friendly not-eligible guidance.
+7. Reviewing the loan summary card, holding for 3 seconds to confirm (`POST /api/loan/disburse`), and downloading or printing the `'Loan started'` HTML summary with server reference ID.
+8. Viewing the repayment dashboard (`RepaymentScreenSimple`): outstanding balance, paid so far, next review date, `'How you pay'` QR share explanation, server-computed `'Based on your last 30 days of sales'` ledger and finish projections (`POST /api/repayment/preview`), `'Pay extra'` (`POST /api/repayment/extra`), `'Close loan early'` (`POST /api/repayment/close`), and downloadable printable ledger statement.
 
-Simple Mode is the phone-friendly experience. It can read instructions aloud using Amazon Polly for English and Hindi when configured, with browser speech synthesis as a fallback. It does not use microphone voice commands. On a phone it remains in Simple Mode; Advanced Mode is available at laptop-width screens.
+Simple Mode is the phone-friendly experience. It reads screens aloud using Amazon Polly for English and Hindi when configured, with browser speech synthesis fallback. Controls use >=48px tap targets (`>=56px` primary buttons), docked audio playback so cards are never covered, tabular rupee formatting, and printable HTML/CSS sheets. Advanced Mode is available at laptop-width screens.
 
 Photo reading requires `LLM_PROVIDER=gemini` and a server-side `GEMINI_API_KEY`. The app resizes and converts a selected image to JPEG in the browser, sends it to Google Gemini, converts legible transaction rows, and asks the user to review them before continuing. Original photos up to 20 MB are accepted if the browser can open them; the converted image is limited to 8 MB. Photo reading needs an internet connection and cannot read every blurry, cropped, handwritten, password-protected, or unusual statement. A text-based PDF can be parsed without Gemini; scanned PDFs need to be photographed or exported to an image format the browser can open.
 
 ### Advanced Mode
 
-Advanced Mode provides the original dashboard-style experience with cashflow reports, loan offer details, repayment simulation, and the app architecture view. The mode switch is shown at laptop-width screens.
+Advanced Mode provides the detailed cashflow workspace, analytics charts, and architecture view. Manual customer QR / live-stream simulator controls live inside a collapsible **Developer tools** card that is off by default. The mode switch is shown at laptop-width screens.
 
 ## Eligibility flow
 
