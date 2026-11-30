@@ -95,6 +95,7 @@ export const ta: SimpleStrings = {
   'about.subtitle': 'உங்கள் கடையைப் பற்றி சொல்லுங்கள்.',
   'about.ownerNameLabel': 'உங்கள் பெயர்',
   'about.ownerNamePlaceholder': 'உங்கள் பெயரை எழுதுங்கள்',
+  'about.ownerNameRequired': 'தொடர உங்கள் பெயரை எழுதுங்கள்.',
   'about.yearsLabel': 'கடை நடத்திய ஆண்டுகள்',
   'about.yearsUnder1': '1 ஆண்டுக்குள்',
   'about.years1to3': '1 முதல் 3 ஆண்டுகள்',

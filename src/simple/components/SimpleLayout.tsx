@@ -53,13 +53,13 @@ export const SimpleLayout: React.FC<SimpleLayoutProps> = ({
   const labels = { ...DEFAULT_HEADER_LABELS, ...headerLabels };
 
   const headerBtnClass =
-    'simple-tap-target flex items-center justify-center gap-1.5 rounded-[var(--simple-radius-btn)] border-2 border-[var(--simple-border-strong)] bg-[var(--simple-surface)] px-2 py-2 text-[18px] font-bold leading-tight text-center text-[var(--simple-ink)] hover:bg-[var(--simple-surface-alt)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] cursor-pointer';
+    'simple-header-action simple-tap-target flex items-center justify-center gap-1.5 rounded-[var(--simple-radius-btn)] border px-2 py-2 text-[18px] font-bold leading-tight text-center shadow-sm transition-colors focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white cursor-pointer';
 
   return (
     <div className="simple-root flex min-h-screen flex-col">
       {/* Persistent Header: strictly Home, Listen again, Language, Help */}
-      <header className="sticky top-0 z-30 border-b-2 border-[var(--simple-border)] bg-[var(--simple-bg)] px-3 py-2.5">
-        <div className="mx-auto max-w-md space-y-2.5">
+      <header className="simple-app-header sticky top-0 z-30 border-b-2 px-3 py-2.5">
+        <div className="mx-auto max-w-md space-y-2.5 md:max-w-2xl">
           <nav aria-label="Main actions" className="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -78,7 +78,7 @@ export const SimpleLayout: React.FC<SimpleLayoutProps> = ({
               aria-label={isSpeaking ? labels.stopListening : labels.listenAgain}
               aria-pressed={isSpeaking}
               data-spoken-label={isSpeaking ? labels.stopListening : labels.listenAgain}
-              className={`simple-tap-target flex items-center justify-center gap-1.5 rounded-[var(--simple-radius-btn)] border-2 px-2 py-2 text-[18px] font-bold leading-tight text-center focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] cursor-pointer ${
+              className={`simple-header-action simple-tap-target flex items-center justify-center gap-1.5 rounded-[var(--simple-radius-btn)] border px-2 py-2 text-[18px] font-bold leading-tight text-center shadow-sm focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white cursor-pointer ${
                 isSpeaking
                   ? 'simple-gentle-pulse border-[var(--simple-primary)] bg-[var(--simple-primary)] text-[var(--simple-primary-ink)]'
                   : 'border-[var(--simple-border-strong)] bg-[var(--simple-surface)] text-[var(--simple-ink)] hover:bg-[var(--simple-surface-alt)]'
@@ -126,13 +126,13 @@ export const SimpleLayout: React.FC<SimpleLayoutProps> = ({
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-3 py-4">
+      <main className="simple-page-content mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-3 py-5 md:max-w-2xl md:gap-6 md:px-6">
         {children}
       </main>
 
       {/* Persistent Footer with small Advanced view link */}
       <footer className="border-t-2 border-[var(--simple-border)] bg-[var(--simple-surface)] px-3 py-4">
-        <div className="mx-auto flex max-w-md flex-col items-center gap-2 text-center">
+        <div className="mx-auto flex max-w-md flex-col items-center gap-2 text-center md:max-w-2xl">
           {demoNotice && (
             <p className="text-[18px] font-medium text-[var(--simple-ink-muted)]">
               {demoNotice}

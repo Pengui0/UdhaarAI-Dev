@@ -95,6 +95,7 @@ export const bn: SimpleStrings = {
   'about.subtitle': 'আপনার দোকান সম্পর্কে বলুন।',
   'about.ownerNameLabel': 'আপনার নাম',
   'about.ownerNamePlaceholder': 'আপনার নাম লিখুন',
+  'about.ownerNameRequired': 'এগোতে আপনার নাম লিখুন।',
   'about.yearsLabel': 'ব্যবসার বছর',
   'about.yearsUnder1': '১ বছরের কম',
   'about.years1to3': '১ থেকে ৩ বছর',

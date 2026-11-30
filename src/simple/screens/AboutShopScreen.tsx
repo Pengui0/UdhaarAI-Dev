@@ -65,6 +65,17 @@ export const AboutShopScreen: React.FC<AboutShopScreenProps> = ({
   onBack,
 }) => {
   const [demoCodeShown, setDemoCodeShown] = useState(false);
+  const [ownerNameError, setOwnerNameError] = useState(false);
+
+  const handleContinue = () => {
+    if (!about.ownerName.trim()) {
+      setOwnerNameError(true);
+      document.getElementById('simple-owner-name')?.focus();
+      return;
+    }
+    setOwnerNameError(false);
+    onNext();
+  };
 
   const handleSendDemoCode = () => {
     setDemoCodeShown(true);
@@ -88,16 +99,28 @@ export const AboutShopScreen: React.FC<AboutShopScreenProps> = ({
             htmlFor="simple-owner-name"
             className="block text-[18px] font-bold text-[var(--simple-ink)]"
           >
-            {t(lang, 'about.ownerNameLabel')}
+            {t(lang, 'about.ownerNameLabel')} <span aria-hidden="true" className="text-[var(--simple-red-ink)]">*</span>
           </label>
           <input
             id="simple-owner-name"
             type="text"
+            autoComplete="name"
+            required
+            aria-invalid={ownerNameError}
+            aria-describedby={ownerNameError ? 'simple-owner-name-error' : undefined}
             value={about.ownerName}
-            onChange={(e) => onChange({ ...about, ownerName: e.target.value })}
+            onChange={(e) => {
+              onChange({ ...about, ownerName: e.target.value });
+              if (e.target.value.trim()) setOwnerNameError(false);
+            }}
             placeholder={t(lang, 'about.ownerNamePlaceholder')}
             className="simple-tap-target w-full rounded-[var(--simple-radius-btn)] border-2 border-[var(--simple-border-strong)] bg-[var(--simple-surface)] px-4 py-2.5 text-[18px] font-bold text-[var(--simple-ink)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
           />
+          {ownerNameError && (
+            <p id="simple-owner-name-error" role="alert" className="text-[16px] font-bold text-[var(--simple-red-ink)]">
+              {t(lang, 'about.ownerNameRequired')}
+            </p>
+          )}
         </div>
 
         {/* Shop type picture cards */}
@@ -204,7 +227,7 @@ export const AboutShopScreen: React.FC<AboutShopScreenProps> = ({
           label={t(lang, 'common.next')}
           spokenLabel={t(lang, 'common.next')}
           variant="primary"
-          onClick={onNext}
+          onClick={handleContinue}
         />
         <BigButton
           icon={<ArrowLeft className="h-6 w-6" />}

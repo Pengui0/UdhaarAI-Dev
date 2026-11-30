@@ -89,6 +89,7 @@
   'about.subtitle': 'Tell us about your shop.',
   'about.ownerNameLabel': 'Your name',
   'about.ownerNamePlaceholder': 'Enter your name',
+  'about.ownerNameRequired': 'Enter your name to continue.',
   'about.yearsLabel': 'Years in business',
   'about.yearsUnder1': 'Under 1',
   'about.years1to3': '1 to 3',

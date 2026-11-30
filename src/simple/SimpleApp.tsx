@@ -198,7 +198,11 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       simpleSpeech.stop();
       setShowHelp(false);
       const effectiveConsent = overrideConsented ?? hasConsentedRef.current;
-      const safeTarget = guardStep(target, effectiveConsent);
+      const consentSafeTarget = guardStep(target, effectiveConsent);
+      const needsShopDetails =
+        SIMPLE_STEPS.indexOf(consentSafeTarget) >= SIMPLE_STEPS.indexOf('record') &&
+        !aboutShop.ownerName.trim();
+      const safeTarget = needsShopDetails ? 'about' : consentSafeTarget;
       if (safeTarget !== 'language') {
         setShowFirstRunGuide(false);
       }
@@ -215,7 +219,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       lastSpokenStepRef.current = null;
       setStep(safeTarget);
     },
-    [step]
+    [aboutShop.ownerName, step]
   );
 
   const handleConsentAgree = useCallback(() => {
@@ -333,7 +337,11 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
         typeof stateStep === 'string' ? parseStepFromHash(`#${stateStep}`) : null;
       const fromHash = parseStepFromHash(window.location.hash);
       const rawStep = fromState ?? fromHash ?? 'language';
-      const resolved = guardStep(rawStep, hasConsentedRef.current);
+      const consentSafeStep = guardStep(rawStep, hasConsentedRef.current);
+      const needsShopDetails =
+        SIMPLE_STEPS.indexOf(consentSafeStep) >= SIMPLE_STEPS.indexOf('record') &&
+        !aboutShop.ownerName.trim();
+      const resolved = needsShopDetails ? 'about' : consentSafeStep;
       if (resolved !== rawStep) {
         window.history.replaceState({ simpleStep: resolved }, '', `#${resolved}`);
       }
@@ -355,7 +363,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('hashchange', handleHashChange);
     };
-  }, []);
+  }, [aboutShop.ownerName]);
 
   useEffect(() => {
     return () => {

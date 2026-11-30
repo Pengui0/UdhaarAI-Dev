@@ -95,6 +95,7 @@ export const hi: SimpleStrings = {
   'about.subtitle': 'अपनी दुकान की जानकारी दें।',
   'about.ownerNameLabel': 'आपका नाम',
   'about.ownerNamePlaceholder': 'अपना नाम लिखें',
+  'about.ownerNameRequired': 'आगे बढ़ने के लिए अपना नाम लिखें।',
   'about.yearsLabel': 'दुकान कितने साल से है',
   'about.yearsUnder1': '1 से कम',
   'about.years1to3': '1 से 3',

@@ -255,17 +255,17 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
           </div>
 
           {/* Counts card */}
-          <div className="space-y-3 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-border-strong)] bg-[var(--simple-surface)] p-4 shadow-sm">
+          <div className="space-y-3 rounded-[var(--simple-radius-card)] border border-[var(--simple-border)] bg-[var(--simple-surface)] p-4 shadow-md md:p-6">
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <div className="flex items-center gap-2 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3 py-2.5 text-[18px] font-bold text-[var(--simple-ink)]">
                 <Calendar aria-hidden="true" className="h-5 w-5 shrink-0" />
                 <span>{monthsText}</span>
               </div>
-              <div className="flex items-center gap-2 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-green-bg)] px-3 py-2.5 text-[18px] font-bold text-[var(--simple-green-ink)]">
+              <div className="flex items-center gap-2 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3 py-2.5 text-[18px] font-bold text-[var(--simple-ink)]">
                 <TrendingUp aria-hidden="true" className="h-5 w-5 shrink-0" />
                 <span>{creditsText}</span>
               </div>
-              <div className="flex items-center gap-2 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-amber-bg)] px-3 py-2.5 text-[18px] font-bold text-[var(--simple-amber-ink)]">
+              <div className="flex items-center gap-2 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3 py-2.5 text-[18px] font-bold text-[var(--simple-ink)]">
                 <TrendingDown aria-hidden="true" className="h-5 w-5 shrink-0" />
                 <span>{debitsText}</span>
               </div>
@@ -285,7 +285,7 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
                           void simpleSpeech.speak(label, lang);
                         }}
                         data-spoken-label={label}
-                        className={`simple-tap-target flex w-full cursor-pointer items-center gap-3 rounded-xl border-2 px-3.5 py-2.5 text-left text-[18px] font-bold focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] ${
+                        className={`simple-tap-target flex w-full cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left text-[18px] font-bold shadow-sm transition-shadow hover:shadow-md focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] ${
                           chk.passed
                             ? 'border-[var(--simple-green-border)] bg-[var(--simple-green-bg)] text-[var(--simple-green-ink)]'
                             : 'border-[var(--simple-amber-border)] bg-[var(--simple-amber-bg)] text-[var(--simple-amber-ink)]'
