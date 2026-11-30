@@ -65,7 +65,7 @@ test('mocked SpeechRecognition recognizes command and updates heard state', asyn
   });
 
   assert.equal(instance.lang, 'hi-IN');
-  assert.deepEqual(spokenCues, ['मैं सुन रहा हूँ']);
+  assert.deepEqual(spokenCues, []);
   assert.equal(statuses[0], 'listening');
 
   instance.onresult?.({
@@ -186,5 +186,8 @@ test('silence timeout stops listening and speaks retry hint', async () => {
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(stopCalled, 1);
   assert.equal(lastStatus, 'not_understood');
-  assert.equal(spoken[spoken.length - 1], 'Did not catch that. Please try again.');
+  assert.equal(
+    spoken[spoken.length - 1],
+    'I did not hear a command. Press Speak, then say one short command like “next” or “help”.'
+  );
 });

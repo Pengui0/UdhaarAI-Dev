@@ -19,7 +19,7 @@ The Simple Mode flow guides a merchant through:
 7. Reviewing offer details and explicitly confirming on screen.
 8. Trying simulated QR Auto-Skim repayments.
 
-Voice commands are optional and depend on browser speech recognition. The app listens for a short, fixed set of commands after the user presses the microphone button; it does not upload microphone audio to the UdhaarAI server. The browser's speech service may process audio according to that browser provider's settings. Recognition may require an internet connection and may not be available in every browser. The app also reads instructions aloud using Amazon Polly for English and Hindi when configured, with browser speech synthesis as a fallback.
+Voice commands are optional and depend on browser speech recognition. Press **Speak** and say a short command such as "next", "back", "repeat", or "help". On the statement step, you can also say "tea", "vegetable", or "mobile" to choose a demo statement. "Yes" on an eligible offer opens the review screen; approving the demo still requires an on-screen action. The app listens for one command per press and does not upload microphone audio to the UdhaarAI server. The browser's speech service may process audio according to that browser provider's settings. Recognition may require internet and may not work in every browser. If voice fails in Brave, try Chrome or Edge and allow microphone access for the site; screen controls remain available. The app also reads instructions aloud using Amazon Polly for English and Hindi when configured, with browser speech synthesis as a fallback.
 
 ### Advanced Mode
 

@@ -213,8 +213,9 @@ export function createVoiceCommandController(deps: VoiceControllerDeps = {}) {
     stopSpeech();
     callbacks.onStatusChange('listening');
 
-    // Speak the listening cue before opening the mic so the device doesn't transcribe its own prompt
-    await speakCue(t(callbacks.lang, 'voice.listeningCue'), callbacks.lang);
+    // Start recognition immediately. The speech cue uses async TTS and can still
+    // be playing when its promise resolves, causing the microphone to hear the
+    // app's own prompt (or delaying mic startup when Polly is unavailable).
     if (mySession !== sessionId) return;
 
     const rec = new Ctor();
