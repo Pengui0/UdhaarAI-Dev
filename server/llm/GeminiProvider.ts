@@ -18,11 +18,12 @@ import {
   ParseContext,
   ParsedMemoClassification,
   ParseTransactionsResult,
+  StatementImageTransaction,
   UnderwritingMetricsInput,
   UnderwritingOfferInput,
 } from './types';
 
-const CANDIDATE_MODELS = ['gemini-2.0-flash', 'gemini-1.5-flash'] as const;
+const CANDIDATE_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash-lite'] as const;
 const DEFAULT_CHUNK_SIZE = 30;
 
 export class GeminiProvider implements LlmProvider {
@@ -80,6 +81,55 @@ export class GeminiProvider implements LlmProvider {
       }
     }
     throw lastError instanceof Error ? lastError : new Error('All Gemini models failed.');
+  }
+
+  async extractStatementImage(
+    imageBase64: string,
+    mimeType: string
+  ): Promise<StatementImageTransaction[]> {
+    const client = this.getClient();
+    if (!client) throw new Error('GEMINI_API_KEY is not configured.');
+
+    const prompt = `Read the transaction rows visible in this bank or UPI statement image. Return JSON only as {"transactions":[{"date":"YYYY-MM-DD","direction":"CREDIT"|"DEBIT","amount":number,"memo":"visible transaction description"}]}. Include only rows whose date, amount, and debit/credit direction are legible. Do not invent, infer, or complete missing digits or rows. Convert dates to YYYY-MM-DD only when unambiguous. Amounts must be positive numeric values in INR. Exclude balances, headings, totals, page numbers, account numbers, phone numbers, and personal identity details. Preserve the transaction memo text but omit account identifiers and UPI IDs. If no rows can be read, return {"transactions":[]}.`;
+    let lastError: unknown;
+    for (const modelName of CANDIDATE_MODELS) {
+      try {
+        const response = await client.models.generateContent({
+          model: modelName,
+          contents: [
+            { inlineData: { mimeType, data: imageBase64 } },
+            { text: prompt },
+          ],
+          config: { responseMimeType: 'application/json' },
+        });
+        const raw = JSON.parse((response.text || '').trim()) as {
+          transactions?: unknown;
+        };
+        if (!Array.isArray(raw.transactions)) throw new Error('Image extraction response is missing transactions.');
+        const transactions: StatementImageTransaction[] = [];
+        for (const item of raw.transactions.slice(0, 2000)) {
+          if (!item || typeof item !== 'object') continue;
+          const row = item as Record<string, unknown>;
+          if (
+            typeof row.date !== 'string' ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(row.date) ||
+            (row.direction !== 'CREDIT' && row.direction !== 'DEBIT') ||
+            typeof row.amount !== 'number' || !Number.isFinite(row.amount) || row.amount <= 0 ||
+            typeof row.memo !== 'string' || !row.memo.trim()
+          ) continue;
+          transactions.push({
+            date: row.date,
+            direction: row.direction,
+            amount: row.amount,
+            memo: row.memo.trim().slice(0, 240),
+          });
+        }
+        return transactions;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error('Gemini could not read this image.');
   }
 
   async parseTransactions(

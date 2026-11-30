@@ -31,6 +31,13 @@ export interface ParseTransactionsResult {
   fallbackReason?: string;
 }
 
+export interface StatementImageTransaction {
+  date: string;
+  direction: 'CREDIT' | 'DEBIT';
+  amount: number;
+  memo: string;
+}
+
 export interface UnderwritingMetricsInput {
   avgMonthlyIncome: number;
   avgMonthlyExpenses: number;
@@ -73,4 +80,5 @@ export interface LlmProvider {
     offer: UnderwritingOfferInput,
     language: string
   ): Promise<ExplainUnderwritingResult>;
+  extractStatementImage?(imageBase64: string, mimeType: string): Promise<StatementImageTransaction[]>;
 }

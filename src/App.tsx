@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { useAppFlowState } from './hooks/useAppFlowState';
 import { SimpleApp } from './simple/SimpleApp';
 import { loadUiMode, saveUiMode, UiMode } from './simple/stepMachine';
@@ -19,14 +19,25 @@ function AdvancedLoadingSkeleton() {
 
 export default function App() {
   const [uiMode, setUiMode] = useState<UiMode>(() => loadUiMode());
+  const [isLaptopLayout, setIsLaptopLayout] = useState(() =>
+    typeof window === 'undefined' || window.matchMedia('(min-width: 1024px)').matches
+  );
   const flow = useAppFlowState();
+
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 1024px)');
+    const syncLayout = () => setIsLaptopLayout(query.matches);
+    syncLayout();
+    query.addEventListener('change', syncLayout);
+    return () => query.removeEventListener('change', syncLayout);
+  }, []);
 
   const handleSwitchMode = (nextMode: UiMode) => {
     saveUiMode(nextMode);
     setUiMode(nextMode);
   };
 
-  if (uiMode === 'advanced') {
+  if (uiMode === 'advanced' && isLaptopLayout) {
     return (
       <Suspense fallback={<AdvancedLoadingSkeleton />}>
         <AdvancedApp

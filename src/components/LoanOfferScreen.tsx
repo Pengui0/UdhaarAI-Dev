@@ -10,6 +10,11 @@ import {
 } from 'lucide-react';
 import { CashflowReportData, ActiveLoan } from '../types';
 import { apiService } from '../services/api';
+import {
+  calculateLoanRepaymentTotals,
+  estimateProjectedRepaymentMonths,
+  projectedSkimsCoverRepayment,
+} from '../../loanMath';
 
 interface LoanOfferScreenProps {
   darkMode: boolean;
@@ -39,19 +44,38 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
 
   const monthlyRate = report.interestRate ?? 0;
   const annualRate = Math.round(monthlyRate * 12 * 10) / 10;
-  const totalInterest = Math.round(loanAmount * (monthlyRate / 100) * tenureMonths);
-  const totalRepayable = loanAmount + totalInterest;
+  const { totalInterest, totalRepayable } = calculateLoanRepaymentTotals(
+    loanAmount,
+    monthlyRate,
+    tenureMonths
+  );
 
   // Estimated daily skim based on avg daily income
   const skimPercentage = report.skimRatePercent ?? 0;
-  const avgDailyIncome = Math.round(report.avgMonthlyIncome / 30);
-  const estDailySkim = Math.round(avgDailyIncome * (skimPercentage / 100));
+  const estDailySkim = Math.round((report.avgMonthlyIncome * (skimPercentage / 100)) / 30);
+  const minimumFeasibleMonths = estimateProjectedRepaymentMonths(
+    loanAmount,
+    report.avgMonthlyIncome,
+    monthlyRate,
+    skimPercentage
+  );
+  const repaymentPlanFeasible = projectedSkimsCoverRepayment(
+    loanAmount,
+    report.avgMonthlyIncome,
+    skimPercentage,
+    monthlyRate,
+    tenureMonths
+  );
 
   const isIneligible = Boolean(report.decision && report.decision !== 'ELIGIBLE');
 
   const handleApply = async () => {
     if (isIneligible) {
       setApplyError('This statement does not meet the eligibility gates for a simulated loan offer.');
+      return;
+    }
+    if (!repaymentPlanFeasible) {
+      setApplyError(`At the statement's average monthly inflow, choose at least ${minimumFeasibleMonths} months or a smaller amount.`);
       return;
     }
     setIsApplying(true);
@@ -141,7 +165,7 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
         </div>
 
         <p className="mt-2 text-[12px] sm:text-[13px] text-white/60 dark:text-white/60 text-slate-500">
-          Computed from your monthly inflow (₹{report.avgMonthlyIncome.toLocaleString('en-IN')}) and cashflow volatility (interest rate and tenure are fixed demo baselines).
+          Computed from your monthly inflow and cashflow volatility. The interest rate is a fixed demo assumption; estimated repayment time follows your average inflow and skim rate.
         </p>
 
         {/* Quick Rate & Skim Metrics */}
@@ -158,7 +182,7 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
               {monthlyRate}% / mo
             </div>
             <div className="text-[10px] text-white/45 dark:text-white/45 text-slate-400">
-              {annualRate}% p.a.
+              {annualRate}% p.a. (flat)
             </div>
           </div>
 
@@ -216,7 +240,7 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
             <input
               type="range"
               min={3}
-              max={18}
+              max={120}
               step={1}
               value={tenureMonths}
               onChange={(e) => setTenureMonths(Number(e.target.value))}
@@ -224,7 +248,7 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
             />
             <div className="flex justify-between text-[10px] text-white/50 dark:text-white/50 text-slate-400 mt-1">
               <span>3 Months</span>
-              <span>18 Months</span>
+              <span>120 Months</span>
             </div>
           </div>
         </div>
@@ -232,7 +256,7 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
         {/* Underwriting Repayment Summary Chips */}
         <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-white/10 dark:border-white/10 border-black/5 text-center">
           <div className="p-2.5 rounded-[18px] bg-white/5">
-            <div className="text-[10px] text-white/60 dark:text-white/60 text-slate-500">Interest</div>
+            <div className="text-[10px] text-white/60 dark:text-white/60 text-slate-500">Total flat interest</div>
             <div className="text-[13px] sm:text-[14px] font-bold text-white dark:text-white text-slate-900 mt-0.5">
               ₹{totalInterest.toLocaleString('en-IN')}
             </div>
@@ -252,6 +276,11 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
             </div>
           </div>
         </div>
+        {!repaymentPlanFeasible && (
+          <p role="alert" className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+            At this amount, the statement&apos;s average monthly inflow needs at least {minimumFeasibleMonths} months to cover the projected repayment. Choose a longer window or a smaller amount.
+          </p>
+        )}
       </motion.div>
 
       {/* 2. HOW AUTO-SKIM WORKS GLASS CARD */}
@@ -300,16 +329,16 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
                 </div>
 
                 <div className={`p-3 rounded-[20px] ${darkMode ? 'glass-chip' : 'glass-chip-light'}`}>
-                  <div className="font-bold text-[#23D18B]">2. Auto 6% Skim</div>
+                  <div className="font-bold text-[#23D18B]">2. Auto {skimPercentage}% Skim</div>
                   <div className="text-white/70 dark:text-white/70 text-slate-600 mt-1">
-                    ₹30 automatically repays loan balance
+                    ₹{Math.round(500 * (skimPercentage / 100))} automatically repays loan balance
                   </div>
                 </div>
 
                 <div className={`p-3 rounded-[20px] ${darkMode ? 'glass-chip' : 'glass-chip-light'}`}>
-                  <div className="font-bold text-white dark:text-white text-slate-900">3. 94% Bank Credit</div>
+                  <div className="font-bold text-white dark:text-white text-slate-900">3. {100 - skimPercentage}% Bank Credit</div>
                   <div className="text-white/70 dark:text-white/70 text-slate-600 mt-1">
-                    ₹470 hits your merchant account instantly
+                    ₹{Math.round(500 - 500 * (skimPercentage / 100))} hits your merchant account instantly
                   </div>
                 </div>
               </div>
@@ -378,7 +407,7 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.97 }}
             onClick={handleApply}
-            disabled={isApplying || isIneligible}
+            disabled={isApplying || isIneligible || !repaymentPlanFeasible}
             className="w-full py-4 px-6 rounded-full text-white font-bold text-[15px] sm:text-[16px] tracking-wide flex items-center justify-center gap-2 primary-cta-glow cursor-pointer transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isApplying ? (

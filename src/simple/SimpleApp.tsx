@@ -57,6 +57,33 @@ const STEP_HELP_KEYS: Record<SimpleStepId, SimpleStringKey> = {
   repayment: 'help.repayment',
 };
 
+const SIMPLE_FLOW_STORAGE_KEY = 'udhaarai-simple-flow';
+interface SavedSimpleFlow {
+  step?: SimpleStepId;
+  aboutShop?: SimpleAboutShop;
+  selectedShopId?: string | null;
+  hasConsented?: boolean;
+}
+
+function readSavedSimpleFlow(): SavedSimpleFlow {
+  if (typeof window === 'undefined') return {};
+  try {
+    const value = JSON.parse(localStorage.getItem(SIMPLE_FLOW_STORAGE_KEY) || '{}') as SavedSimpleFlow;
+    if (!value || typeof value !== 'object') return {};
+    return {
+      step: SIMPLE_STEPS.includes(value.step as SimpleStepId) ? value.step : undefined,
+      aboutShop: value.aboutShop && typeof value.aboutShop.ownerName === 'string'
+        ? value.aboutShop
+        : undefined,
+      selectedShopId: typeof value.selectedShopId === 'string' ? value.selectedShopId : null,
+      hasConsented: value.hasConsented === true,
+    };
+  } catch {
+    try { localStorage.removeItem(SIMPLE_FLOW_STORAGE_KEY); } catch { /* Storage may be blocked. */ }
+    return {};
+  }
+}
+
 export interface SimpleAppProps {
   flow: AppFlowState;
   onSwitchToAdvanced: () => void;
@@ -66,20 +93,21 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
   flow,
   onSwitchToAdvanced,
 }) => {
-  const hasConsentedRef = useRef(false);
+  const [savedSimpleFlow] = useState(readSavedSimpleFlow);
+  const hasConsentedRef = useRef(Boolean(savedSimpleFlow.hasConsented));
   const [step, setStep] = useState<SimpleStepId>(() => {
     if (typeof window === 'undefined') return 'language';
-    const initial = parseStepFromHash(window.location.hash) ?? 'language';
-    return guardStep(initial, false);
+    const initial = savedSimpleFlow.step ?? parseStepFromHash(window.location.hash) ?? 'language';
+    return guardStep(initial, Boolean(savedSimpleFlow.hasConsented));
   });
-  const [aboutShop, setAboutShop] = useState<SimpleAboutShop>({
+  const [aboutShop, setAboutShop] = useState<SimpleAboutShop>(savedSimpleFlow.aboutShop ?? {
     ownerName: '',
     shopType: 'tea-stall',
     shopName: '',
     yearsInBusiness: '1_to_3',
     udyamNumber: '',
   });
-  const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
+  const [selectedShopId, setSelectedShopId] = useState<string | null>(savedSimpleFlow.selectedShopId ?? null);
   const [showFirstRunGuide, setShowFirstRunGuide] = useState(false);
   const [speechState, setSpeechState] = useState<SimpleSpeechState>(() =>
     simpleSpeech.getState()
@@ -107,6 +135,17 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       window.history.replaceState({ simpleStep: step }, '', `#${step}`);
     }
   }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIMPLE_FLOW_STORAGE_KEY, JSON.stringify({
+        step,
+        aboutShop,
+        selectedShopId,
+        hasConsented: hasConsentedRef.current,
+      } satisfies SavedSimpleFlow));
+    } catch { /* Ignore blocked or full storage. */ }
+  }, [aboutShop, selectedShopId, step]);
 
   const getSpokenSentenceForStep = useCallback(
     (targetStep: SimpleStepId, activeLang: LanguageCode): string => {

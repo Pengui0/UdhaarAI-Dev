@@ -8,6 +8,7 @@ import {
 } from '../types';
 import { apiService } from '../services/api';
 import { useAuth } from './useAuth';
+import { estimateProjectedRepaymentMonths } from '../../loanMath';
 
 const INITIAL_PERSONA: MerchantPersona = {
   id: 'ramesh-tea',
@@ -53,23 +54,59 @@ function hasUsableCashflowReport(report: any): boolean {
   return Number.isFinite(income) && income > 0 && Number.isFinite(months) && months > 0;
 }
 
+function normalizeSavedDemoReport(report: CashflowReportData): CashflowReportData {
+  if (report.decision !== 'ELIGIBLE' || !report.persona?.id?.startsWith('parsed-')) return report;
+  const tenureMonths = estimateProjectedRepaymentMonths(
+    report.eligibleAmount,
+    report.avgMonthlyIncome,
+    report.interestRate,
+    report.skimRatePercent
+  );
+  return {
+    ...report,
+    tenureMonths,
+    persona: { ...report.persona, recommendedTenureMonths: tenureMonths },
+  };
+}
+
 const REPORT_GENERATION_TIMEOUT_MS = 35_000;
+const LOCAL_DEMO_STATE_KEY = 'udhaarai-state:local-demo';
+
+function readLocalDemoState(): { report: CashflowReportData | null; loan: ActiveLoan | null } {
+  if (typeof window === 'undefined') return { report: null, loan: null };
+  try {
+    const saved = JSON.parse(localStorage.getItem(LOCAL_DEMO_STATE_KEY) || 'null');
+    const report = hasUsableCashflowReport(saved?.report)
+      ? normalizeSavedDemoReport(saved.report as CashflowReportData)
+      : null;
+    const loan = saved?.loan && typeof saved.loan.id === 'string'
+      ? saved.loan as ActiveLoan
+      : null;
+    return { report, loan };
+  } catch {
+    try { localStorage.removeItem(LOCAL_DEMO_STATE_KEY); } catch { /* Storage may be blocked. */ }
+    return { report: null, loan: null };
+  }
+}
 
 export function useAppFlowState() {
   const { isAuthenticated, loading: authLoading, merchant, signOut, updateProfile } = useAuth();
-  const [currentScreen, setCurrentScreen] = useState<AppScreen>('upload');
+  const [localDemoState] = useState(readLocalDemoState);
+  const [currentScreen, setCurrentScreen] = useState<AppScreen>(() =>
+    localDemoState.loan ? 'repayment' : localDemoState.report ? 'cashflow' : 'upload'
+  );
   const [darkMode, setDarkMode] = useState<boolean>(false);
   const [selectedLanguage, setSelectedLanguage] = useState<LanguageCode>('hi');
   const [selectedPersona, setSelectedPersona] = useState<MerchantPersona>(INITIAL_PERSONA);
-  const [reportData, setReportData] = useState<CashflowReportData | null>(null);
-  const [activeLoan, setActiveLoan] = useState<ActiveLoan | null>(null);
-  const [hasAnalysis, setHasAnalysis] = useState(false);
+  const [reportData, setReportData] = useState<CashflowReportData | null>(localDemoState.report);
+  const [activeLoan, setActiveLoan] = useState<ActiveLoan | null>(localDemoState.loan);
+  const [hasAnalysis, setHasAnalysis] = useState(Boolean(localDemoState.report));
   const [analysisInput, setAnalysisInput] = useState<Partial<MerchantPersona> | null>(null);
   const [isLoadingReport, setIsLoadingReport] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
   const [reportRetryNonce, setReportRetryNonce] = useState(0);
   const [hasCheckedSavedReport, setHasCheckedSavedReport] = useState(false);
-  const loadedFromServerRef = useRef(false);
+  const loadedFromServerRef = useRef(Boolean(localDemoState.report));
 
   // On login, check backend for a previously saved report/loan and restore it.
   useEffect(() => {
@@ -109,8 +146,13 @@ export function useAppFlowState() {
 
           const eligibleAmount = loan?.disbursed_amount ?? report.eligible_amount ?? 0;
           const interestRate = loan?.interest_rate_monthly ?? report.interest_rate ?? 0;
-          const tenureMonths = loan?.tenure_months ?? report.tenure_months ?? 0;
           const skimRatePercent = loan?.skim_percentage ?? report.skim_rate_percent ?? 0;
+          const tenureMonths = loan?.tenure_months ?? estimateProjectedRepaymentMonths(
+            eligibleAmount,
+            Number(report.avg_monthly_income),
+            interestRate,
+            skimRatePercent
+          );
 
           const restoredPersona: MerchantPersona = {
             ...selectedPersona,
@@ -217,13 +259,12 @@ export function useAppFlowState() {
   }, [isAuthenticated, hasCheckedSavedReport, selectedPersona, merchant]);
 
   useEffect(() => {
-    if (merchant && hasAnalysis) {
-      try {
-        localStorage.setItem(`udhaarai-state:${merchant.id}`, JSON.stringify({ report: reportData, loan: activeLoan }));
-      } catch {
-        // Ignore blocked storage
-      }
-    }
+    if (!hasAnalysis && !reportData && !activeLoan) return;
+    try {
+      const value = JSON.stringify({ report: reportData, loan: activeLoan });
+      localStorage.setItem(merchant ? `udhaarai-state:${merchant.id}` : LOCAL_DEMO_STATE_KEY, value);
+      if (merchant) localStorage.setItem(LOCAL_DEMO_STATE_KEY, value);
+    } catch { /* Ignore blocked or full storage. */ }
   }, [activeLoan, hasAnalysis, merchant, reportData]);
 
   useEffect(() => {

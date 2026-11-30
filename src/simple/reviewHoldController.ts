@@ -1,3 +1,5 @@
+import { calculateLoanRepaymentTotals } from '../../loanMath';
+
 export interface LoanReviewTotals {
   monthlyCost: number;
   totalInterest: number;
@@ -12,15 +14,11 @@ export function computeLoanReviewTotals(
   tenureMonths: number,
   interestRatePercent: number
 ): LoanReviewTotals {
-  const safeAmount = Math.max(0, Number(amount) || 0);
-  const safeMonths = Math.max(1, Number(tenureMonths) || 1);
-  const safeRate = Math.max(0, Number(interestRatePercent) || 0);
-  const monthlyCost = Math.round(safeAmount * (safeRate / 100));
-  const totalInterest = Math.round(safeAmount * (safeRate / 100) * safeMonths);
+  const totals = calculateLoanRepaymentTotals(amount, interestRatePercent, tenureMonths);
   return {
-    monthlyCost,
-    totalInterest,
-    totalToRepay: safeAmount + totalInterest,
+    monthlyCost: totals.monthlyInterest,
+    totalInterest: totals.totalInterest,
+    totalToRepay: totals.totalRepayable,
   };
 }
 

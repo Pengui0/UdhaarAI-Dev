@@ -16,6 +16,12 @@ import {
 import { supabaseAdmin, getMerchantIdFromRequest } from './supabaseAdmin';
 import { createDataStoreRepository, type DataStoreMode } from './server/db';
 import { createLlmProvider, getLlmHealthInfo, type LlmProvider } from './server/llm';
+import type { StatementImageTransaction } from './server/llm/types';
+import {
+  calculateLoanRepaymentTotals,
+  estimateProjectedRepaymentMonths,
+  projectedSkimsCoverRepayment,
+} from './loanMath';
 import { PollyTtsError, PollyTtsService } from './server/tts/pollyService';
 import { computeEligibility } from './server/underwriting/eligibility';
 import {
@@ -31,6 +37,7 @@ import {
   explainBodySchema,
   loanDisburseBodySchema,
   parsePdfStatementBodySchema,
+  parseStatementImageBodySchema,
   parseStatementBodySchema,
   repaymentSkimBodySchema,
   speakBodySchema,
@@ -56,7 +63,14 @@ function computeUnderwriting(params: {
     : 0;
   const recommendedSkimRate = monthlyInflow > 120000 ? 5.0 : monthlyInflow > 80000 ? 6.0 : 7.0;
   const interestRateMonthly = 1.15;
-  const recommendedTenureMonths = 9;
+  // The skim is taken from incoming sales. Estimate a term long enough for
+  // projected skims to cover principal plus the demo's flat simple interest.
+  const recommendedTenureMonths = estimateProjectedRepaymentMonths(
+    eligibleAmount,
+    monthlyInflow,
+    interestRateMonthly,
+    recommendedSkimRate
+  );
   const riskTier = volatilityScore < 16 && lowBalanceDays <= 2 ? 'Tier 1 (Prime Informal)' : 'Tier 2 (Standard)';
 
   return {
@@ -426,6 +440,112 @@ export async function createServerApp() {
     }
   });
 
+  // Image extraction is opt-in and handled by the configured Gemini provider.
+  app.post('/api/parse-image-statement', uploadLimiter, async (req, res, next) => {
+    try {
+      const body = validateBody(parseStatementImageBodySchema, req, res);
+      if (!body) return;
+      if (
+        !llmProvider.extractStatementImage ||
+        llmProvider.name !== 'gemini' ||
+        !process.env.GEMINI_API_KEY?.trim()
+      ) {
+        return sendApiError(
+          res,
+          503,
+          'IMAGE_READER_NOT_CONFIGURED',
+          'Photo reading needs LLM_PROVIDER=gemini and a GEMINI_API_KEY. You can still upload CSV, TXT, or PDF files.'
+        );
+      }
+
+      const imageBytes = Buffer.from(body.imageBase64, 'base64');
+      if (imageBytes.length === 0 || imageBytes.length > 8 * 1024 * 1024) {
+        return sendApiError(res, 413, 'IMAGE_TOO_LARGE', 'Choose an image smaller than 8 MB.');
+      }
+      const signatures: Record<string, (bytes: Buffer) => boolean> = {
+        'image/jpeg': (bytes) => bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff,
+        'image/png': (bytes) => bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
+        'image/webp': (bytes) => bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP',
+      };
+      if (!signatures[body.mimeType](imageBytes)) {
+        return sendApiError(res, 415, 'INVALID_IMAGE', 'The image type did not match its file data. Choose a JPG, PNG, or WebP photo.');
+      }
+
+      let extracted: StatementImageTransaction[];
+      try {
+        extracted = await llmProvider.extractStatementImage(
+          imageBytes.toString('base64'),
+          body.mimeType
+        );
+      } catch (error) {
+        appLogger.warn({ reqId: res.locals.reqId, errName: (error as Error)?.name }, 'Statement photo extraction failed');
+        return sendApiError(
+          res,
+          502,
+          'IMAGE_READER_FAILED',
+          'We could not read this photo right now. Check your connection, then try a brighter, sharper image or use a statement PDF/CSV.'
+        );
+      }
+      if (extracted.length < 5) {
+        return sendApiError(
+          res,
+          422,
+          'INSUFFICIENT_IMAGE_TRANSACTIONS',
+          'The photo did not contain at least five clear transaction rows. Try a sharper, brighter photo or upload a statement PDF/CSV.'
+        );
+      }
+
+      const rows = extracted.map((item) =>
+        `${item.date},${item.direction},${item.amount},${item.memo.replace(/[\r\n,]+/g, ' ')}`
+      );
+      const parsedTransactions = parseRawStatement(`date,direction,amount,memo\n${rows.join('\n')}`);
+      const transactions = await enrichTransactionsWithLlm(parsedTransactions, res);
+      const analytics = computeAnalytics(transactions);
+      const businessTxns = transactions.filter((txn) => txn.category !== 'PERSONAL_TRANSFER');
+      const txnCounts = {
+        creditCount: businessTxns.filter((txn) => txn.direction === 'CREDIT').length,
+        debitCount: businessTxns.filter((txn) => txn.direction === 'DEBIT').length,
+        totalCount: businessTxns.length,
+      };
+      const eligibility = computeEligibility(analytics, txnCounts);
+      const scoreResult = computeCreditScoreWithEngine(analytics);
+      const underwriting = computeUnderwriting({
+        monthlyInflow: analytics.avgMonthlyIncome,
+        monthlyOutflow: analytics.avgMonthlyExpenses,
+        volatilityScore: analytics.volatilityScore,
+        lowBalanceDays: analytics.lowBalanceDays,
+        eligible: eligibility.decision === 'ELIGIBLE',
+      });
+      const { merchantId, ttlEpoch } = await resolveMerchantContext(req, res, dataRepo.mode);
+      const reportRow = await persistParsedStatement(
+        merchantId,
+        analytics,
+        scoreResult.creditScore,
+        underwriting,
+        transactions,
+        ttlEpoch
+      );
+
+      return res.json({
+        success: true,
+        source: 'image',
+        transactionCount: transactions.length,
+        txnCounts,
+        transactions: transactions.slice(0, 500),
+        analytics,
+        creditScoreEstimate: scoreResult.creditScore,
+        underwriting,
+        decision: eligibility.decision,
+        reasons: eligibility.reasons,
+        checks: eligibility.checks,
+        savedReport: reportRow || null,
+        scoringEngine: scoreResult.engine,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // 2C. FETCH LAST SAVED REPORT + ACTIVE LOAN FOR THIS MERCHANT (for auto-reload on login or DynamoDB anonymous session)
   app.get('/api/my-latest-report', async (req, res, next) => {
     try {
@@ -684,8 +804,48 @@ export async function createServerApp() {
         });
       }
 
-      const totalInterest = Math.round(numericDisbursedAmount * (numericInterestRate / 100) * numericTenureMonths);
-      const totalRepayable = numericDisbursedAmount + totalInterest;
+      const calculatedOffer = computeUnderwriting({
+        monthlyInflow: Number(analytics?.avgMonthlyIncome ?? 0),
+        monthlyOutflow: Number(analytics?.avgMonthlyExpenses ?? 0),
+        volatilityScore: Number(analytics?.volatilityScore ?? 0),
+        lowBalanceDays: Number(analytics?.lowBalanceDays ?? 0),
+        eligible: true,
+      });
+      if (numericDisbursedAmount > calculatedOffer.eligibleAmount) {
+        return sendApiError(res, 409, 'AMOUNT_EXCEEDS_DEMO_LIMIT', 'The requested amount is above the limit calculated from this statement.');
+      }
+      if (
+        numericInterestRate !== calculatedOffer.interestRateMonthly ||
+        numericSkimPercentage !== calculatedOffer.recommendedSkimRate
+      ) {
+        return sendApiError(res, 409, 'OFFER_TERMS_CHANGED', 'The rate or skim does not match the offer calculated from this statement. Recheck the offer and try again.');
+      }
+      if (!projectedSkimsCoverRepayment(
+        numericDisbursedAmount,
+        Number(analytics?.avgMonthlyIncome ?? 0),
+        numericSkimPercentage,
+        numericInterestRate,
+        numericTenureMonths
+      )) {
+        const minimumMonths = estimateProjectedRepaymentMonths(
+          numericDisbursedAmount,
+          Number(analytics?.avgMonthlyIncome ?? 0),
+          numericInterestRate,
+          numericSkimPercentage
+        );
+        return sendApiError(
+          res,
+          409,
+          'REPAYMENT_WINDOW_TOO_SHORT',
+          `At the statement's average monthly inflow, this amount needs about ${minimumMonths} months at the selected skim rate.`
+        );
+      }
+
+      const { totalInterest, totalRepayable } = calculateLoanRepaymentTotals(
+        numericDisbursedAmount,
+        numericInterestRate,
+        numericTenureMonths
+      );
 
       // Use the same ML scorer as /api/parse-statement and /api/underwrite;
       // fall back to neutral 620 only when the caller omits analytics.
@@ -796,10 +956,21 @@ export async function createServerApp() {
       const receivedAmount = Math.round(incomingAmount * 100) / 100;
       const isDirectRepayment = repaymentType === 'DIRECT_REPAYMENT';
       const appliedSkimRate = isDirectRepayment ? 100 : skimRatePercent;
-      const skimAmount = Math.round(receivedAmount * (appliedSkimRate / 100) * 100) / 100;
+      const requestedSkim = Math.round(receivedAmount * (appliedSkimRate / 100) * 100) / 100;
+      const remainingPayoff = Math.max(
+        0,
+        Math.min(
+          Number(loanRow.outstanding_balance),
+          Number(loanRow.total_repayable) - Number(loanRow.amount_repaid)
+        )
+      );
+      const skimAmount = Math.round(Math.min(requestedSkim, remainingPayoff) * 100) / 100;
       const netMerchantSettled = Math.round((receivedAmount - skimAmount) * 100) / 100;
 
-      const newAmountRepaid = Math.round((Number(loanRow.amount_repaid) + skimAmount) * 100) / 100;
+      const newAmountRepaid = Math.min(
+        Number(loanRow.total_repayable),
+        Math.round((Number(loanRow.amount_repaid) + skimAmount) * 100) / 100
+      );
       const newOutstanding = Math.max(0, Math.round((Number(loanRow.total_repayable) - newAmountRepaid) * 100) / 100);
       const nextStatus: 'ACTIVE' | 'CLOSED' = newOutstanding <= 0 ? 'CLOSED' : 'ACTIVE';
 

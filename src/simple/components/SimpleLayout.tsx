@@ -143,7 +143,7 @@ export const SimpleLayout: React.FC<SimpleLayoutProps> = ({
             onClick={onSwitchToAdvanced}
             aria-label={advancedViewLabel}
             data-spoken-label={advancedViewLabel}
-            className="simple-tap-target inline-flex items-center justify-center gap-2 rounded-[var(--simple-radius-btn)] border border-[var(--simple-border)] bg-[var(--simple-bg)] px-4 py-2 text-[18px] font-bold text-[var(--simple-ink)] underline-offset-4 hover:underline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] cursor-pointer"
+            className="simple-tap-target hidden items-center justify-center gap-2 rounded-[var(--simple-radius-btn)] border border-[var(--simple-border)] bg-[var(--simple-bg)] px-4 py-2 text-[18px] font-bold text-[var(--simple-ink)] underline-offset-4 hover:underline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] cursor-pointer lg:inline-flex"
           >
             <SlidersHorizontal aria-hidden="true" className="h-5 w-5 shrink-0" />
             <span>{advancedViewLabel}</span>

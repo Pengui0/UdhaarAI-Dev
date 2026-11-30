@@ -14,6 +14,12 @@ export const parsePdfStatementBodySchema = z.object({
   mimeType: z.string().trim().max(120).optional(),
 });
 
+export const parseStatementImageBodySchema = z.object({
+  imageBase64: z.string().min(1).max(12_000_000),
+  mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+  fileName: z.string().trim().max(255).optional(),
+});
+
 const nonNegativeFinite = (max: number) =>
   z.coerce.number().finite().min(0).max(max);
 

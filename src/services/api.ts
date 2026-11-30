@@ -84,6 +84,7 @@ export interface EvalResultsSummary {
 
 export interface ParsedStatementResult {
   success: boolean;
+  source?: 'image';
   transactionCount: number;
   txnCounts?: {
     creditCount: number;
@@ -238,6 +239,32 @@ export const apiService = {
       throw new ApiServiceError(
         extractApiError(json, 'Failed to parse PDF statement'),
         json?.error?.code
+      );
+    }
+    return json;
+  },
+
+  /** Reads a photo or screenshot through the configured Gemini vision service. */
+  async parseStatementImage(
+    imageBase64: string,
+    mimeType: 'image/jpeg' | 'image/png' | 'image/webp',
+    fileName?: string
+  ): Promise<ParsedStatementResult> {
+    const res = await fetchWithTimeout(
+      '/api/parse-image-statement',
+      {
+        method: 'POST',
+        headers: await authHeaders(),
+        body: JSON.stringify({ imageBase64, mimeType, fileName }),
+      },
+      90_000
+    );
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success) {
+      throw new ApiServiceError(
+        extractApiError(json, 'Could not read transactions from this photo.'),
+        json?.error?.code,
+        { status: res.status }
       );
     }
     return json;
