@@ -22,6 +22,8 @@ import { TrafficLight } from './components/TrafficLight';
 import { MoneyBar } from './components/MoneyBar';
 import { RupeeAmount } from './components/RupeeAmount';
 import { ErrorCard } from './components/ErrorCard';
+import { ScreenHeroBand } from './components/ScreenHeroBand';
+import { EmptyStateCard, SkeletonList } from './components/StatePlaceholders';
 
 export const ComponentPreview: React.FC = () => {
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -33,23 +35,28 @@ export const ComponentPreview: React.FC = () => {
       <div className="mx-auto w-full max-w-[360px] overflow-x-hidden border-x-2 border-slate-400 shadow-lg">
         <SimpleLayout
           currentStep={2}
+          screenTitle="Component Preview"
+          languageChip="EN"
           isSpeaking={isSpeaking}
+          hasBottomBar={false}
+          onBack={() => setLastAction('Back tapped')}
           onHome={() => setLastAction('Home tapped')}
           onListenAgain={() => {
             setIsSpeaking((prev) => !prev);
-            setLastAction('Listen again toggled');
+            setLastAction('Listen toggled');
           }}
-          onLanguage={() => setLastAction('Language tapped')}
+          onLanguage={() => setLastAction('Language sheet tapped')}
           onHelp={() => setLastAction('Help tapped')}
           onSwitchToAdvanced={() => setLastAction('Advanced view tapped')}
           demoNotice="Demo only. Not a real loan."
         >
-          <div className="space-y-2">
-            <h1 className="simple-headline">Component Preview</h1>
-            <p className="text-[18px] font-medium text-[var(--simple-ink-muted)]">
-              360px width check. Last tap: {lastAction}
-            </p>
-          </div>
+          <ScreenHeroBand
+            title="Component Preview"
+            subtitle={`360px width check. Last tap: ${lastAction}`}
+          />
+
+          <SkeletonList count={2} />
+          <EmptyStateCard title="Empty state" subtitle="Nothing here yet." />
 
           {/* 1. StepBar states */}
           <section className="space-y-3">

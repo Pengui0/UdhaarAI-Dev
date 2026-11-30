@@ -1,7 +1,7 @@
 import React from 'react';
 import {
+  Activity,
   ArrowDownLeft,
-  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   Calendar,
@@ -18,8 +18,9 @@ import type { CashflowReportData, LanguageCode } from '../../types';
 import { formatSimpleRupees, t } from '../i18n';
 import { computeHealthTrafficLight, getCheckCopyKeys } from '../healthSignal';
 import { simpleSpeech } from '../speech';
-import { BigButton } from '../components/BigButton';
+import { BottomActionBar } from '../components/BottomActionBar';
 import { MoneyBar } from '../components/MoneyBar';
+import { ScreenHeroBand } from '../components/ScreenHeroBand';
 import { TrafficLight } from '../components/TrafficLight';
 
 export interface ShopHealthScreenProps {
@@ -29,7 +30,7 @@ export interface ShopHealthScreenProps {
   onBack: () => void;
 }
 
-const CHECK_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
+const CHECK_ICON: Record<string, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
   TOO_FEW_MONTHS: Calendar,
   TOO_FEW_CREDITS: Users,
   LOW_INFLOW: IndianRupee,
@@ -74,29 +75,35 @@ export const ShopHealthScreen: React.FC<ShopHealthScreenProps> = ({
   };
 
   return (
-    <section className="flex flex-1 flex-col gap-4 py-1">
-      {/* Plain demonstration notice shown once at the top of the health screen */}
+    <section className="flex flex-1 flex-col gap-4">
+      <ScreenHeroBand
+        title={t(lang, 'health.title')}
+        subtitle={sentence}
+        icon={<Activity className="h-6 w-6" strokeWidth={2} />}
+      />
+
+      <div className="relative z-10 -mt-6">
+        <TrafficLight
+          status={signal.status}
+          word={word}
+          sentence={sentence}
+          spokenLabel={`${word}. ${sentence}`}
+        />
+      </div>
+
+      {/* Plain demonstration notice */}
       <div
         role="note"
-        className="flex items-center gap-2.5 rounded-[var(--simple-radius-btn)] border-2 border-[var(--simple-amber-border)] bg-[var(--simple-amber-bg)] px-4 py-2.5 text-[18px] font-bold text-[var(--simple-amber-ink)]"
+        className="simple-card flex items-center gap-3 border-[var(--simple-warn)] bg-[var(--simple-surface)] text-[17px] font-bold text-[var(--simple-warn)]"
       >
-        <Info aria-hidden="true" className="h-6 w-6 shrink-0" />
+        <Info aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
         <span>{t(lang, 'demo.notice')}</span>
       </div>
 
-      <h1 className="simple-headline">{t(lang, 'health.title')}</h1>
-
-      <TrafficLight
-        status={signal.status}
-        word={word}
-        sentence={sentence}
-        spokenLabel={`${word}. ${sentence}`}
-      />
-
       {/* Checks from eligibility engine as tappable picture rows */}
       {checks.length > 0 && (
-        <div className="space-y-2 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-border-strong)] bg-[var(--simple-surface)] p-4 shadow-sm">
-          <h2 className="text-[20px] font-extrabold text-[var(--simple-ink)]">
+        <div className="simple-card space-y-3">
+          <h2 className="text-[19px] font-extrabold text-[var(--simple-ink)]">
             {t(lang, 'health.checksTitle')}
           </h2>
           <ul className="space-y-2">
@@ -116,23 +123,23 @@ export const ShopHealthScreen: React.FC<ShopHealthScreenProps> = ({
                     }}
                     aria-label={spoken}
                     data-spoken-label={spoken}
-                    className={`simple-tap-target flex w-full cursor-pointer items-center gap-3 rounded-2xl border-2 px-3.5 py-2.5 text-left text-[18px] font-bold focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] ${
+                    className={`simple-tap-target simple-btn-press flex w-full cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-3 text-left text-[17px] font-bold focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] ${
                       chk.passed
-                        ? 'border-[var(--simple-green-border)] bg-[var(--simple-green-bg)] text-[var(--simple-green-ink)]'
-                        : 'border-[var(--simple-amber-border)] bg-[var(--simple-amber-bg)] text-[var(--simple-amber-ink)]'
+                        ? 'border-[var(--simple-success)]/35 bg-[var(--simple-green-bg)] text-[var(--simple-success)]'
+                        : 'border-[var(--simple-warn)]/40 bg-[var(--simple-amber-bg)] text-[var(--simple-warn)]'
                     }`}
                   >
                     <span
                       aria-hidden="true"
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-current/30 bg-white/70"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--simple-surface)]"
                     >
-                      <Icon className="h-5 w-5" />
+                      <Icon className="h-6 w-6" strokeWidth={2} />
                     </span>
-                    <span className="min-w-0 flex-1 break-words">{label}</span>
+                    <span className="min-w-0 flex-1 break-words text-[var(--simple-ink)]">{label}</span>
                     {chk.passed ? (
-                      <CheckCircle2 aria-hidden="true" className="h-6 w-6 shrink-0" />
+                      <CheckCircle2 aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
                     ) : (
-                      <XCircle aria-hidden="true" className="h-6 w-6 shrink-0" />
+                      <XCircle aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
                     )}
                   </button>
                 </li>
@@ -153,13 +160,13 @@ export const ShopHealthScreen: React.FC<ShopHealthScreenProps> = ({
             label: moneyInLabel,
             value: formatSimpleRupees(report.avgMonthlyIncome),
           })}
-          className="simple-tap-target block w-full cursor-pointer rounded-[var(--simple-radius-card)] text-left focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
+          className="simple-tap-target simple-btn-press block w-full cursor-pointer rounded-[var(--simple-radius-card)] text-left focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
         >
           <MoneyBar
             label={moneyInLabel}
             amount={report.avgMonthlyIncome}
             maxAmount={maxMoney}
-            icon={<ArrowDownLeft className="h-6 w-6" />}
+            icon={<ArrowDownLeft className="h-6 w-6" strokeWidth={2} />}
             tone="in"
           />
         </button>
@@ -173,13 +180,13 @@ export const ShopHealthScreen: React.FC<ShopHealthScreenProps> = ({
             label: moneyOutLabel,
             value: formatSimpleRupees(report.avgMonthlyExpenses),
           })}
-          className="simple-tap-target block w-full cursor-pointer rounded-[var(--simple-radius-card)] text-left focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
+          className="simple-tap-target simple-btn-press block w-full cursor-pointer rounded-[var(--simple-radius-card)] text-left focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
         >
           <MoneyBar
             label={moneyOutLabel}
             amount={report.avgMonthlyExpenses}
             maxAmount={maxMoney}
-            icon={<ArrowUpRight className="h-6 w-6" />}
+            icon={<ArrowUpRight className="h-6 w-6" strokeWidth={2} />}
             tone="out"
           />
         </button>
@@ -187,9 +194,11 @@ export const ShopHealthScreen: React.FC<ShopHealthScreenProps> = ({
 
       {/* What to improve list for any failed check */}
       {failedChecks.length > 0 && (
-        <div className="space-y-2 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-amber-border)] bg-[var(--simple-amber-bg)] p-4 text-[var(--simple-amber-ink)] shadow-sm">
-          <h2 className="text-[20px] font-extrabold">{t(lang, 'health.whatToImprove')}</h2>
-          <ul className="space-y-1.5 text-[18px] font-bold">
+        <div className="simple-card space-y-2 border-[var(--simple-warn)] bg-[var(--simple-surface)]">
+          <h2 className="text-[19px] font-extrabold text-[var(--simple-warn)]">
+            {t(lang, 'health.whatToImprove')}
+          </h2>
+          <ul className="space-y-1.5 text-[17px] font-semibold text-[var(--simple-ink)]">
             {failedChecks.map((chk) => {
               const copy = getCheckCopyKeys(chk.code);
               if (!copy) return null;
@@ -203,22 +212,19 @@ export const ShopHealthScreen: React.FC<ShopHealthScreenProps> = ({
         </div>
       )}
 
-      <div className="flex flex-col gap-3 pt-1">
-        <BigButton
-          icon={<ArrowRight className="h-6 w-6" />}
-          label={t(lang, 'health.seeOffer')}
-          spokenLabel={t(lang, 'health.seeOffer')}
-          onClick={onNext}
-          variant="primary"
-        />
-        <BigButton
-          icon={<ArrowLeft className="h-6 w-6" />}
-          label={t(lang, 'common.back')}
-          spokenLabel={t(lang, 'common.back')}
-          onClick={onBack}
-          variant="secondary"
-        />
-      </div>
+      <BottomActionBar
+        primary={{
+          icon: <ArrowRight className="h-6 w-6" strokeWidth={2} />,
+          label: t(lang, 'health.seeOffer'),
+          spokenLabel: t(lang, 'health.seeOffer'),
+          onClick: onNext,
+        }}
+        secondary={{
+          label: t(lang, 'common.back'),
+          spokenLabel: t(lang, 'common.back'),
+          onClick: onBack,
+        }}
+      />
     </section>
   );
 };

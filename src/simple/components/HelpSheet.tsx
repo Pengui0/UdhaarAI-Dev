@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { HelpCircle, Users, Volume2, X } from 'lucide-react';
+import { HelpCircle, Square, Users, Volume2, X } from 'lucide-react';
 import type { LanguageCode } from '../../types';
 import { SimpleStringKey, t } from '../i18n';
 import type { SimpleStepId } from '../types';
@@ -59,6 +59,8 @@ export function getHelpSpokenText(lang: LanguageCode, step: SimpleStepId): strin
 export interface HelpSheetProps {
   lang: LanguageCode;
   step: SimpleStepId;
+  isSpeaking?: boolean;
+  onToggleSpeak?: () => void;
   onReplaySlowly: () => void;
   onClose: () => void;
 }
@@ -66,6 +68,8 @@ export interface HelpSheetProps {
 export const HelpSheet: React.FC<HelpSheetProps> = ({
   lang,
   step,
+  isSpeaking = false,
+  onToggleSpeak,
   onReplaySlowly,
   onClose,
 }) => {
@@ -76,46 +80,66 @@ export const HelpSheet: React.FC<HelpSheetProps> = ({
     <div
       role="region"
       aria-label={t(lang, 'help.title')}
-      className="space-y-4 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-primary)] bg-[var(--simple-surface)] p-4 shadow-md"
+      className="simple-card space-y-4 border-[var(--simple-brand)]"
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <HelpCircle aria-hidden="true" className="h-6 w-6 text-[var(--simple-primary)]" />
-          <h2 className="text-[22px] font-extrabold text-[var(--simple-ink)]">
+        <div className="flex items-center gap-2.5">
+          <HelpCircle
+            aria-hidden="true"
+            className="h-6 w-6 text-[var(--simple-brand)]"
+            strokeWidth={2}
+          />
+          <h2 className="text-[20px] font-extrabold text-[var(--simple-ink)]">
             {t(lang, 'help.title')}
           </h2>
         </div>
       </div>
 
       {/* Three short lines: what this screen is, what to tap next, how to go back */}
-      <ul className="space-y-2 text-[18px] font-bold text-[var(--simple-ink)]">
-        <li className="rounded-xl bg-[var(--simple-surface-alt)] px-3 py-2">
+      <ul className="space-y-2 text-[17px] font-semibold text-[var(--simple-ink)]">
+        <li className="rounded-xl bg-[var(--simple-surface-alt)] px-3.5 py-2.5">
           <span className="text-[var(--simple-ink-muted)]">{t(lang, 'help.whatLabel')} </span>
           <span>{t(lang, keys.what)}</span>
         </li>
-        <li className="rounded-xl bg-[var(--simple-surface-alt)] px-3 py-2">
+        <li className="rounded-xl bg-[var(--simple-surface-alt)] px-3.5 py-2.5">
           <span className="text-[var(--simple-ink-muted)]">{t(lang, 'help.nextLabel')} </span>
           <span>{t(lang, keys.next)}</span>
         </li>
-        <li className="rounded-xl bg-[var(--simple-surface-alt)] px-3 py-2">
+        <li className="rounded-xl bg-[var(--simple-surface-alt)] px-3.5 py-2.5">
           <span className="text-[var(--simple-ink-muted)]">{t(lang, 'help.backLabel')} </span>
           <span>{t(lang, keys.back)}</span>
         </li>
       </ul>
 
+      {onToggleSpeak && (
+        <BigButton
+          icon={
+            isSpeaking ? (
+              <Square className="h-6 w-6 fill-current" strokeWidth={2} />
+            ) : (
+              <Volume2 className="h-6 w-6" strokeWidth={2} />
+            )
+          }
+          label={t(lang, isSpeaking ? 'header.stop' : 'header.listenAgain')}
+          spokenLabel={t(lang, isSpeaking ? 'header.stop' : 'header.listenAgain')}
+          variant="secondary"
+          onClick={onToggleSpeak}
+        />
+      )}
+
       {!showFamilyTip ? (
         <BigButton
-          icon={<Users className="h-6 w-6" />}
+          icon={<Users className="h-6 w-6" strokeWidth={2} />}
           label={t(lang, 'help.iNeedHelp')}
           spokenLabel={t(lang, 'help.iNeedHelp')}
           variant="secondary"
           onClick={() => setShowFamilyTip(true)}
         />
       ) : (
-        <div className="space-y-3 rounded-2xl border-2 border-[var(--simple-amber-border)] bg-[var(--simple-amber-bg)] p-3.5 text-[var(--simple-amber-ink)]">
-          <p className="text-[18px] font-extrabold">{t(lang, 'help.askFamily')}</p>
+        <div className="space-y-3 rounded-2xl border border-[var(--simple-warn)] bg-[var(--simple-amber-bg)] p-4 text-[var(--simple-ink)]">
+          <p className="text-[17px] font-bold text-[var(--simple-warn)]">{t(lang, 'help.askFamily')}</p>
           <BigButton
-            icon={<Volume2 className="h-6 w-6" />}
+            icon={<Volume2 className="h-6 w-6" strokeWidth={2} />}
             label={t(lang, 'help.replaySlow')}
             spokenLabel={t(lang, 'help.replaySlow')}
             variant="primary"
@@ -125,7 +149,7 @@ export const HelpSheet: React.FC<HelpSheetProps> = ({
       )}
 
       <BigButton
-        icon={<X className="h-6 w-6" />}
+        icon={<X className="h-6 w-6" strokeWidth={2} />}
         label={t(lang, 'common.close')}
         spokenLabel={t(lang, 'common.close')}
         variant="secondary"

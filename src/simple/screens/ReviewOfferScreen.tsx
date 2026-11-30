@@ -28,8 +28,10 @@ import {
 } from '../reviewHoldController';
 import { simpleSpeech } from '../speech';
 import { BigButton } from '../components/BigButton';
+import { BottomActionBar } from '../components/BottomActionBar';
 import { ErrorCard } from '../components/ErrorCard';
 import { RupeeAmount } from '../components/RupeeAmount';
+import { ScreenHeroBand } from '../components/ScreenHeroBand';
 import { SpeakButton } from '../components/SpeakButton';
 
 export interface ReviewOfferScreenProps {
@@ -261,60 +263,65 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
   // Success state: 'Practice loan recorded'
   if (recordedLoan) {
     return (
-      <section className="flex flex-1 flex-col justify-between gap-4 py-1">
-        <div className="space-y-4">
-          <div
-            role="note"
-            className="flex items-center gap-2.5 rounded-[var(--simple-radius-btn)] border-2 border-[var(--simple-amber-border)] bg-[var(--simple-amber-bg)] px-4 py-2.5 text-[18px] font-bold text-[var(--simple-amber-ink)]"
-          >
-            <Info aria-hidden="true" className="h-6 w-6 shrink-0" />
-            <span>{t(lang, 'offer.practiceNotice')}</span>
-          </div>
+      <section className="flex flex-1 flex-col gap-4">
+        <ScreenHeroBand
+          title={t(lang, 'review.recordedTitle')}
+          subtitle={t(lang, 'review.recordedBody')}
+          icon={<CheckCircle2 className="h-6 w-6" strokeWidth={2} />}
+        />
 
-          <div
-            role="status"
-            className="flex flex-col items-center gap-4 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-green-border)] bg-[var(--simple-green-bg)] p-6 text-center text-[var(--simple-green-ink)] shadow-sm"
+        <div
+          role="status"
+          className="simple-card relative z-10 -mt-6 flex flex-col items-center gap-4 border-[var(--simple-success)] text-center"
+        >
+          <span
+            aria-hidden="true"
+            className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--simple-green-bg)] text-[var(--simple-success)]"
           >
-            <CheckCircle2 aria-hidden="true" className="h-16 w-16" />
-            <h1 className="text-[28px] font-extrabold leading-tight">
-              {t(lang, 'review.recordedTitle')}
-            </h1>
-            <RupeeAmount amount={recordedLoan.principalAmount} size="xl" />
-            <p className="text-[18px] font-bold">{t(lang, 'review.recordedBody')}</p>
-            <SpeakButton
-              label={t(lang, 'review.readAgain')}
-              spokenLabel={`${t(lang, 'review.recordedTitle')}. ${t(
-                lang,
-                'review.recordedBody'
-              )}`}
-              onClick={() => {
-                simpleSpeech.unlock();
-                void simpleSpeech.speak(
-                  `${t(lang, 'review.recordedTitle')}. ${t(lang, 'review.recordedBody')}`,
-                  lang
-                );
-              }}
-              className="w-full"
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-3">
-          <BigButton
-            icon={<ArrowRight className="h-6 w-6" />}
-            label={t(lang, 'review.continueRepay')}
-            spokenLabel={t(lang, 'review.continueRepay')}
-            variant="primary"
-            onClick={() => onLoanApproved(recordedLoan)}
-          />
-          <BigButton
-            icon={<X className="h-6 w-6" />}
-            label={t(lang, 'review.cancel')}
-            spokenLabel={t(lang, 'review.cancel')}
-            variant="secondary"
-            onClick={handleCancelAll}
+            <CheckCircle2 className="h-6 w-6" strokeWidth={2} />
+          </span>
+          <RupeeAmount amount={recordedLoan.principalAmount} size="xl" />
+          <p className="text-[17px] font-semibold text-[var(--simple-ink)]">
+            {t(lang, 'review.recordedBody')}
+          </p>
+          <SpeakButton
+            label={t(lang, 'review.readAgain')}
+            spokenLabel={`${t(lang, 'review.recordedTitle')}. ${t(
+              lang,
+              'review.recordedBody'
+            )}`}
+            onClick={() => {
+              simpleSpeech.unlock();
+              void simpleSpeech.speak(
+                `${t(lang, 'review.recordedTitle')}. ${t(lang, 'review.recordedBody')}`,
+                lang
+              );
+            }}
+            className="w-full"
           />
         </div>
+
+        <div
+          role="note"
+          className="simple-card flex items-center gap-3 border-[var(--simple-warn)] text-[17px] font-bold text-[var(--simple-warn)]"
+        >
+          <Info aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
+          <span>{t(lang, 'offer.practiceNotice')}</span>
+        </div>
+
+        <BottomActionBar
+          primary={{
+            icon: <ArrowRight className="h-6 w-6" strokeWidth={2} />,
+            label: t(lang, 'review.continueRepay'),
+            spokenLabel: t(lang, 'review.continueRepay'),
+            onClick: () => onLoanApproved(recordedLoan),
+          }}
+          secondary={{
+            label: t(lang, 'review.cancel'),
+            spokenLabel: t(lang, 'review.cancel'),
+            onClick: handleCancelAll,
+          }}
+        />
       </section>
     );
   }
@@ -329,84 +336,79 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
     );
 
     return (
-      <section className="flex flex-1 flex-col justify-between gap-4 py-1">
-        <div className="space-y-4">
-          <div
-            role="note"
-            className="flex items-center gap-2.5 rounded-[var(--simple-radius-btn)] border-2 border-[var(--simple-amber-border)] bg-[var(--simple-amber-bg)] px-4 py-2.5 text-[18px] font-bold text-[var(--simple-amber-ink)]"
-          >
-            <Info aria-hidden="true" className="h-6 w-6 shrink-0" />
-            <span>{t(lang, 'offer.practiceNotice')}</span>
-          </div>
+      <section className="flex flex-1 flex-col gap-4">
+        <ScreenHeroBand
+          title={t(lang, 'offer.notYetTitle')}
+          subtitle={body}
+          icon={<Clock className="h-6 w-6" strokeWidth={2} />}
+        />
 
-          <div className="space-y-3 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-amber-border)] bg-[var(--simple-amber-bg)] p-5 text-[var(--simple-amber-ink)] shadow-sm">
-            <div className="flex items-center gap-3">
-              <Clock aria-hidden="true" className="h-8 w-8 shrink-0" />
-              <h1 className="text-[28px] font-extrabold leading-tight">
-                {t(lang, 'offer.notYetTitle')}
-              </h1>
-            </div>
-            <p className="text-[18px] font-bold">{body}</p>
+        <div className="simple-card relative z-10 -mt-6 space-y-3 border-[var(--simple-warn)]">
+          <p className="text-[17px] font-bold text-[var(--simple-ink)]">{body}</p>
 
-            {declineState.reasons.length > 0 && (
-              <ul className="space-y-2.5 pt-1">
-                {declineState.reasons.map((code) => {
-                  const mapping = REASON_UI_MAP[code];
-                  if (!mapping) return null;
-                  const Icon = mapping.Icon;
-                  const reasonText = t(lang, mapping.reasonKey);
-                  const fixText = t(lang, mapping.fixKey);
-                  const spoken = `${reasonText} ${fixText}`;
-                  return (
-                    <li key={code}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          simpleSpeech.unlock();
-                          void simpleSpeech.speak(spoken, lang);
-                        }}
-                        data-spoken-label={spoken}
-                        className="simple-tap-target flex w-full cursor-pointer items-start gap-3 rounded-2xl border-2 border-[var(--simple-border-strong)] bg-[var(--simple-surface)] px-3.5 py-3 text-left text-[var(--simple-ink)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
+          {declineState.reasons.length > 0 && (
+            <ul className="space-y-2.5 pt-1">
+              {declineState.reasons.map((code) => {
+                const mapping = REASON_UI_MAP[code];
+                if (!mapping) return null;
+                const Icon = mapping.Icon;
+                const reasonText = t(lang, mapping.reasonKey);
+                const fixText = t(lang, mapping.fixKey);
+                const spoken = `${reasonText} ${fixText}`;
+                return (
+                  <li key={code}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        simpleSpeech.unlock();
+                        void simpleSpeech.speak(spoken, lang);
+                      }}
+                      data-spoken-label={spoken}
+                      className="simple-tap-target simple-btn-press flex w-full cursor-pointer items-start gap-3 rounded-2xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3.5 py-3 text-left text-[var(--simple-ink)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--simple-surface)] text-[var(--simple-brand-dark)]"
                       >
-                        <span
-                          aria-hidden="true"
-                          className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] text-[var(--simple-ink)]"
-                        >
-                          <Icon className="h-5 w-5" />
+                        <Icon className="h-6 w-6" />
+                      </span>
+                      <span className="min-w-0 flex-1 space-y-1">
+                        <span className="block text-[17px] font-bold leading-snug">
+                          {reasonText}
                         </span>
-                        <span className="min-w-0 flex-1 space-y-1">
-                          <span className="block text-[18px] font-extrabold leading-snug">
-                            {reasonText}
-                          </span>
-                          <span className="block text-[18px] font-medium leading-snug text-[var(--simple-ink-muted)]">
-                            {fixText}
-                          </span>
+                        <span className="block text-[14px] font-semibold leading-snug text-[var(--simple-ink-muted)]">
+                          {fixText}
                         </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
 
-        <div className="flex flex-col gap-3">
-          <BigButton
-            icon={<FileUp className="h-6 w-6" />}
-            label={t(lang, 'offer.uploadBetterRecord')}
-            spokenLabel={t(lang, 'offer.uploadBetterRecord')}
-            variant="primary"
-            onClick={onNotEligible}
-          />
-          <BigButton
-            icon={<X className="h-6 w-6" />}
-            label={t(lang, 'review.cancel')}
-            spokenLabel={t(lang, 'review.cancel')}
-            variant="secondary"
-            onClick={handleCancelAll}
-          />
+        <div
+          role="note"
+          className="simple-card flex items-center gap-3 border-[var(--simple-warn)] text-[17px] font-bold text-[var(--simple-warn)]"
+        >
+          <Info aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
+          <span>{t(lang, 'offer.practiceNotice')}</span>
         </div>
+
+        <BottomActionBar
+          primary={{
+            icon: <FileUp className="h-6 w-6" strokeWidth={2} />,
+            label: t(lang, 'offer.uploadBetterRecord'),
+            spokenLabel: t(lang, 'offer.uploadBetterRecord'),
+            onClick: onNotEligible,
+          }}
+          secondary={{
+            label: t(lang, 'review.cancel'),
+            spokenLabel: t(lang, 'review.cancel'),
+            onClick: handleCancelAll,
+          }}
+        />
       </section>
     );
   }
@@ -417,24 +419,15 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
   const ringOffset = ringCircumference * (1 - holdProgress);
 
   return (
-    <section className="flex flex-1 flex-col justify-between gap-4 py-1">
-      <div className="space-y-4">
-        <div
-          role="note"
-          className="flex items-center gap-2.5 rounded-[var(--simple-radius-btn)] border-2 border-[var(--simple-amber-border)] bg-[var(--simple-amber-bg)] px-4 py-2.5 text-[18px] font-bold text-[var(--simple-amber-ink)]"
-        >
-          <Info aria-hidden="true" className="h-6 w-6 shrink-0" />
-          <span>{t(lang, 'offer.practiceNotice')}</span>
-        </div>
+    <section className="flex flex-1 flex-col gap-4">
+      <ScreenHeroBand
+        title={t(lang, 'review.title')}
+        subtitle={t(lang, 'review.subtitle')}
+        icon={<Coins className="h-6 w-6" strokeWidth={2} />}
+      />
 
-        <div className="space-y-1">
-          <h1 className="simple-headline">{t(lang, 'review.title')}</h1>
-          <p className="text-[18px] font-medium text-[var(--simple-ink-muted)]">
-            {t(lang, 'review.subtitle')}
-          </p>
-        </div>
-
-        {errorMessage && (
+      {errorMessage && (
+        <div className="relative z-10 -mt-6">
           <ErrorCard
             message={errorMessage}
             retryLabel={t(lang, 'common.tryAgain')}
@@ -444,141 +437,148 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
             onRetry={() => void handleConfirmDisburse()}
             onBack={handleCancelAll}
           />
-        )}
+        </div>
+      )}
 
-        {/* Single summary card where every item has Listen */}
-        <div className="space-y-3 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-primary)] bg-[var(--simple-surface)] p-4 shadow-sm">
-          <div className="pb-1">
-            <RupeeAmount amount={report.eligibleAmount} size="xl" showCoinIcon />
-          </div>
-
-          <ul className="space-y-2 border-t border-[var(--simple-border)] pt-3">
-            {summaryItems.map((item) => {
-              const Icon = item.Icon;
-              return (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      simpleSpeech.unlock();
-                      void simpleSpeech.speak(item.text, lang);
-                    }}
-                    aria-label={t(lang, 'review.listenItem', { text: item.text })}
-                    data-spoken-label={item.text}
-                    className="simple-tap-target flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3.5 py-2.5 text-left text-[18px] font-bold text-[var(--simple-ink)] hover:border-[var(--simple-border-strong)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
-                  >
-                    <span className="flex min-w-0 flex-1 items-center gap-2.5">
-                      <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-[var(--simple-primary)]" />
-                      <span className="min-w-0 break-words">{item.text}</span>
-                    </span>
-                    <Volume2
-                      aria-hidden="true"
-                      className="h-5 w-5 shrink-0 text-[var(--simple-ink-muted)]"
-                    />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-
-          <SpeakButton
-            label={t(lang, 'review.readAgain')}
-            spokenLabel={fullSpokenSummary}
-            onClick={() => {
-              simpleSpeech.unlock();
-              void simpleSpeech.speak(fullSpokenSummary, lang);
-            }}
-            className="w-full"
-          />
+      {/* Single summary card overlapping hero edge where every item has Listen */}
+      <div className={`simple-card space-y-3 ${errorMessage ? '' : 'relative z-10 -mt-6'}`}>
+        <div className="pb-1">
+          <RupeeAmount amount={report.eligibleAmount} size="xl" showCoinIcon />
         </div>
 
-        {/* Big tick box before hold-to-accept unlocks */}
-        <label className="simple-tap-target flex cursor-pointer items-center gap-3.5 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-border-strong)] bg-[var(--simple-surface)] p-4 text-[18px] font-extrabold text-[var(--simple-ink)] shadow-sm">
-          <input
-            type="checkbox"
-            checked={understood}
-            disabled={isApplying}
-            onChange={(e) => {
-              const next = e.target.checked;
-              setUnderstood(next);
-              if (!next) {
-                holdController.cancelHold();
-              }
-            }}
-            className="h-7 w-7 shrink-0 cursor-pointer accent-[var(--simple-primary)]"
-          />
-          <span className="leading-snug">{t(lang, 'review.understandCheck')}</span>
-        </label>
+        <ul className="space-y-2 border-t border-[var(--simple-border)] pt-3">
+          {summaryItems.map((item) => {
+            const Icon = item.Icon;
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    simpleSpeech.unlock();
+                    void simpleSpeech.speak(item.text, lang);
+                  }}
+                  aria-label={t(lang, 'review.listenItem', { text: item.text })}
+                  data-spoken-label={item.text}
+                  className="simple-tap-target simple-btn-press flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3.5 py-2.5 text-left text-[17px] font-bold text-[var(--simple-ink)] hover:border-[var(--simple-brand)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
+                >
+                  <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <Icon aria-hidden="true" className="h-6 w-6 shrink-0 text-[var(--simple-brand)]" />
+                    <span className="min-w-0 break-words">{item.text}</span>
+                  </span>
+                  <Volume2
+                    aria-hidden="true"
+                    className="h-6 w-6 shrink-0 text-[var(--simple-ink-muted)]"
+                    strokeWidth={2}
+                  />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+
+        <SpeakButton
+          label={t(lang, 'review.readAgain')}
+          spokenLabel={fullSpokenSummary}
+          onClick={() => {
+            simpleSpeech.unlock();
+            void simpleSpeech.speak(fullSpokenSummary, lang);
+          }}
+          className="w-full"
+        />
       </div>
 
-      <div className="flex flex-col gap-3">
-        {/* 3-second press-and-hold accept button with progress ring; tap alone does not accept */}
-        <button
-          type="button"
-          disabled={acceptDisabled}
-          aria-busy={isApplying}
-          data-spoken-label={t(lang, 'review.holdToAccept')}
-          onClick={(e) => e.preventDefault()}
-          onPointerDown={() => holdController.startHold(!acceptDisabled)}
-          onPointerUp={() => holdController.cancelHold()}
-          onPointerLeave={() => holdController.cancelHold()}
-          onPointerCancel={() => holdController.cancelHold()}
-          onBlur={() => holdController.cancelHold()}
-          onKeyDown={(e) => {
-            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
-              e.preventDefault();
-              holdController.startHold(!acceptDisabled);
-            }
-          }}
-          onKeyUp={(e) => {
-            if (e.key === ' ' || e.key === 'Enter') {
+      {/* Big tick box before hold-to-accept unlocks */}
+      <label className="simple-card simple-tap-target flex cursor-pointer items-center gap-3.5 text-[17px] font-bold text-[var(--simple-ink)]">
+        <input
+          type="checkbox"
+          checked={understood}
+          disabled={isApplying}
+          onChange={(e) => {
+            const next = e.target.checked;
+            setUnderstood(next);
+            if (!next) {
               holdController.cancelHold();
             }
           }}
-          className="simple-tap-target relative flex w-full cursor-pointer select-none items-center justify-center gap-3 overflow-hidden rounded-[var(--simple-radius-btn)] border-2 border-[var(--simple-primary)] bg-[var(--simple-primary)] px-5 py-3.5 text-[18px] font-bold text-[var(--simple-primary-ink)] shadow-sm transition-colors focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <span aria-hidden="true" className="relative flex h-10 w-10 shrink-0 items-center justify-center">
-            <svg className="h-10 w-10 -rotate-90" viewBox="0 0 36 36">
-              <circle
-                cx="18"
-                cy="18"
-                r={ringRadius}
-                fill="none"
-                stroke="currentColor"
-                strokeOpacity="0.25"
-                strokeWidth="3.5"
-              />
-              <circle
-                cx="18"
-                cy="18"
-                r={ringRadius}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="3.5"
-                strokeDasharray={ringCircumference}
-                strokeDashoffset={ringOffset}
-                strokeLinecap="round"
-              />
-            </svg>
-            <Check className="absolute h-5 w-5" />
-          </span>
-          <span className="leading-snug">
-            {isApplying
-              ? t(lang, 'common.pleaseWait')
-              : isHolding
-              ? t(lang, 'review.holding')
-              : t(lang, 'review.holdToAccept')}
-          </span>
-        </button>
-
-        <BigButton
-          icon={<X className="h-6 w-6" />}
-          label={t(lang, 'review.cancel')}
-          spokenLabel={t(lang, 'review.cancel')}
-          variant="secondary"
-          onClick={handleCancelAll}
+          className="h-6 w-6 shrink-0 cursor-pointer accent-[var(--simple-brand)]"
         />
+        <span className="leading-snug">{t(lang, 'review.understandCheck')}</span>
+      </label>
+
+      <div
+        role="note"
+        className="simple-card flex items-center gap-3 border-[var(--simple-warn)] text-[17px] font-bold text-[var(--simple-warn)]"
+      >
+        <Info aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
+        <span>{t(lang, 'offer.practiceNotice')}</span>
       </div>
+
+      <BottomActionBar
+        customPrimary={
+          <button
+            type="button"
+            disabled={acceptDisabled}
+            aria-busy={isApplying}
+            data-spoken-label={t(lang, 'review.holdToAccept')}
+            onClick={(e) => e.preventDefault()}
+            onPointerDown={() => holdController.startHold(!acceptDisabled)}
+            onPointerUp={() => holdController.cancelHold()}
+            onPointerLeave={() => holdController.cancelHold()}
+            onPointerCancel={() => holdController.cancelHold()}
+            onBlur={() => holdController.cancelHold()}
+            onKeyDown={(e) => {
+              if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+                e.preventDefault();
+                holdController.startHold(!acceptDisabled);
+              }
+            }}
+            onKeyUp={(e) => {
+              if (e.key === ' ' || e.key === 'Enter') {
+                holdController.cancelHold();
+              }
+            }}
+            className="simple-tap-target simple-btn-press relative flex h-[56px] w-full cursor-pointer select-none items-center justify-center gap-3 overflow-hidden rounded-[var(--simple-radius-btn)] border border-[var(--simple-brand)] bg-[var(--simple-brand)] px-5 text-[17px] font-bold text-white shadow-sm focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <span aria-hidden="true" className="relative flex h-9 w-9 shrink-0 items-center justify-center">
+              <svg className="h-9 w-9 -rotate-90" viewBox="0 0 36 36">
+                <circle
+                  cx="18"
+                  cy="18"
+                  r={ringRadius}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeOpacity="0.25"
+                  strokeWidth="3.5"
+                />
+                <circle
+                  cx="18"
+                  cy="18"
+                  r={ringRadius}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3.5"
+                  strokeDasharray={ringCircumference}
+                  strokeDashoffset={ringOffset}
+                  strokeLinecap="round"
+                />
+              </svg>
+              <Check className="absolute h-5 w-5" strokeWidth={2} />
+            </span>
+            <span className="leading-snug">
+              {isApplying
+                ? t(lang, 'common.pleaseWait')
+                : isHolding
+                  ? t(lang, 'review.holding')
+                  : t(lang, 'review.holdToAccept')}
+            </span>
+          </button>
+        }
+        secondary={{
+          label: t(lang, 'review.cancel'),
+          spokenLabel: t(lang, 'review.cancel'),
+          onClick: handleCancelAll,
+        }}
+      />
     </section>
   );
 };

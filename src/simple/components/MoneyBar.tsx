@@ -12,9 +12,9 @@ export interface MoneyBarProps {
   maxAmount: number;
   /** Icon rendered beside the label. */
   icon: React.ReactNode;
-  /** Visual tone using high-contrast, color-blind-safe borders and fills. */
+  /** Visual tone using WCAG-checked borders and fills. */
   tone?: MoneyBarTone;
-  /** Optional custom text instead of ₹ formatting (e.g., "26 days"). */
+  /** Optional custom text instead of ₹ formatting. */
   valueLabel?: string;
   /** Optional short supporting line below the bar. */
   helperText?: string;
@@ -25,28 +25,28 @@ const TONE_STYLES: Record<
   { card: string; fill: string; track: string; iconWrap: string }
 > = {
   in: {
-    card: 'border-[var(--simple-green-border)] bg-[var(--simple-surface)]',
-    fill: 'bg-[var(--simple-green-border)]',
-    track: 'bg-[var(--simple-green-bg)] border border-[var(--simple-green-border)]',
-    iconWrap: 'bg-[var(--simple-green-bg)] text-[var(--simple-green-ink)] border border-[var(--simple-green-border)]',
+    card: 'border-[var(--simple-border)] bg-[var(--simple-surface)]',
+    fill: 'bg-[var(--simple-success)]',
+    track: 'bg-[var(--simple-green-bg)] border border-[var(--simple-border)]',
+    iconWrap: 'bg-[var(--simple-green-bg)] text-[var(--simple-success)]',
   },
   out: {
-    card: 'border-[var(--simple-amber-border)] bg-[var(--simple-surface)]',
-    fill: 'bg-[var(--simple-amber-border)]',
-    track: 'bg-[var(--simple-amber-bg)] border border-[var(--simple-amber-border)]',
-    iconWrap: 'bg-[var(--simple-amber-bg)] text-[var(--simple-amber-ink)] border border-[var(--simple-amber-border)]',
+    card: 'border-[var(--simple-border)] bg-[var(--simple-surface)]',
+    fill: 'bg-[var(--simple-warn)]',
+    track: 'bg-[var(--simple-amber-bg)] border border-[var(--simple-border)]',
+    iconWrap: 'bg-[var(--simple-amber-bg)] text-[var(--simple-warn)]',
   },
   loan: {
-    card: 'border-[var(--simple-primary)] bg-[var(--simple-surface)]',
-    fill: 'bg-[var(--simple-primary)]',
+    card: 'border-[var(--simple-border)] bg-[var(--simple-surface)]',
+    fill: 'bg-[var(--simple-brand)]',
     track: 'bg-[var(--simple-surface-alt)] border border-[var(--simple-border)]',
-    iconWrap: 'bg-[var(--simple-surface-alt)] text-[var(--simple-ink)] border border-[var(--simple-border)]',
+    iconWrap: 'bg-[var(--simple-surface-alt)] text-[var(--simple-brand)]',
   },
   neutral: {
     card: 'border-[var(--simple-border)] bg-[var(--simple-surface)]',
     fill: 'bg-[var(--simple-ink)]',
     track: 'bg-[var(--simple-surface-alt)] border border-[var(--simple-border)]',
-    iconWrap: 'bg-[var(--simple-surface-alt)] text-[var(--simple-ink)] border border-[var(--simple-border)]',
+    iconWrap: 'bg-[var(--simple-surface-alt)] text-[var(--simple-ink)]',
   },
 };
 
@@ -66,24 +66,24 @@ export const MoneyBar: React.FC<MoneyBarProps> = ({
 
   return (
     <div
-      className={`rounded-[var(--simple-radius-card)] border-2 p-4 shadow-sm ${styles.card}`}
+      className={`simple-card ${styles.card}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex min-w-0 items-center gap-3">
           <span
             aria-hidden="true"
-            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${styles.iconWrap}`}
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${styles.iconWrap}`}
           >
             {icon}
           </span>
-          <span className="text-[18px] font-bold text-[var(--simple-ink)] break-words">
+          <span className="text-[17px] font-bold text-[var(--simple-ink)] break-words">
             {label}
           </span>
         </div>
 
         <div className="shrink-0 text-right">
           {valueLabel ? (
-            <span className="text-[28px] font-extrabold tabular-nums leading-tight text-[var(--simple-ink)]">
+            <span className="simple-amount text-[28px] leading-tight text-[var(--simple-ink)]">
               {valueLabel}
             </span>
           ) : (
@@ -98,16 +98,16 @@ export const MoneyBar: React.FC<MoneyBarProps> = ({
         aria-valuenow={Math.round(amount)}
         aria-valuemin={0}
         aria-valuemax={Math.round(safeMax)}
-        className={`mt-3 h-4 w-full overflow-hidden rounded-full ${styles.track}`}
+        className={`mt-3 h-3 w-full overflow-hidden rounded-full ${styles.track}`}
       >
         <div
-          className={`h-full rounded-full ${styles.fill}`}
+          className={`h-full rounded-full transition-all duration-200 ease-out ${styles.fill}`}
           style={{ width: `${widthPct}%` }}
         />
       </div>
 
       {helperText && (
-        <p className="mt-2 text-[18px] font-medium text-[var(--simple-ink-muted)]">
+        <p className="mt-2 text-[14px] font-semibold text-[var(--simple-ink-muted)]">
           {helperText}
         </p>
       )}

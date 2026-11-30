@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, Gauge } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import './simple.css';
 import { SimpleLayout } from './components/SimpleLayout';
 import { HelpSheet, getHelpSpokenText } from './components/HelpSheet';
+import { LanguageBottomSheet } from './components/LanguageBottomSheet';
 import { LanguageScreen } from './screens/LanguageScreen';
 import { ConsentScreen } from './screens/ConsentScreen';
 import { AboutShopScreen } from './screens/AboutShopScreen';
@@ -113,6 +114,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
     simpleSpeech.getState()
   );
   const [showHelp, setShowHelp] = useState(false);
+  const [showLanguageSheet, setShowLanguageSheet] = useState(false);
   const historyDepthRef = useRef(0);
   const lastSpokenStepRef = useRef<string | null>(null);
   const hasSpokenDemoNoticeRef = useRef(false);
@@ -429,10 +431,18 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       currentStep={stepNumber}
       totalSteps={totalSteps}
       stepLabel={t(lang, 'common.stepOf', { current: stepNumber, total: totalSteps })}
+      screenTitle={t(lang, STEP_TITLE_KEYS[step])}
+      languageChip={t(lang, 'header.langChip')}
       isSpeaking={speechState.isSpeaking}
+      hasBottomBar
+      listenLabel={t(lang, 'floating.listen')}
+      stopLabel={t(lang, 'floating.stop')}
+      listenHintLabel={t(lang, 'floating.listenHint')}
+      onBack={handleBack}
       onHome={() => navigateToStep('language')}
       onListenAgain={handleListenAgain}
-      onLanguage={() => navigateToStep('language')}
+      onReplaySlowly={handleReplayEverythingSlowly}
+      onLanguage={() => setShowLanguageSheet(true)}
       onHelp={handleToggleHelp}
       onSwitchToAdvanced={handleSwitchToAdvanced}
       headerLabels={{
@@ -441,6 +451,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
         stopListening: t(lang, 'header.stop'),
         language: t(lang, 'header.language'),
         help: t(lang, 'header.help'),
+        back: t(lang, 'common.back'),
       }}
       advancedViewLabel={t(lang, 'footer.advancedView')}
       demoNotice={screenHasTopDemoNotice ? undefined : t(lang, 'demo.notice')}
@@ -450,39 +461,22 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
         {speechState.lastSpokenText}
       </div>
 
-      {/* Slower speech toggle + optional device voice notice */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => simpleSpeech.toggleSlowMode()}
-          aria-pressed={speechState.isSlow}
-          aria-label={t(lang, speechState.isSlow ? 'header.normalSpeed' : 'header.slower')}
-          data-spoken-label={t(lang, 'header.slower')}
-          className={`simple-tap-target inline-flex items-center gap-2 rounded-[var(--simple-radius-btn)] border-2 px-3.5 py-2 text-[18px] font-bold focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] cursor-pointer ${
-            speechState.isSlow
-              ? 'border-[var(--simple-primary)] bg-[var(--simple-primary)] text-[var(--simple-primary-ink)]'
-              : 'border-[var(--simple-border-strong)] bg-[var(--simple-surface)] text-[var(--simple-ink)]'
-          }`}
+      {speechState.hasNoVoiceWarning && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-[var(--simple-radius-btn)] border border-[var(--simple-warn)] bg-[var(--simple-surface)] px-3.5 py-2.5 text-[14px] font-semibold text-[var(--simple-warn)]"
         >
-          <Gauge aria-hidden="true" className="h-5 w-5 shrink-0" />
-          <span>{t(lang, 'header.slower')}</span>
-        </button>
-
-        {speechState.hasNoVoiceWarning && (
-          <div
-            role="status"
-            className="flex items-center gap-2 rounded-[var(--simple-radius-btn)] border border-[var(--simple-amber-border)] bg-[var(--simple-amber-bg)] px-3 py-2 text-[18px] font-semibold text-[var(--simple-amber-ink)]"
-          >
-            <AlertCircle aria-hidden="true" className="h-5 w-5 shrink-0" />
-            <span>{t(lang, 'audio.noVoiceNotice')}</span>
-          </div>
-        )}
-      </div>
+          <AlertCircle aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
+          <span>{t(lang, 'audio.noVoiceNotice')}</span>
+        </div>
+      )}
 
       {showHelp && (
         <HelpSheet
           lang={lang}
           step={step}
+          isSpeaking={speechState.isSpeaking}
+          onToggleSpeak={handleListenAgain}
           onReplaySlowly={handleReplayEverythingSlowly}
           onClose={() => {
             simpleSpeech.stop();
@@ -490,6 +484,17 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
           }}
         />
       )}
+
+      <LanguageBottomSheet
+        open={showLanguageSheet}
+        selectedLanguage={lang}
+        title={t(lang, 'header.chooseLanguage')}
+        homeLabel={t(lang, 'header.home')}
+        closeLabel={t(lang, 'common.close')}
+        onSelectLanguage={handleSelectLanguage}
+        onGoHome={() => navigateToStep('language')}
+        onClose={() => setShowLanguageSheet(false)}
+      />
 
       {step === 'language' && (
         <LanguageScreen

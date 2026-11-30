@@ -6,7 +6,7 @@ export interface StepBarProps {
   currentStep: number;
   /** Total number of steps (defaults to 8). */
   totalSteps?: number;
-  /** Text label such as "Step 2 of 8". */
+  /** Small right-aligned label such as "Step 3 of 8". */
   stepLabel?: string;
 }
 
@@ -21,30 +21,28 @@ export const StepBar: React.FC<StepBarProps> = ({
   return (
     <div
       aria-label={label}
-      className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--simple-radius-btn)] border border-[var(--simple-border)] bg-[var(--simple-surface)] px-4 py-2.5"
+      className="flex items-center gap-3 bg-[var(--simple-surface)] px-3 py-2 border-b border-[var(--simple-border)]"
     >
-      <div className="flex items-center gap-2.5" aria-hidden="true">
+      <div
+        aria-hidden="true"
+        className="flex flex-1 items-center gap-1"
+      >
         {Array.from({ length: totalSteps }, (_, index) => {
-          const stepNum = index + 1;
-          const isCurrent = stepNum === safeCurrent;
-          const isDone = stepNum < safeCurrent;
-
+          const isFilled = index + 1 <= safeCurrent;
           return (
             <span
-              key={stepNum}
-              className={
-                isCurrent
-                  ? 'h-4 w-8 rounded-full border-2 border-[var(--simple-primary)] bg-[var(--simple-primary)]'
-                  : isDone
-                    ? 'h-3.5 w-3.5 rounded-full border-2 border-[var(--simple-ink)] bg-[var(--simple-ink)]'
-                    : 'h-3.5 w-3.5 rounded-full border-2 border-[var(--simple-border-strong)] bg-[var(--simple-surface)]'
-              }
+              key={index}
+              className={`h-1 flex-1 rounded-full transition-colors duration-200 ease-out ${
+                isFilled
+                  ? 'bg-[var(--simple-brand)]'
+                  : 'bg-[var(--simple-border)]'
+              }`}
             />
           );
         })}
       </div>
 
-      <span className="text-[18px] font-bold text-[var(--simple-ink)]">
+      <span className="shrink-0 text-[14px] font-semibold tabular-nums text-[var(--simple-ink-muted)]">
         {label}
       </span>
     </div>

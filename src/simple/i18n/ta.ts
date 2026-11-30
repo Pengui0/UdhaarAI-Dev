@@ -12,6 +12,13 @@ export const ta: SimpleStrings = {
   'header.help': 'உதவி',
   'header.slower': 'மெதுவாக',
   'header.normalSpeed': 'சாதாரணம்',
+  'header.langChip': 'த',
+  'header.chooseLanguage': 'மொழியைத் தேர்ந்தெடுக்கவும்',
+  'floating.listen': 'கேள்',
+  'floating.stop': 'நிறுத்து',
+  'floating.listenHint': 'கேட்கத் தட்டவும். மெதுவாகக் கேட்க அழுத்திப் பிடிக்கவும்.',
+  'empty.nothingYet': 'இங்கே இன்னும் எதுவும் இல்லை',
+  'empty.goBackHint': 'பின் சென்று முதலில் ஒரு படியைத் தேர்ந்தெடுக்கவும்.',
   'footer.advancedView': 'விரிவான பார்வை',
 
   'common.next': 'அடுத்து',

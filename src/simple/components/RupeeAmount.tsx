@@ -5,7 +5,7 @@ import { formatSimpleRupees } from '../i18n';
 export interface RupeeAmountProps {
   /** Numeric amount in Indian Rupees. */
   amount: number;
-  /** Optional display size; defaults to headline scale (>= 28px). */
+  /** Display size (default lg 28px; xl 36px within 28-40px range). */
   size?: 'lg' | 'xl' | 'md';
   /** Show a coin visual beside the amount. */
   showCoinIcon?: boolean;
@@ -28,7 +28,7 @@ export const RupeeAmount: React.FC<RupeeAmountProps> = ({
 }) => {
   const sizeClass =
     size === 'xl'
-      ? 'text-[34px] leading-tight'
+      ? 'text-[36px] leading-tight'
       : size === 'lg'
         ? 'text-[28px] leading-tight'
         : 'text-[22px] leading-snug';
@@ -38,12 +38,13 @@ export const RupeeAmount: React.FC<RupeeAmountProps> = ({
 
   return (
     <span
-      className={`inline-flex items-center gap-2 font-extrabold tabular-nums text-[var(--simple-ink)] ${sizeClass} ${className}`}
+      className={`simple-amount inline-flex items-center gap-2 text-[var(--simple-ink)] ${sizeClass} ${className}`}
     >
       {showCoinIcon && (
         <Coins
           aria-hidden="true"
-          className="h-7 w-7 shrink-0 text-[var(--simple-amber-border)]"
+          className="h-6 w-6 shrink-0 text-[var(--simple-brand)]"
+          strokeWidth={2}
         />
       )}
       <span>

@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  ArrowLeft,
   Building2,
   Calendar,
   Check,
@@ -14,20 +13,20 @@ import {
   UserCheck,
   Users,
   Wallet,
-  X,
 } from 'lucide-react';
 import type { CashflowReportData, LanguageCode } from '../../types';
 import { SimpleStringKey, formatSimpleRupees, t } from '../i18n';
 import { simpleSpeech } from '../speech';
-import { BigButton } from '../components/BigButton';
+import { BottomActionBar } from '../components/BottomActionBar';
 import { RupeeAmount } from '../components/RupeeAmount';
+import { ScreenHeroBand } from '../components/ScreenHeroBand';
 
 const REASON_UI_MAP: Record<
   string,
   {
     reasonKey: SimpleStringKey;
     fixKey: SimpleStringKey;
-    Icon: React.ComponentType<{ className?: string }>;
+    Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   }
 > = {
   TOO_FEW_MONTHS: {
@@ -70,7 +69,7 @@ export interface LoanOfferScreenSimpleProps {
   onBack: () => void;
 }
 
-export const LoanOfferScreenSimple: React.FC<LoanOfferScreenSimpleProps> = ({
+export const LoanOfferScreenSimple: React.FC<LoanOfferScreenPropsFallback> = ({
   lang,
   report,
   onAcceptOffer,
@@ -96,177 +95,180 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenSimpleProps> = ({
     );
 
     return (
-      <section className="flex flex-1 flex-col justify-between gap-4 py-1">
-        <div className="space-y-4">
-          <div
-            role="note"
-            className="flex items-center gap-2.5 rounded-[var(--simple-radius-btn)] border-2 border-[var(--simple-amber-border)] bg-[var(--simple-amber-bg)] px-4 py-2.5 text-[18px] font-bold text-[var(--simple-amber-ink)]"
-          >
-            <Info aria-hidden="true" className="h-6 w-6 shrink-0" />
-            <span>{t(lang, 'offer.practiceNotice')}</span>
+      <section className="flex flex-1 flex-col gap-4">
+        <ScreenHeroBand
+          title={title}
+          subtitle={body}
+          icon={<Clock className="h-6 w-6" strokeWidth={2} />}
+        />
+
+        <div className="simple-card relative z-10 -mt-6 space-y-3 border-[var(--simple-warn)]">
+          <div className="flex items-center gap-2.5 text-[var(--simple-warn)]">
+            <Clock aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
+            <h2 className="text-[20px] font-extrabold">{title}</h2>
           </div>
+          <p className="text-[17px] font-semibold text-[var(--simple-ink)]">{body}</p>
 
-          <div className="space-y-3 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-amber-border)] bg-[var(--simple-amber-bg)] p-5 text-[var(--simple-amber-ink)] shadow-sm">
-            <div className="flex items-center gap-3">
-              <Clock aria-hidden="true" className="h-8 w-8 shrink-0" />
-              <h1 className="text-[28px] font-extrabold leading-tight">{title}</h1>
-            </div>
-            <p className="text-[18px] font-bold">{body}</p>
-
-            {reasons.length > 0 && (
-              <ul className="space-y-2.5 pt-1">
-                {reasons.map((code) => {
-                  const mapping = REASON_UI_MAP[code];
-                  if (!mapping) return null;
-                  const Icon = mapping.Icon;
-                  const reasonText = t(lang, mapping.reasonKey);
-                  const fixText = t(lang, mapping.fixKey);
-                  const spoken = `${reasonText} ${fixText}`;
-                  return (
-                    <li key={code}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          simpleSpeech.unlock();
-                          void simpleSpeech.speak(spoken, lang);
-                        }}
-                        data-spoken-label={spoken}
-                        className="simple-tap-target flex w-full cursor-pointer items-start gap-3 rounded-2xl border-2 border-[var(--simple-border-strong)] bg-[var(--simple-surface)] px-3.5 py-3 text-left text-[var(--simple-ink)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
+          {reasons.length > 0 && (
+            <ul className="space-y-2.5 pt-1">
+              {reasons.map((code) => {
+                const mapping = REASON_UI_MAP[code];
+                if (!mapping) return null;
+                const Icon = mapping.Icon;
+                const reasonText = t(lang, mapping.reasonKey);
+                const fixText = t(lang, mapping.fixKey);
+                const spoken = `${reasonText} ${fixText}`;
+                return (
+                  <li key={code}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        simpleSpeech.unlock();
+                        void simpleSpeech.speak(spoken, lang);
+                      }}
+                      data-spoken-label={spoken}
+                      className="simple-tap-target simple-btn-press flex w-full cursor-pointer items-start gap-3 rounded-2xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3.5 py-3 text-left text-[var(--simple-ink)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--simple-surface)] text-[var(--simple-brand-dark)]"
                       >
-                        <span
-                          aria-hidden="true"
-                          className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] text-[var(--simple-ink)]"
-                        >
-                          <Icon className="h-5 w-5" />
+                        <Icon className="h-6 w-6" strokeWidth={2} />
+                      </span>
+                      <span className="min-w-0 flex-1 space-y-1">
+                        <span className="block text-[17px] font-bold leading-snug">
+                          {reasonText}
                         </span>
-                        <span className="min-w-0 flex-1 space-y-1">
-                          <span className="block text-[18px] font-extrabold leading-snug">
-                            {reasonText}
-                          </span>
-                          <span className="block text-[18px] font-medium leading-snug text-[var(--simple-ink-muted)]">
-                            {fixText}
-                          </span>
+                        <span className="block text-[14px] font-semibold leading-snug text-[var(--simple-ink-muted)]">
+                          {fixText}
                         </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
 
-        <div className="flex flex-col gap-3">
-          <BigButton
-            icon={<FileUp className="h-6 w-6" />}
-            label={t(lang, 'offer.uploadBetterRecord')}
-            spokenLabel={t(lang, 'offer.uploadBetterRecord')}
-            variant="primary"
-            onClick={onTryAnotherRecord}
-          />
-          <BigButton
-            icon={<ArrowLeft className="h-6 w-6" />}
-            label={t(lang, 'common.back')}
-            spokenLabel={t(lang, 'common.back')}
-            variant="secondary"
-            onClick={onBack}
-          />
+        <div
+          role="note"
+          className="simple-card flex items-center gap-3 border-[var(--simple-warn)] text-[17px] font-bold text-[var(--simple-warn)]"
+        >
+          <Info aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
+          <span>{t(lang, 'offer.practiceNotice')}</span>
         </div>
+
+        <BottomActionBar
+          primary={{
+            icon: <FileUp className="h-6 w-6" strokeWidth={2} />,
+            label: t(lang, 'offer.uploadBetterRecord'),
+            spokenLabel: t(lang, 'offer.uploadBetterRecord'),
+            onClick: onTryAnotherRecord,
+          }}
+          secondary={{
+            label: t(lang, 'common.back'),
+            spokenLabel: t(lang, 'common.back'),
+            onClick: onBack,
+          }}
+        />
       </section>
     );
   }
 
   return (
-    <section className="flex flex-1 flex-col justify-between gap-4 py-1">
-      <div className="space-y-4">
-        <div
-          role="note"
-          className="flex items-center gap-2.5 rounded-[var(--simple-radius-btn)] border-2 border-[var(--simple-amber-border)] bg-[var(--simple-amber-bg)] px-4 py-2.5 text-[18px] font-bold text-[var(--simple-amber-ink)]"
-        >
-          <Info aria-hidden="true" className="h-6 w-6 shrink-0" />
-          <span>{t(lang, 'offer.practiceNotice')}</span>
+    <section className="flex flex-1 flex-col gap-4">
+      <ScreenHeroBand
+        title={t(lang, 'offer.title')}
+        subtitle={t(lang, 'offer.lenderLine')}
+        icon={<Coins className="h-6 w-6" strokeWidth={2} />}
+      />
+
+      <div className="simple-card relative z-10 -mt-6 space-y-4">
+        <div>
+          <p className="simple-label text-[var(--simple-ink-muted)]">
+            {t(lang, 'offer.loanYouCanGet')}
+          </p>
+          <div className="mt-1">
+            <RupeeAmount amount={report.eligibleAmount} size="xl" showCoinIcon />
+          </div>
         </div>
 
-        <h1 className="simple-headline">{t(lang, 'offer.title')}</h1>
-
-        <div className="space-y-4 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-border-strong)] bg-[var(--simple-surface)] p-5 shadow-sm">
-          <div>
-            <p className="text-[18px] font-bold text-[var(--simple-ink-muted)]">
-              {t(lang, 'offer.loanYouCanGet')}
-            </p>
-            <div className="mt-1">
-              <RupeeAmount amount={report.eligibleAmount} size="xl" showCoinIcon />
-            </div>
-          </div>
-
-          <div className="space-y-2.5 rounded-2xl border-2 border-[var(--simple-primary)] bg-[var(--simple-surface-alt)] p-4">
-            <div className="flex items-start gap-2.5">
-              <Coins
-                aria-hidden="true"
-                className="mt-1 h-6 w-6 shrink-0 text-[var(--simple-primary)]"
-              />
-              <p className="text-[18px] font-extrabold leading-snug text-[var(--simple-ink)]">
-                {t(lang, 'offer.saleExample', {
-                  skim: skimOn100,
-                  keep: keepOn100,
-                })}
-              </p>
-            </div>
-            <div
+        <div className="space-y-2.5 rounded-2xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] p-4">
+          <div className="flex items-start gap-2.5">
+            <Coins
               aria-hidden="true"
-              className="flex h-4 w-full overflow-hidden rounded-full border border-[var(--simple-border)] bg-white"
-            >
-              <div
-                className="bg-[var(--simple-primary)]"
-                style={{ width: `${Math.max(4, Math.min(100, skimOn100))}%` }}
-              />
-              <div
-                className="bg-[var(--simple-green-border)]"
-                style={{
-                  width: `${Math.max(0, 100 - Math.max(4, Math.min(100, skimOn100)))}%`,
-                }}
-              />
-            </div>
+              className="mt-0.5 h-6 w-6 shrink-0 text-[var(--simple-brand)]"
+              strokeWidth={2}
+            />
+            <p className="text-[17px] font-bold leading-snug text-[var(--simple-ink)]">
+              {t(lang, 'offer.saleExample', {
+                skim: skimOn100,
+                keep: keepOn100,
+              })}
+            </p>
           </div>
+          <div
+            aria-hidden="true"
+            className="flex h-3 w-full overflow-hidden rounded-full border border-[var(--simple-border)] bg-white"
+          >
+            <div
+              className="bg-[var(--simple-brand)]"
+              style={{ width: `${Math.max(4, Math.min(100, skimOn100))}%` }}
+            />
+            <div
+              className="bg-[var(--simple-accent)]"
+              style={{
+                width: `${Math.max(0, 100 - Math.max(4, Math.min(100, skimOn100)))}%`,
+              }}
+            />
+          </div>
+        </div>
 
-          <div className="space-y-2 text-[18px] font-bold text-[var(--simple-ink)]">
-            <div className="flex items-center gap-2.5">
-              <Calendar aria-hidden="true" className="h-5 w-5 shrink-0" />
-              <span>{t(lang, 'offer.monthsToPayBack', { months: report.tenureMonths })}</span>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <Percent aria-hidden="true" className="h-5 w-5 shrink-0" />
-              <span>
-                {t(lang, 'offer.monthlyCostAmount', {
-                  amount: formatSimpleRupees(monthlyCostRupees),
-                  rate: report.interestRate,
-                })}
-              </span>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <Building2 aria-hidden="true" className="h-5 w-5 shrink-0" />
-              <span>{t(lang, 'offer.lenderLine')}</span>
-            </div>
+        <div className="space-y-2.5 text-[17px] font-bold text-[var(--simple-ink)]">
+          <div className="flex items-center gap-2.5">
+            <Calendar aria-hidden="true" className="h-6 w-6 shrink-0 text-[var(--simple-brand)]" strokeWidth={2} />
+            <span>{t(lang, 'offer.monthsToPayBack', { months: report.tenureMonths })}</span>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <Percent aria-hidden="true" className="h-6 w-6 shrink-0 text-[var(--simple-brand)]" strokeWidth={2} />
+            <span>
+              {t(lang, 'offer.monthlyCostAmount', {
+                amount: formatSimpleRupees(monthlyCostRupees),
+                rate: report.interestRate,
+              })}
+            </span>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <Building2 aria-hidden="true" className="h-6 w-6 shrink-0 text-[var(--simple-brand)]" strokeWidth={2} />
+            <span>{t(lang, 'offer.lenderLine')}</span>
           </div>
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 pt-1">
-        <BigButton
-          icon={<Check className="h-6 w-6" />}
-          label={t(lang, 'offer.accept')}
-          spokenLabel={t(lang, 'offer.accept')}
-          variant="primary"
-          onClick={onAcceptOffer}
-        />
-        <BigButton
-          icon={<X className="h-6 w-6" />}
-          label={t(lang, 'offer.notNow')}
-          spokenLabel={t(lang, 'offer.notNow')}
-          variant="secondary"
-          onClick={onBack}
-        />
+      <div
+        role="note"
+        className="simple-card flex items-center gap-3 border-[var(--simple-warn)] text-[17px] font-bold text-[var(--simple-warn)]"
+      >
+        <Info aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
+        <span>{t(lang, 'offer.practiceNotice')}</span>
       </div>
+
+      <BottomActionBar
+        primary={{
+          icon: <Check className="h-6 w-6" strokeWidth={2} />,
+          label: t(lang, 'offer.accept'),
+          spokenLabel: t(lang, 'offer.accept'),
+          onClick: onAcceptOffer,
+        }}
+        secondary={{
+          label: t(lang, 'offer.notNow'),
+          spokenLabel: t(lang, 'offer.notNow'),
+          onClick: onBack,
+        }}
+      />
     </section>
   );
 };
+
+type LoanOfferScreenPropsFallback = LoanOfferScreenSimpleProps;

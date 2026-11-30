@@ -27,9 +27,12 @@ import { formatSimpleRupees, t } from '../i18n';
 import { simpleSpeech } from '../speech';
 import type { SimpleAboutShop } from '../types';
 import { BigButton } from '../components/BigButton';
+import { BottomActionBar } from '../components/BottomActionBar';
 import { ErrorCard } from '../components/ErrorCard';
 import { PictureCard } from '../components/PictureCard';
+import { ScreenHeroBand } from '../components/ScreenHeroBand';
 import { SpeakButton } from '../components/SpeakButton';
+import { SkeletonCard, SkeletonList } from '../components/StatePlaceholders';
 
 export interface RecordScreenProps {
   lang: LanguageCode;
@@ -352,18 +355,15 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
 
   if (isLoading) {
     return (
-      <section aria-busy="true" className="space-y-4 py-2">
-        <div className="rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-primary)] bg-[var(--simple-surface)] p-5 text-center shadow-sm">
-          <h1 className="simple-headline">{t(lang, 'common.pleaseWait')}</h1>
-          <p className="mt-2 text-[18px] font-medium text-[var(--simple-ink-muted)]">
-            {t(lang, 'shop.subtitle')}
-          </p>
-        </div>
-
-        <div className="space-y-3" aria-hidden="true">
-          <div className="h-24 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-border)] bg-[var(--simple-surface-alt)] simple-gentle-pulse" />
-          <div className="h-24 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-border)] bg-[var(--simple-surface-alt)] simple-gentle-pulse" />
-          <div className="h-24 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-border)] bg-[var(--simple-surface-alt)] simple-gentle-pulse" />
+      <section aria-busy="true" className="flex flex-1 flex-col gap-4">
+        <ScreenHeroBand
+          title={t(lang, 'common.pleaseWait')}
+          subtitle={t(lang, 'shop.subtitle')}
+          icon={<FileSpreadsheet className="h-6 w-6" strokeWidth={2} />}
+        />
+        <div className="relative z-10 -mt-6 space-y-3">
+          <SkeletonCard />
+          <SkeletonList count={2} />
         </div>
       </section>
     );
@@ -383,166 +383,161 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
     const spokenCheckSummary = `${t(lang, 'record.dataCheckTitle')}. ${monthsText}. ${creditsText}. ${debitsText}.`;
 
     return (
-      <section className="flex flex-1 flex-col justify-between gap-4 py-1">
-        <div className="space-y-4">
-          <div className="space-y-1">
-            <h1 className="simple-headline">{t(lang, 'record.dataCheckTitle')}</h1>
-          </div>
+      <section className="flex flex-1 flex-col gap-4">
+        <ScreenHeroBand
+          title={t(lang, 'record.dataCheckTitle')}
+          subtitle={monthsText}
+          icon={<FileSpreadsheet className="h-6 w-6" strokeWidth={2} />}
+        />
 
         {imageTransactions && (
-            <div className="space-y-3 rounded-2xl border border-[var(--simple-border)] bg-[var(--simple-surface)] p-4 shadow-sm">
-              <h2 className="text-[20px] font-extrabold text-[var(--simple-ink)]">{t(lang, 'record.photoReviewTitle')}</h2>
-              <p className="text-[16px] font-medium text-[var(--simple-ink-muted)]">{t(lang, 'record.photoReviewHint')}</p>
-              <div className="max-h-64 space-y-2 overflow-auto">
-                {imageTransactions.map((txn, index) => (
-                  <div key={`${txn.id}-${index}`} className="grid grid-cols-[auto_1fr_auto] items-start gap-2 rounded-xl bg-[var(--simple-surface-alt)] p-2 text-[14px]">
-                    <span className="font-semibold">{txn.date}</span>
-                    <span className="min-w-0 break-words">{txn.memo}</span>
-                    <span className="font-bold tabular-nums">{txn.direction === 'CREDIT' ? '+' : '-'}{formatSimpleRupees(txn.amount)}</span>
-                  </div>
-                ))}
-              </div>
-              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--simple-border)] p-3 text-[16px] font-bold text-[var(--simple-ink)]">
-                <input type="checkbox" checked={photoReviewed} onChange={(event) => setPhotoReviewed(event.target.checked)} className="mt-1 h-5 w-5 accent-[var(--simple-primary)]" />
-                <span>{t(lang, 'record.photoReviewConfirm')}</span>
-              </label>
+          <div className="simple-card relative z-10 -mt-6 space-y-3">
+            <h2 className="text-[19px] font-extrabold text-[var(--simple-ink)]">{t(lang, 'record.photoReviewTitle')}</h2>
+            <p className="text-[14px] font-semibold text-[var(--simple-ink-muted)]">{t(lang, 'record.photoReviewHint')}</p>
+            <div className="max-h-64 space-y-2 overflow-auto">
+              {imageTransactions.map((txn, index) => (
+                <div key={`${txn.id}-${index}`} className="grid grid-cols-[auto_1fr_auto] items-start gap-2 rounded-xl bg-[var(--simple-surface-alt)] p-2.5 text-[14px]">
+                  <span className="font-semibold">{txn.date}</span>
+                  <span className="min-w-0 break-words">{txn.memo}</span>
+                  <span className="simple-amount">{txn.direction === 'CREDIT' ? '+' : '-'}{formatSimpleRupees(txn.amount)}</span>
+                </div>
+              ))}
             </div>
-          )}
-
-          {/* Counts card */}
-          <div className="space-y-3 rounded-[var(--simple-radius-card)] border border-[var(--simple-border)] bg-[var(--simple-surface)] p-4 shadow-md md:p-6">
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div className="flex items-center gap-2 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3 py-2.5 text-[18px] font-bold text-[var(--simple-ink)]">
-                <Calendar aria-hidden="true" className="h-5 w-5 shrink-0" />
-                <span>{monthsText}</span>
-              </div>
-              <div className="flex items-center gap-2 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3 py-2.5 text-[18px] font-bold text-[var(--simple-ink)]">
-                <TrendingUp aria-hidden="true" className="h-5 w-5 shrink-0" />
-                <span>{creditsText}</span>
-              </div>
-              <div className="flex items-center gap-2 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3 py-2.5 text-[18px] font-bold text-[var(--simple-ink)]">
-                <TrendingDown aria-hidden="true" className="h-5 w-5 shrink-0" />
-                <span>{debitsText}</span>
-              </div>
-            </div>
-
-            {Array.isArray(checkedReport.checks) && checkedReport.checks.length > 0 && (
-              <ul className="space-y-2 pt-1">
-                {checkedReport.checks.map((chk) => {
-                  const copy = getCheckCopyKeys(chk.code);
-                  const label = copy ? t(lang, copy.labelKey) : chk.code;
-                  return (
-                    <li key={chk.code}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          simpleSpeech.unlock();
-                          void simpleSpeech.speak(label, lang);
-                        }}
-                        data-spoken-label={label}
-                        className={`simple-tap-target flex w-full cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left text-[18px] font-bold shadow-sm transition-shadow hover:shadow-md focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] ${
-                          chk.passed
-                            ? 'border-[var(--simple-green-border)] bg-[var(--simple-green-bg)] text-[var(--simple-green-ink)]'
-                            : 'border-[var(--simple-amber-border)] bg-[var(--simple-amber-bg)] text-[var(--simple-amber-ink)]'
-                        }`}
-                      >
-                        {chk.passed ? (
-                          <CheckCircle2 aria-hidden="true" className="h-6 w-6 shrink-0" />
-                        ) : (
-                          <XCircle aria-hidden="true" className="h-6 w-6 shrink-0" />
-                        )}
-                        <span className="min-w-0 flex-1 break-words">{label}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-
-            <SpeakButton
-              label={t(lang, 'header.listenAgain')}
-              spokenLabel={spokenCheckSummary}
-              onClick={() => {
-                simpleSpeech.unlock();
-                void simpleSpeech.speak(spokenCheckSummary, lang);
-              }}
-              className="w-full"
-            />
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--simple-border)] p-3 text-[17px] font-bold text-[var(--simple-ink)]">
+              <input type="checkbox" checked={photoReviewed} onChange={(event) => setPhotoReviewed(event.target.checked)} className="mt-1 h-5 w-5 accent-[var(--simple-brand)]" />
+              <span>{t(lang, 'record.photoReviewConfirm')}</span>
+            </label>
           </div>
-        </div>
+        )}
 
-        <div className="flex flex-col gap-3">
-          {needsMoreData ? (
-            <BigButton
-              icon={<RotateCcw className="h-6 w-6" />}
-              label={t(lang, 'record.addMoreMonths')}
-              spokenLabel={t(lang, 'record.addMoreMonths')}
-              variant="primary"
-              onClick={() => setCheckedReport(null)}
-            />
-          ) : (
-            <BigButton
-              icon={<ArrowRight className="h-6 w-6" />}
-              label={t(lang, 'common.next')}
-              spokenLabel={t(lang, 'common.next')}
-              variant="primary"
-              disabled={Boolean(imageTransactions) && !photoReviewed}
-              onClick={onNext}
-            />
+        {/* Counts card */}
+        <div className={`simple-card space-y-3 ${imageTransactions ? '' : 'relative z-10 -mt-6'}`}>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="flex items-center gap-2 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3 py-2.5 text-[17px] font-bold text-[var(--simple-ink)]">
+              <Calendar aria-hidden="true" className="h-6 w-6 shrink-0 text-[var(--simple-brand)]" strokeWidth={2} />
+              <span>{monthsText}</span>
+            </div>
+            <div className="flex items-center gap-2 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3 py-2.5 text-[17px] font-bold text-[var(--simple-ink)]">
+              <TrendingUp aria-hidden="true" className="h-6 w-6 shrink-0 text-[var(--simple-success)]" strokeWidth={2} />
+              <span>{creditsText}</span>
+            </div>
+            <div className="flex items-center gap-2 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3 py-2.5 text-[17px] font-bold text-[var(--simple-ink)]">
+              <TrendingDown aria-hidden="true" className="h-6 w-6 shrink-0 text-[var(--simple-warn)]" strokeWidth={2} />
+              <span>{debitsText}</span>
+            </div>
+          </div>
+
+          {Array.isArray(checkedReport.checks) && checkedReport.checks.length > 0 && (
+            <ul className="space-y-2 pt-1">
+              {checkedReport.checks.map((chk) => {
+                const copy = getCheckCopyKeys(chk.code);
+                const label = copy ? t(lang, copy.labelKey) : chk.code;
+                return (
+                  <li key={chk.code}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        simpleSpeech.unlock();
+                        void simpleSpeech.speak(label, lang);
+                      }}
+                      data-spoken-label={label}
+                      className={`simple-tap-target simple-btn-press flex w-full cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left text-[17px] font-bold focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] ${
+                        chk.passed
+                          ? 'border-[var(--simple-success)]/35 bg-[var(--simple-green-bg)] text-[var(--simple-success)]'
+                          : 'border-[var(--simple-warn)]/40 bg-[var(--simple-amber-bg)] text-[var(--simple-warn)]'
+                      }`}
+                    >
+                      {chk.passed ? (
+                        <CheckCircle2 aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
+                      ) : (
+                        <XCircle aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
+                      )}
+                      <span className="min-w-0 flex-1 break-words text-[var(--simple-ink)]">{label}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           )}
-          <BigButton
-            icon={<ArrowLeft className="h-6 w-6" />}
-            label={t(lang, 'common.back')}
-            spokenLabel={t(lang, 'common.back')}
-            variant="secondary"
-            onClick={() => setCheckedReport(null)}
+
+          <SpeakButton
+            label={t(lang, 'header.listenAgain')}
+            spokenLabel={spokenCheckSummary}
+            onClick={() => {
+              simpleSpeech.unlock();
+              void simpleSpeech.speak(spokenCheckSummary, lang);
+            }}
+            className="w-full"
           />
         </div>
+
+        <BottomActionBar
+          primary={
+            needsMoreData
+              ? {
+                  icon: <RotateCcw className="h-6 w-6" strokeWidth={2} />,
+                  label: t(lang, 'record.addMoreMonths'),
+                  spokenLabel: t(lang, 'record.addMoreMonths'),
+                  onClick: () => setCheckedReport(null),
+                }
+              : {
+                  icon: <ArrowRight className="h-6 w-6" strokeWidth={2} />,
+                  label: t(lang, 'common.next'),
+                  spokenLabel: t(lang, 'common.next'),
+                  disabled: Boolean(imageTransactions) && !photoReviewed,
+                  onClick: onNext,
+                }
+          }
+          secondary={{
+            label: t(lang, 'common.back'),
+            spokenLabel: t(lang, 'common.back'),
+            onClick: () => setCheckedReport(null),
+          }}
+        />
       </section>
     );
   }
 
   return (
-    <section className="flex flex-1 flex-col justify-between gap-4 py-1">
-      <div className="space-y-4">
-        <div className="space-y-1">
-          <h1 className="simple-headline">{t(lang, 'shop.title')}</h1>
-          <p className="text-[18px] font-medium text-[var(--simple-ink-muted)]">
-            {t(lang, 'shop.subtitle')}
-          </p>
+    <section className="flex flex-1 flex-col gap-4">
+      <ScreenHeroBand
+        title={t(lang, 'shop.title')}
+        subtitle={t(lang, 'shop.subtitle')}
+        icon={<FileUp className="h-6 w-6" strokeWidth={2} />}
+      />
+
+      {errorMessage && (
+        <div className="relative z-10 -mt-6 space-y-2.5">
+          <ErrorCard
+            message={errorMessage}
+            onRetry={() => {
+              setErrorMessage(null);
+              lastRetryRef.current?.();
+            }}
+            retryLabel={t(lang, 'common.tryAgain')}
+            retrySpokenLabel={t(lang, 'common.tryAgain')}
+            onBack={() => setErrorMessage(null)}
+            backLabel={t(lang, 'common.back')}
+            backSpokenLabel={t(lang, 'common.back')}
+          />
+          <SpeakButton
+            label={t(lang, 'header.listenAgain')}
+            spokenLabel={errorMessage}
+            onClick={() => {
+              simpleSpeech.unlock();
+              void simpleSpeech.speak(errorMessage, lang);
+            }}
+            className="w-full"
+          />
         </div>
+      )}
 
-        {errorMessage && (
-          <div className="space-y-2.5">
-            <ErrorCard
-              message={errorMessage}
-              onRetry={() => {
-                setErrorMessage(null);
-                lastRetryRef.current?.();
-              }}
-              retryLabel={t(lang, 'common.tryAgain')}
-              retrySpokenLabel={t(lang, 'common.tryAgain')}
-              onBack={() => setErrorMessage(null)}
-              backLabel={t(lang, 'common.back')}
-              backSpokenLabel={t(lang, 'common.back')}
-            />
-            <SpeakButton
-              label={t(lang, 'header.listenAgain')}
-              spokenLabel={errorMessage}
-              onClick={() => {
-                simpleSpeech.unlock();
-                void simpleSpeech.speak(errorMessage, lang);
-              }}
-              className="w-full"
-            />
-          </div>
-        )}
-
-        {/* Option 1: Use a sample shop */}
+      {/* Option 1: Use a sample shop (overlaps hero edge) */}
+      <div className={`simple-card space-y-3 ${errorMessage ? '' : 'relative z-10 -mt-6'}`}>
+        <h2 className="text-[19px] font-extrabold text-[var(--simple-ink)]">
+          {t(lang, 'record.useSample')}
+        </h2>
         <div className="space-y-2.5">
-          <h2 className="text-[20px] font-extrabold text-[var(--simple-ink)]">
-            {t(lang, 'record.useSample')}
-          </h2>
           {SIMPLE_SHOP_PRESETS.map((preset) => {
             const ui = PRESET_UI[preset.id];
             const Icon = ui.Icon;
@@ -551,7 +546,7 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
             return (
               <PictureCard
                 key={preset.id}
-                picture={<Icon className="h-8 w-8 text-[var(--simple-ink)]" />}
+                picture={<Icon className="h-6 w-6 text-[var(--simple-brand-dark)]" strokeWidth={2} />}
                 title={title}
                 subtitle={subtitle}
                 spokenLabel={`${title}. ${subtitle}`}
@@ -561,98 +556,100 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
             );
           })}
         </div>
-
-        {/* Upload text records or use Gemini to read an opted-in statement photo. */}
-        <div className="space-y-3 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-border-strong)] bg-[var(--simple-surface)] p-4 shadow-sm">
-          <h2 className="text-[20px] font-extrabold text-[var(--simple-ink)]">
-            {t(lang, 'record.uploadOwn')}
-          </h2>
-
-          {/* Optional CSV example; photos and bank PDFs can be uploaded too. */}
-          <div className="space-y-2 rounded-2xl border-2 border-dashed border-[var(--simple-border-strong)] bg-[var(--simple-surface-alt)] p-3.5">
-            <div className="flex items-center gap-2 text-[18px] font-bold text-[var(--simple-ink)]">
-              <FileSpreadsheet aria-hidden="true" className="h-6 w-6 shrink-0" />
-              <span>{t(lang, 'record.formatTitle')}</span>
-            </div>
-            <div className="overflow-x-auto rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface)] p-2.5 font-mono text-[18px] text-[var(--simple-ink)]">
-              <div className="font-extrabold">date,direction,amount,memo</div>
-              <div className="text-[var(--simple-ink-muted)]">
-                2026-04-01,CREDIT,450,Chai
-              </div>
-              <div className="text-[var(--simple-ink-muted)]">
-                2026-04-02,DEBIT,180,Milk
-              </div>
-            </div>
-          </div>
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".csv,.txt,.pdf,text/csv,text/plain,application/pdf"
-            className="sr-only"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void handleUploadFile(file);
-              e.target.value = '';
-            }}
-          />
-
-          <input
-            ref={imageInputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="sr-only"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void handleUploadFile(file, true);
-              event.target.value = '';
-            }}
-          />
-
-          <div className="space-y-3 rounded-2xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] p-3">
-            <p className="text-[15px] leading-snug text-[var(--simple-ink-muted)]">{t(lang, 'record.photoPrivacy')}</p>
-            <label className="flex cursor-pointer items-start gap-2 text-[15px] font-semibold text-[var(--simple-ink)]">
-              <input type="checkbox" checked={photoConsent} onChange={(event) => setPhotoConsent(event.target.checked)} className="mt-1 h-5 w-5 accent-[var(--simple-primary)]" />
-              <span>{t(lang, 'record.photoConsent')}</span>
-            </label>
-            <PictureCard
-              compact
-              picture={<Camera className="h-7 w-7 text-[var(--simple-ink)]" />}
-              title={t(lang, 'record.photoUpload')}
-              subtitle={t(lang, 'record.photoUploadHint')}
-              spokenLabel={`${t(lang, 'record.photoUpload')}. ${t(lang, 'record.photoUploadHint')}`}
-              disabled={!photoConsent}
-              onClick={() => imageInputRef.current?.click()}
-            />
-          </div>
-
-          <PictureCard
-            compact
-            picture={<FileUp className="h-7 w-7 text-[var(--simple-ink)]" />}
-            title={t(lang, 'record.uploadOwn')}
-            subtitle={t(lang, 'record.uploadSub')}
-            spokenLabel={`${t(lang, 'record.uploadOwn')}. ${t(lang, 'record.uploadSub')}`}
-            selected={selectedShopId === 'uploaded'}
-            onClick={() => fileInputRef.current?.click()}
-          />
-
-          <BigButton
-            icon={<Download className="h-6 w-6" />}
-            label={t(lang, 'record.downloadSample')}
-            spokenLabel={t(lang, 'record.downloadSample')}
-            variant="secondary"
-            onClick={handleDownloadSample}
-          />
-        </div>
       </div>
 
-      <BigButton
-        icon={<ArrowLeft className="h-6 w-6" />}
-        label={t(lang, 'common.back')}
-        spokenLabel={t(lang, 'common.back')}
-        variant="secondary"
-        onClick={onBack}
+      {/* Upload text records or photo */}
+      <div className="simple-card space-y-3">
+        <h2 className="text-[19px] font-extrabold text-[var(--simple-ink)]">
+          {t(lang, 'record.uploadOwn')}
+        </h2>
+
+        <div className="space-y-2 rounded-2xl border border-dashed border-[var(--simple-border-strong)] bg-[var(--simple-surface-alt)] p-3.5">
+          <div className="flex items-center gap-2 text-[17px] font-bold text-[var(--simple-ink)]">
+            <FileSpreadsheet aria-hidden="true" className="h-6 w-6 shrink-0 text-[var(--simple-brand)]" strokeWidth={2} />
+            <span>{t(lang, 'record.formatTitle')}</span>
+          </div>
+          <div className="overflow-x-auto rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface)] p-2.5 font-mono text-[14px] text-[var(--simple-ink)]">
+            <div className="font-bold">date,direction,amount,memo</div>
+            <div className="text-[var(--simple-ink-muted)]">2026-04-01,CREDIT,450,Chai</div>
+            <div className="text-[var(--simple-ink-muted)]">2026-04-02,DEBIT,180,Milk</div>
+          </div>
+        </div>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".csv,.txt,.pdf,text/csv,text/plain,application/pdf"
+          className="sr-only"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void handleUploadFile(file);
+            e.target.value = '';
+          }}
+        />
+
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="sr-only"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void handleUploadFile(file, true);
+            event.target.value = '';
+          }}
+        />
+
+        <div className="space-y-3 rounded-2xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] p-3.5">
+          <p className="text-[14px] font-medium leading-snug text-[var(--simple-ink-muted)]">
+            {t(lang, 'record.photoPrivacy')}
+          </p>
+          <label className="flex cursor-pointer items-start gap-2.5 text-[17px] font-semibold text-[var(--simple-ink)]">
+            <input
+              type="checkbox"
+              checked={photoConsent}
+              onChange={(event) => setPhotoConsent(event.target.checked)}
+              className="mt-1 h-5 w-5 shrink-0 accent-[var(--simple-brand)]"
+            />
+            <span>{t(lang, 'record.photoConsent')}</span>
+          </label>
+          <PictureCard
+            compact
+            picture={<Camera className="h-6 w-6 text-[var(--simple-brand-dark)]" strokeWidth={2} />}
+            title={t(lang, 'record.photoUpload')}
+            subtitle={t(lang, 'record.photoUploadHint')}
+            spokenLabel={`${t(lang, 'record.photoUpload')}. ${t(lang, 'record.photoUploadHint')}`}
+            disabled={!photoConsent}
+            onClick={() => imageInputRef.current?.click()}
+          />
+        </div>
+
+        <PictureCard
+          compact
+          picture={<FileUp className="h-6 w-6 text-[var(--simple-brand-dark)]" strokeWidth={2} />}
+          title={t(lang, 'record.uploadOwn')}
+          subtitle={t(lang, 'record.uploadSub')}
+          spokenLabel={`${t(lang, 'record.uploadOwn')}. ${t(lang, 'record.uploadSub')}`}
+          selected={selectedShopId === 'uploaded'}
+          onClick={() => fileInputRef.current?.click()}
+        />
+
+        <BigButton
+          icon={<Download className="h-6 w-6" strokeWidth={2} />}
+          label={t(lang, 'record.downloadSample')}
+          spokenLabel={t(lang, 'record.downloadSample')}
+          variant="secondary"
+          onClick={handleDownloadSample}
+        />
+      </div>
+
+      <BottomActionBar
+        secondary={{
+          label: t(lang, 'common.back'),
+          spokenLabel: t(lang, 'common.back'),
+          onClick: onBack,
+        }}
       />
     </section>
   );

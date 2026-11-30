@@ -12,6 +12,13 @@ export const mr: SimpleStrings = {
   'header.help': 'मदत',
   'header.slower': 'हळू',
   'header.normalSpeed': 'सामान्य',
+  'header.langChip': 'म',
+  'header.chooseLanguage': 'भाषा निवडा',
+  'floating.listen': 'ऐका',
+  'floating.stop': 'थांबा',
+  'floating.listenHint': 'ऐकण्यासाठी दाबा. हळू ऐकण्यासाठी दाबून धरा.',
+  'empty.nothingYet': 'येथे अजून काहीही नाही',
+  'empty.goBackHint': 'मागे जा आणि आधी एक पायरी निवडा.',
   'footer.advancedView': 'प्रगत दृश्य',
 
   'common.next': 'पुढे',

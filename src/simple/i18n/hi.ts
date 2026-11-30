@@ -12,6 +12,13 @@ export const hi: SimpleStrings = {
   'header.help': 'मदद',
   'header.slower': 'धीरे',
   'header.normalSpeed': 'सामान्य',
+  'header.langChip': 'हिं',
+  'header.chooseLanguage': 'भाषा चुनें',
+  'floating.listen': 'सुनें',
+  'floating.stop': 'रोकें',
+  'floating.listenHint': 'सुनने को दबाएं। धीरे सुनने को दबाए रखें।',
+  'empty.nothingYet': 'अभी यहाँ कुछ नहीं है',
+  'empty.goBackHint': 'पीछे जाएं और पहले एक कदम चुनें।',
   'footer.advancedView': 'एडवांस्ड व्यू',
 
   'common.next': 'आगे',

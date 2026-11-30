@@ -12,6 +12,13 @@ export const bn: SimpleStrings = {
   'header.help': 'সাহায্য',
   'header.slower': 'ধীরে',
   'header.normalSpeed': 'স্বাভাবিক',
+  'header.langChip': 'বাং',
+  'header.chooseLanguage': 'ভাষা বেছে নিন',
+  'floating.listen': 'শুনুন',
+  'floating.stop': 'থামান',
+  'floating.listenHint': 'শুনতে চাপ দিন। ধীরে শুনতে চেপে ধরুন।',
+  'empty.nothingYet': 'এখনো এখানে কিছু নেই',
+  'empty.goBackHint': 'পিছনে গিয়ে আগে একটি ধাপ বেছে নিন।',
   'footer.advancedView': 'অ্যাডভান্সড ভিউ',
 
   'common.next': 'পরের ধাপ',

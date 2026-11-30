@@ -1,6 +1,7 @@
 import React from 'react';
-import { Globe, HelpCircle, Home, SlidersHorizontal, Volume2, Square } from 'lucide-react';
+import { ArrowLeft, HelpCircle, SlidersHorizontal } from 'lucide-react';
 import { StepBar } from './StepBar';
+import { FloatingListenButton } from './FloatingListenButton';
 
 export interface SimpleHeaderLabels {
   home: string;
@@ -8,16 +9,25 @@ export interface SimpleHeaderLabels {
   stopListening: string;
   language: string;
   help: string;
+  back?: string;
 }
 
 export interface SimpleLayoutProps {
-  /** Current 1-based step (1..5). */
+  /** Current 1-based step (1..8). */
   currentStep: number;
   totalSteps?: number;
   stepLabel?: string;
+  screenTitle?: string;
+  languageChip?: string;
   isSpeaking?: boolean;
+  hasBottomBar?: boolean;
+  listenLabel?: string;
+  stopLabel?: string;
+  listenHintLabel?: string;
+  onBack?: () => void;
   onHome: () => void;
   onListenAgain: () => void;
+  onReplaySlowly?: () => void;
   onLanguage: () => void;
   onHelp: () => void;
   onSwitchToAdvanced: () => void;
@@ -29,19 +39,28 @@ export interface SimpleLayoutProps {
 
 const DEFAULT_HEADER_LABELS: SimpleHeaderLabels = {
   home: 'Home',
-  listenAgain: 'Listen again',
+  listenAgain: 'Listen',
   stopListening: 'Stop',
   language: 'Language',
   help: 'Help',
+  back: 'Back',
 };
 
 export const SimpleLayout: React.FC<SimpleLayoutProps> = ({
   currentStep,
-  totalSteps = 5,
+  totalSteps = 8,
   stepLabel,
+  screenTitle = 'UdhaarAI',
+  languageChip = 'EN',
   isSpeaking = false,
+  hasBottomBar = true,
+  listenLabel = 'Listen',
+  stopLabel = 'Stop',
+  listenHintLabel,
+  onBack,
   onHome,
   onListenAgain,
+  onReplaySlowly,
   onLanguage,
   onHelp,
   onSwitchToAdvanced,
@@ -51,72 +70,64 @@ export const SimpleLayout: React.FC<SimpleLayoutProps> = ({
   children,
 }) => {
   const labels = { ...DEFAULT_HEADER_LABELS, ...headerLabels };
-
-  const headerBtnClass =
-    'simple-header-action simple-tap-target flex items-center justify-center gap-1.5 rounded-[var(--simple-radius-btn)] border px-2 py-2 text-[18px] font-bold leading-tight text-center shadow-sm transition-colors focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white cursor-pointer';
+  const showBack = currentStep > 1 && typeof onBack === 'function';
 
   return (
     <div className="simple-root flex min-h-screen flex-col">
-      {/* Persistent Header: strictly Home, Listen again, Language, Help */}
-      <header className="simple-app-header sticky top-0 z-30 border-b-2 px-3 py-2.5">
-        <div className="mx-auto max-w-md space-y-2.5 md:max-w-2xl">
-          <nav aria-label="Main actions" className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={onHome}
-              aria-label={labels.home}
-              data-spoken-label={labels.home}
-              className={headerBtnClass}
-            >
-              <Home aria-hidden="true" className="h-5 w-5 shrink-0" />
-              <span className="break-words">{labels.home}</span>
-            </button>
+      {/* Compact Top App Bar (56px, non-sticky so it scrolls cleanly) */}
+      <header className="w-full border-b border-[var(--simple-border)] bg-[var(--simple-surface)]">
+        <div className="mx-auto flex h-[56px] max-w-md items-center justify-between gap-2 px-3 md:max-w-2xl">
+          {/* Left: back arrow (hidden on step 1) */}
+          <div className="flex w-11 shrink-0 items-center justify-start">
+            {showBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                aria-label={labels.back}
+                data-spoken-label={labels.back}
+                className="simple-btn-press inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-[var(--simple-ink)] hover:bg-[var(--simple-surface-alt)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
+              >
+                <ArrowLeft aria-hidden="true" className="h-6 w-6" strokeWidth={2} />
+              </button>
+            )}
+          </div>
 
-            <button
-              type="button"
-              onClick={onListenAgain}
-              aria-label={isSpeaking ? labels.stopListening : labels.listenAgain}
-              aria-pressed={isSpeaking}
-              data-spoken-label={isSpeaking ? labels.stopListening : labels.listenAgain}
-              className={`simple-header-action simple-tap-target flex items-center justify-center gap-1.5 rounded-[var(--simple-radius-btn)] border px-2 py-2 text-[18px] font-bold leading-tight text-center shadow-sm focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white cursor-pointer ${
-                isSpeaking
-                  ? 'simple-gentle-pulse border-[var(--simple-primary)] bg-[var(--simple-primary)] text-[var(--simple-primary-ink)]'
-                  : 'border-[var(--simple-border-strong)] bg-[var(--simple-surface)] text-[var(--simple-ink)] hover:bg-[var(--simple-surface-alt)]'
-              }`}
-            >
-              {isSpeaking ? (
-                <Square aria-hidden="true" className="h-5 w-5 shrink-0 fill-current" />
-              ) : (
-                <Volume2 aria-hidden="true" className="h-5 w-5 shrink-0" />
-              )}
-              <span className="break-words">
-                {isSpeaking ? labels.stopListening : labels.listenAgain}
-              </span>
-            </button>
+          {/* Center: current screen title (tap to go Home) */}
+          <button
+            type="button"
+            onClick={onHome}
+            aria-label={`${screenTitle}. ${labels.home}`}
+            title={labels.home}
+            data-spoken-label={labels.home}
+            className="simple-btn-press min-w-0 flex-1 cursor-pointer truncate rounded-xl px-2 py-1.5 text-center text-[17px] font-bold text-[var(--simple-ink)] hover:bg-[var(--simple-surface-alt)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
+          >
+            {screenTitle}
+          </button>
 
+          {/* Right: language code chip + help icon */}
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={onLanguage}
               aria-label={labels.language}
               data-spoken-label={labels.language}
-              className={headerBtnClass}
+              className="simple-btn-press inline-flex h-10 min-w-[44px] cursor-pointer items-center justify-center rounded-full border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-2.5 text-[14px] font-bold text-[var(--simple-brand-dark)] hover:border-[var(--simple-brand)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
             >
-              <Globe aria-hidden="true" className="h-5 w-5 shrink-0" />
-              <span className="break-words">{labels.language}</span>
+              {languageChip}
             </button>
-
             <button
               type="button"
               onClick={onHelp}
               aria-label={labels.help}
               data-spoken-label={labels.help}
-              className={headerBtnClass}
+              className="simple-btn-press inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-[var(--simple-ink)] hover:bg-[var(--simple-surface-alt)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
             >
-              <HelpCircle aria-hidden="true" className="h-5 w-5 shrink-0" />
-              <span className="break-words">{labels.help}</span>
+              <HelpCircle aria-hidden="true" className="h-6 w-6" strokeWidth={2} />
             </button>
-          </nav>
+          </div>
+        </div>
 
+        <div className="mx-auto max-w-md md:max-w-2xl">
           <StepBar
             currentStep={currentStep}
             totalSteps={totalSteps}
@@ -125,16 +136,18 @@ export const SimpleLayout: React.FC<SimpleLayoutProps> = ({
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="simple-page-content mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-3 py-5 md:max-w-2xl md:gap-6 md:px-6">
+      {/* Main Content — generous bottom clearance above fixed action bar & floating Listen button */}
+      <main
+        className={`simple-screen-enter mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-3 pb-44 md:max-w-2xl md:gap-5 md:px-6 ${
+          hasBottomBar ? 'pb-48' : 'pb-24'
+        }`}
+      >
         {children}
-      </main>
 
-      {/* Persistent Footer with small Advanced view link */}
-      <footer className="border-t-2 border-[var(--simple-border)] bg-[var(--simple-surface)] px-3 py-4">
-        <div className="mx-auto flex max-w-md flex-col items-center gap-2 text-center md:max-w-2xl">
+        {/* Subtle desktop/scroll footer for Advanced view link (only non-consent screens omit demoNotice) */}
+        <div className="mt-auto flex flex-col items-center gap-2 pt-4 text-center">
           {demoNotice && (
-            <p className="text-[18px] font-medium text-[var(--simple-ink-muted)]">
+            <p className="text-[14px] font-semibold text-[var(--simple-ink-muted)]">
               {demoNotice}
             </p>
           )}
@@ -143,13 +156,24 @@ export const SimpleLayout: React.FC<SimpleLayoutProps> = ({
             onClick={onSwitchToAdvanced}
             aria-label={advancedViewLabel}
             data-spoken-label={advancedViewLabel}
-            className="simple-tap-target hidden items-center justify-center gap-2 rounded-[var(--simple-radius-btn)] border border-[var(--simple-border)] bg-[var(--simple-bg)] px-4 py-2 text-[18px] font-bold text-[var(--simple-ink)] underline-offset-4 hover:underline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] cursor-pointer lg:inline-flex"
+            className="hidden min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface)] px-4 py-2 text-[14px] font-bold text-[var(--simple-ink-muted)] hover:text-[var(--simple-ink)] hover:underline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] lg:inline-flex"
           >
-            <SlidersHorizontal aria-hidden="true" className="h-5 w-5 shrink-0" />
+            <SlidersHorizontal aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
             <span>{advancedViewLabel}</span>
           </button>
         </div>
-      </footer>
+      </main>
+
+      {/* Single 48px floating Listen button (tap toggles Speak/Stop; long-press replays slowly) */}
+      <FloatingListenButton
+        isSpeaking={isSpeaking}
+        listenLabel={listenLabel}
+        stopLabel={stopLabel}
+        hintLabel={listenHintLabel}
+        hasBottomBar={hasBottomBar}
+        onToggleSpeak={onListenAgain}
+        onLongPressSlow={onReplaySlowly || onListenAgain}
+      />
     </div>
   );
 };

@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react';
 import {
-  ArrowLeft,
   CheckCircle2,
   Coins,
   Info,
@@ -13,9 +12,12 @@ import { SoundboxAudioService } from '../../services/soundboxAudio';
 import { formatSimpleRupees, t } from '../i18n';
 import { simpleSpeech } from '../speech';
 import { BigButton } from '../components/BigButton';
+import { BottomActionBar } from '../components/BottomActionBar';
 import { ErrorCard } from '../components/ErrorCard';
 import { MoneyBar } from '../components/MoneyBar';
 import { RupeeAmount } from '../components/RupeeAmount';
+import { ScreenHeroBand } from '../components/ScreenHeroBand';
+import { EmptyStateCard } from '../components/StatePlaceholders';
 
 const PRESET_PAYMENTS = [150, 500, 1200] as const;
 
@@ -132,54 +134,54 @@ export const RepaymentScreenSimple: React.FC<RepaymentScreenSimpleProps> = ({
   const recentThree = activeLoan.skimHistory.slice(0, 3);
 
   return (
-    <section className="flex flex-1 flex-col gap-4 py-1">
+    <section className="flex flex-1 flex-col gap-4">
+      <ScreenHeroBand
+        title={t(lang, 'repay.title')}
+        subtitle={t(lang, 'repay.paidBackFromSale', { skim: activeLoan.skimPercentage })}
+        icon={<Wallet className="h-6 w-6" strokeWidth={2} />}
+      />
+
+      {/* Overlapping Paid vs Still to pay bar */}
+      <div className="relative z-10 -mt-6">
+        <MoneyBar
+          label={t(lang, 'repay.stillToPay')}
+          amount={outstandingBalance}
+          maxAmount={totalRepayable}
+          icon={<Wallet className="h-6 w-6" strokeWidth={2} />}
+          tone="loan"
+          helperText={t(lang, 'repay.paidLabel', {
+            amount: formatSimpleRupees(amountRepaid),
+          })}
+        />
+      </div>
+
       <div
         role="note"
-        className="flex items-center gap-2.5 rounded-[var(--simple-radius-btn)] border-2 border-[var(--simple-amber-border)] bg-[var(--simple-amber-bg)] px-4 py-2.5 text-[18px] font-bold text-[var(--simple-amber-ink)]"
+        className="simple-card flex items-center gap-3 border-[var(--simple-warn)] text-[17px] font-bold text-[var(--simple-warn)]"
       >
-        <Info aria-hidden="true" className="h-6 w-6 shrink-0" />
+        <Info aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
         <span>{t(lang, 'demo.notice')}</span>
       </div>
 
-      <h1 className="simple-headline">{t(lang, 'repay.title')}</h1>
-
-      {/* Paid vs Still to pay bar */}
-      <MoneyBar
-        label={t(lang, 'repay.stillToPay')}
-        amount={outstandingBalance}
-        maxAmount={totalRepayable}
-        icon={<Wallet className="h-6 w-6" />}
-        tone="loan"
-        helperText={t(lang, 'repay.paidLabel', {
-          amount: formatSimpleRupees(amountRepaid),
-        })}
-      />
-
-      <div className="space-y-2 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-border)] bg-[var(--simple-surface)] p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[18px] font-bold text-[var(--simple-ink)]">
+      <div className="simple-card space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[17px] font-bold text-[var(--simple-ink)]">
           <span>
             {t(lang, 'repay.loanReceived', {
               amount: formatSimpleRupees(activeLoan.disbursedAmount),
             })}
           </span>
-          <span>
-            {t(lang, 'repay.paidBackFromSale', {
-              skim: activeLoan.skimPercentage,
-            })}
-          </span>
         </div>
 
-        {/* Paid vs Still to pay comparison bar */}
         <div
           aria-hidden="true"
-          className="flex h-4 w-full overflow-hidden rounded-full border border-[var(--simple-border)] bg-[var(--simple-surface-alt)]"
+          className="flex h-3 w-full overflow-hidden rounded-full border border-[var(--simple-border)] bg-[var(--simple-surface-alt)]"
         >
           <div
-            className="bg-[var(--simple-green-border)]"
+            className="bg-[var(--simple-success)]"
             style={{ width: `${paidPercent}%` }}
           />
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[18px] font-bold text-[var(--simple-ink-muted)]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <RupeeAmount amount={amountRepaid} size="md" />
           <RupeeAmount amount={outstandingBalance} size="md" />
         </div>
@@ -188,9 +190,9 @@ export const RepaymentScreenSimple: React.FC<RepaymentScreenSimpleProps> = ({
       {isSettled && (
         <div
           role="status"
-          className="flex items-center gap-3 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-green-border)] bg-[var(--simple-green-bg)] p-4 text-[18px] font-extrabold text-[var(--simple-green-ink)]"
+          className="simple-card flex items-center gap-3 border-[var(--simple-success)] bg-[var(--simple-green-bg)] text-[17px] font-bold text-[var(--simple-success)]"
         >
-          <CheckCircle2 aria-hidden="true" className="h-7 w-7 shrink-0" />
+          <CheckCircle2 aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
           <span>{t(lang, 'repay.settled')}</span>
         </div>
       )}
@@ -213,14 +215,13 @@ export const RepaymentScreenSimple: React.FC<RepaymentScreenSimpleProps> = ({
         />
       )}
 
-      {/* Three preset buttons for Try a customer payment */}
       {!isSettled && (
-        <div className="space-y-3 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-border-strong)] bg-[var(--simple-surface)] p-4 shadow-sm">
-          <h2 className="text-[22px] font-extrabold text-[var(--simple-ink)]">
+        <div className="simple-card space-y-3">
+          <h2 className="text-[19px] font-extrabold text-[var(--simple-ink)]">
             {t(lang, 'repay.tryPaymentTitle')}
           </h2>
 
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2.5">
             {PRESET_PAYMENTS.map((amount) => {
               const label = t(lang, 'repay.presetAmount', {
                 amount: formatSimpleRupees(amount),
@@ -228,7 +229,7 @@ export const RepaymentScreenSimple: React.FC<RepaymentScreenSimpleProps> = ({
               return (
                 <BigButton
                   key={amount}
-                  icon={<Coins className="h-6 w-6" />}
+                  icon={<Coins className="h-6 w-6" strokeWidth={2} />}
                   label={label}
                   spokenLabel={label}
                   loading={isPaying && lastPresetRef.current === amount}
@@ -244,25 +245,23 @@ export const RepaymentScreenSimple: React.FC<RepaymentScreenSimpleProps> = ({
           {lastResult && (
             <div
               role="status"
-              className="flex items-start gap-2.5 rounded-2xl border-2 border-[var(--simple-green-border)] bg-[var(--simple-green-bg)] p-3.5 text-[18px] font-extrabold text-[var(--simple-green-ink)]"
+              className="flex items-start gap-2.5 rounded-2xl border border-[var(--simple-success)]/40 bg-[var(--simple-green-bg)] p-3.5 text-[17px] font-bold text-[var(--simple-success)]"
             >
-              <CheckCircle2 aria-hidden="true" className="mt-0.5 h-6 w-6 shrink-0" />
-              <span>{formatSaleSentence(lastResult)}</span>
+              <CheckCircle2 aria-hidden="true" className="mt-0.5 h-6 w-6 shrink-0" strokeWidth={2} />
+              <span className="text-[var(--simple-ink)]">{formatSaleSentence(lastResult)}</span>
             </div>
           )}
         </div>
       )}
 
       {/* Last three sales */}
-      <div className="space-y-2.5 rounded-[var(--simple-radius-card)] border-2 border-[var(--simple-border)] bg-[var(--simple-surface)] p-4">
-        <h2 className="text-[20px] font-extrabold text-[var(--simple-ink)]">
+      <div className="simple-card space-y-3">
+        <h2 className="text-[19px] font-extrabold text-[var(--simple-ink)]">
           {t(lang, 'repay.lastThreeSales')}
         </h2>
 
         {recentThree.length === 0 ? (
-          <p className="text-[18px] font-medium text-[var(--simple-ink-muted)]">
-            {t(lang, 'repay.noSalesYet')}
-          </p>
+          <EmptyStateCard title={t(lang, 'repay.noSalesYet')} />
         ) : (
           <div className="space-y-2">
             {recentThree.map((event) => {
@@ -276,11 +275,12 @@ export const RepaymentScreenSimple: React.FC<RepaymentScreenSimpleProps> = ({
                     void simpleSpeech.speak(line, lang);
                   }}
                   aria-label={line}
-                  className="simple-tap-target flex w-full items-center gap-3 rounded-2xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3.5 py-3 text-left text-[18px] font-bold text-[var(--simple-ink)] hover:border-[var(--simple-primary)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] cursor-pointer"
+                  className="simple-tap-target simple-btn-press flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3.5 py-3 text-left text-[17px] font-bold text-[var(--simple-ink)] hover:border-[var(--simple-brand)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
                 >
                   <Volume2
                     aria-hidden="true"
-                    className="h-5 w-5 shrink-0 text-[var(--simple-primary)]"
+                    className="h-6 w-6 shrink-0 text-[var(--simple-brand)]"
+                    strokeWidth={2}
                   />
                   <span>{line}</span>
                 </button>
@@ -290,12 +290,12 @@ export const RepaymentScreenSimple: React.FC<RepaymentScreenSimpleProps> = ({
         )}
       </div>
 
-      <BigButton
-        icon={<ArrowLeft className="h-6 w-6" />}
-        label={t(lang, 'common.back')}
-        spokenLabel={t(lang, 'common.back')}
-        variant="secondary"
-        onClick={onBack}
+      <BottomActionBar
+        secondary={{
+          label: t(lang, 'common.back'),
+          spokenLabel: t(lang, 'common.back'),
+          onClick: onBack,
+        }}
       />
     </section>
   );
