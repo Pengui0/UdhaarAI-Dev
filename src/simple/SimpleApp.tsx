@@ -117,7 +117,6 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
   const [showLanguageSheet, setShowLanguageSheet] = useState(false);
   const historyDepthRef = useRef(0);
   const lastSpokenStepRef = useRef<string | null>(null);
-  const hasSpokenDemoNoticeRef = useRef(false);
 
   const lang = flow.selectedLanguage;
 
@@ -167,10 +166,6 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
           moneyIn: formatSimpleRupees(flow.reportData.avgMonthlyIncome),
           moneyOut: formatSimpleRupees(flow.reportData.avgMonthlyExpenses),
         });
-        if (!hasSpokenDemoNoticeRef.current) {
-          hasSpokenDemoNoticeRef.current = true;
-          return `${t(activeLang, 'demo.spokenOnce')} ${healthSummary}`;
-        }
         return healthSummary;
       }
 
@@ -419,12 +414,6 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
 
   const stepNumber = getStepNumber(step);
   const totalSteps = SIMPLE_STEPS.length;
-  const screenHasTopDemoNotice =
-    step === 'consent' ||
-    step === 'health' ||
-    step === 'offer' ||
-    step === 'review' ||
-    step === 'repayment';
 
   return (
     <SimpleLayout
@@ -454,7 +443,6 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
         back: t(lang, 'common.back'),
       }}
       advancedViewLabel={t(lang, 'footer.advancedView')}
-      demoNotice={screenHasTopDemoNotice ? undefined : t(lang, 'demo.notice')}
     >
       {/* Screen reader live region announcing spoken status changes */}
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">

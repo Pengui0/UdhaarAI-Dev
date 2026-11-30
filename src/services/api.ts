@@ -513,7 +513,7 @@ export const apiService = {
     if (!res.ok || !json.skimEvent || !json.loan) {
       if (json?.error?.code === 'LOAN_NOT_FOUND' && dbLoanId == null) {
         throw new ApiServiceError(
-          'This demo loan was lost when the in-memory server restarted. Start a new demo loan to continue; previous demo repayments cannot be recovered.',
+          'This session loan was cleared when the in-memory server restarted. Start a new loan to continue.',
           'DEMO_LOAN_EXPIRED'
         );
       }

@@ -48,7 +48,6 @@ export const ComponentPreview: React.FC = () => {
           onLanguage={() => setLastAction('Language sheet tapped')}
           onHelp={() => setLastAction('Help tapped')}
           onSwitchToAdvanced={() => setLastAction('Advanced view tapped')}
-          demoNotice="Demo only. Not a real loan."
         >
           <ScreenHeroBand
             title="Component Preview"

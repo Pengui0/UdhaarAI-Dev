@@ -29,7 +29,7 @@ export const ConsentScreen: React.FC<ConsentScreenProps> = ({
     <section className="flex flex-1 flex-col gap-4">
       <ScreenHeroBand
         title={t(lang, 'consent.title')}
-        subtitle={t(lang, 'consent.subtitle')}
+        subtitle={sentence}
         icon={<ShieldCheck className="h-6 w-6" strokeWidth={2} />}
       />
 
@@ -58,7 +58,7 @@ export const ConsentScreen: React.FC<ConsentScreenProps> = ({
         className="simple-card flex items-center gap-3 border-[var(--simple-warn)] bg-[var(--simple-surface)] text-[17px] font-bold text-[var(--simple-warn)]"
       >
         <Info aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
-        <span>{t(lang, 'demo.notice')}</span>
+        <span>{t(lang, 'consent.prototypeNotice')}</span>
       </div>
 
       <BottomActionBar

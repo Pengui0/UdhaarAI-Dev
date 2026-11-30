@@ -127,18 +127,6 @@ export const RepaymentDashboard: React.FC<RepaymentDashboardProps> = ({
 
   return (
     <div className="relative z-10 max-w-xl md:max-w-2xl lg:max-w-4xl mx-auto px-4 md:px-6 pt-2 pb-28 space-y-4 sm:space-y-5">
-      {/* Slim Demo Disclaimer Banner */}
-      <div
-        role="note"
-        className={`rounded-2xl border px-3.5 py-2 text-center text-[11px] font-medium ${
-          darkMode
-            ? 'border-amber-400/25 bg-amber-500/10 text-amber-200'
-            : 'border-amber-300 bg-amber-50 text-amber-800'
-        }`}
-      >
-        Demonstration with synthetic data. Not a real loan offer.
-      </div>
-
       {/* 1. PROGRESS GAUGE & ACTIVE LOAN STATUS HERO CARD */}
       <motion.div
         id="repayment-progress-hero"
@@ -385,7 +373,7 @@ export const RepaymentDashboard: React.FC<RepaymentDashboardProps> = ({
               }}
               className="min-h-[44px] px-2 font-bold underline cursor-pointer"
             >
-              {demoLoanExpired ? 'Start new demo loan' : 'Retry'}
+              {demoLoanExpired ? 'Start a new loan' : 'Retry'}
             </button>
           </div>
         )}

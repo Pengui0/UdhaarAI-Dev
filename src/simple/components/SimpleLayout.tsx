@@ -33,7 +33,6 @@ export interface SimpleLayoutProps {
   onSwitchToAdvanced: () => void;
   headerLabels?: Partial<SimpleHeaderLabels>;
   advancedViewLabel?: string;
-  demoNotice?: string;
   children: React.ReactNode;
 }
 
@@ -66,7 +65,6 @@ export const SimpleLayout: React.FC<SimpleLayoutProps> = ({
   onSwitchToAdvanced,
   headerLabels,
   advancedViewLabel = 'Advanced view',
-  demoNotice,
   children,
 }) => {
   const labels = { ...DEFAULT_HEADER_LABELS, ...headerLabels };
@@ -144,13 +142,8 @@ export const SimpleLayout: React.FC<SimpleLayoutProps> = ({
       >
         {children}
 
-        {/* Subtle desktop/scroll footer for Advanced view link (only non-consent screens omit demoNotice) */}
+        {/* Subtle desktop/scroll footer for Advanced view link */}
         <div className="mt-auto flex flex-col items-center gap-2 pt-4 text-center">
-          {demoNotice && (
-            <p className="text-[14px] font-semibold text-[var(--simple-ink-muted)]">
-              {demoNotice}
-            </p>
-          )}
           <button
             type="button"
             onClick={onSwitchToAdvanced}

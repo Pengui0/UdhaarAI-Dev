@@ -7,7 +7,6 @@ import {
   Calendar,
   CheckCircle2,
   IndianRupee,
-  Info,
   Scale,
   UserCheck,
   Users,
@@ -89,15 +88,6 @@ export const ShopHealthScreen: React.FC<ShopHealthScreenProps> = ({
           sentence={sentence}
           spokenLabel={`${word}. ${sentence}`}
         />
-      </div>
-
-      {/* Plain demonstration notice */}
-      <div
-        role="note"
-        className="simple-card flex items-center gap-3 border-[var(--simple-warn)] bg-[var(--simple-surface)] text-[17px] font-bold text-[var(--simple-warn)]"
-      >
-        <Info aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
-        <span>{t(lang, 'demo.notice')}</span>
       </div>
 
       {/* Checks from eligibility engine as tappable picture rows */}

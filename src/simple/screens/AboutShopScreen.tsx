@@ -66,13 +66,13 @@ export const AboutShopScreen: React.FC<AboutShopScreenProps> = ({
   onNext,
   onBack,
 }) => {
-  const [demoCodeShown, setDemoCodeShown] = useState(false);
+  const [previewCodeShown, setPreviewCodeShown] = useState(false);
   const [nameError, setNameError] = useState(false);
 
-  const handleSendDemoCode = () => {
-    setDemoCodeShown(true);
+  const handleShowPreviewCode = () => {
+    setPreviewCodeShown(true);
     simpleSpeech.unlock();
-    void simpleSpeech.speak(t(lang, 'consent.demoCodeReady'), lang);
+    void simpleSpeech.speak(t(lang, 'about.previewCodeReady'), lang);
   };
 
   const handleContinue = () => {
@@ -193,26 +193,26 @@ export const AboutShopScreen: React.FC<AboutShopScreenProps> = ({
         />
       </div>
 
-      {/* Labelled demo code control (never asks for a real phone number) */}
+      {/* Labelled preview code control (never asks for a real phone number) */}
       <div className="simple-card space-y-2.5">
         <p className="simple-label text-[var(--simple-ink)]">
-          {t(lang, 'about.demoCodeNote')}
+          {t(lang, 'about.previewCodeNote')}
         </p>
         <BigButton
           icon={<KeyRound className="h-6 w-6" strokeWidth={2} />}
-          label={t(lang, 'consent.sendDemoCode')}
-          spokenLabel={t(lang, 'consent.sendDemoCode')}
+          label={t(lang, 'about.showPreviewCode')}
+          spokenLabel={t(lang, 'about.showPreviewCode')}
           variant="secondary"
-          onClick={handleSendDemoCode}
+          onClick={handleShowPreviewCode}
         />
-        {demoCodeShown && (
+        {previewCodeShown && (
           <div
             role="status"
             className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--simple-success)] bg-[var(--simple-green-bg)] px-3.5 py-2.5 text-[17px] font-bold text-[var(--simple-success)]"
           >
-            <span>{t(lang, 'consent.demoCodeReady')}</span>
+            <span>{t(lang, 'about.previewCodeReady')}</span>
             <span className="text-[14px] font-semibold underline">
-              {t(lang, 'about.demoCodeNote')}
+              {t(lang, 'about.previewCodeNote')}
             </span>
           </div>
         )}

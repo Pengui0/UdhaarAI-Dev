@@ -9,7 +9,6 @@ import {
   Coins,
   FileUp,
   IndianRupee,
-  Info,
   Percent,
   Scale,
   UserCheck,
@@ -184,7 +183,7 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
       const loan = await apiService.disburseLoan(
         report.persona.name,
         report.persona.shopName,
-        'Partner lender (simulated)',
+        'Partner lender',
         report.eligibleAmount,
         report.tenureMonths,
         report.interestRate,
@@ -260,7 +259,7 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
     onBack();
   };
 
-  // Success state: 'Practice loan recorded'
+  // Success state: 'Loan plan saved'
   if (recordedLoan) {
     return (
       <section className="flex flex-1 flex-col gap-4">
@@ -299,14 +298,6 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
             }}
             className="w-full"
           />
-        </div>
-
-        <div
-          role="note"
-          className="simple-card flex items-center gap-3 border-[var(--simple-warn)] text-[17px] font-bold text-[var(--simple-warn)]"
-        >
-          <Info aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
-          <span>{t(lang, 'offer.practiceNotice')}</span>
         </div>
 
         <BottomActionBar
@@ -386,14 +377,6 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
               })}
             </ul>
           )}
-        </div>
-
-        <div
-          role="note"
-          className="simple-card flex items-center gap-3 border-[var(--simple-warn)] text-[17px] font-bold text-[var(--simple-warn)]"
-        >
-          <Info aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
-          <span>{t(lang, 'offer.practiceNotice')}</span>
         </div>
 
         <BottomActionBar
@@ -504,14 +487,6 @@ export const ReviewOfferScreen: React.FC<ReviewOfferScreenProps> = ({
         />
         <span className="leading-snug">{t(lang, 'review.understandCheck')}</span>
       </label>
-
-      <div
-        role="note"
-        className="simple-card flex items-center gap-3 border-[var(--simple-warn)] text-[17px] font-bold text-[var(--simple-warn)]"
-      >
-        <Info aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
-        <span>{t(lang, 'offer.practiceNotice')}</span>
-      </div>
 
       <BottomActionBar
         customPrimary={

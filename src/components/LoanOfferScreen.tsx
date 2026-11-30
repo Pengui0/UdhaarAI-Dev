@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import { LENDING_PARTNERS } from '../data/mockData';
 import {
   ArrowRight,
-  Sparkles,
   ChevronDown,
   Building2,
   Umbrella,
@@ -35,7 +34,7 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
   const [isApplying, setIsApplying] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
   const [showHowItWorks, setShowHowItWorks] = useState(true);
-  const [selectedPartner, setSelectedPartner] = useState('Partner lender (simulated)');
+  const [selectedPartner, setSelectedPartner] = useState('Partner lender');
 
   useEffect(() => {
     setLoanAmount(report.eligibleAmount);
@@ -71,7 +70,7 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
 
   const handleApply = async () => {
     if (isIneligible) {
-      setApplyError('This statement does not meet the eligibility gates for a simulated loan offer.');
+      setApplyError('This statement does not meet the eligibility gates yet.');
       return;
     }
     if (!repaymentPlanFeasible) {
@@ -109,18 +108,6 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
 
   return (
     <div className="relative z-10 max-w-xl md:max-w-2xl lg:max-w-4xl mx-auto px-4 md:px-6 pt-2 pb-28 space-y-4 sm:space-y-5">
-      {/* Slim Demo Disclaimer Banner */}
-      <div
-        role="note"
-        className={`rounded-2xl border px-3.5 py-2 text-center text-[11px] font-medium ${
-          darkMode
-            ? 'border-amber-400/25 bg-amber-500/10 text-amber-200'
-            : 'border-amber-300 bg-amber-50 text-amber-800'
-        }`}
-      >
-        Demonstration with synthetic data. Not a real loan offer.
-      </div>
-
       {isIneligible && (
         <div
           role="alert"
@@ -132,7 +119,7 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
         >
           {report.decision === 'NEEDS_MORE_DATA'
             ? 'More statement history is needed (at least 3 months and 30 credits).'
-            : 'Cashflow gates are not met yet for a simulated loan offer.'}
+            : 'Cashflow gates are not met yet.'}
           {report.reasons && report.reasons.length > 0 ? ` (${report.reasons.join(', ')})` : ''}
         </div>
       )}
@@ -149,12 +136,8 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
       >
         <div className="flex items-center justify-between gap-2 mb-1">
           <div className="text-[13px] sm:text-[14px] font-medium text-white/70 dark:text-white/70 text-slate-600">
-            Simulated Credit Limit
+            Estimated Credit Limit
           </div>
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#23D18B]/15 text-[#23D18B] border border-[#23D18B]/30">
-            <Sparkles className="w-3 h-3" />
-            <span>Simulated Offer</span>
-          </span>
         </div>
 
         {/* Hero Number: 38-40px bold */}
@@ -165,7 +148,7 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
         </div>
 
         <p className="mt-2 text-[12px] sm:text-[13px] text-white/60 dark:text-white/60 text-slate-500">
-          Computed from your monthly inflow and cashflow volatility. The interest rate is a fixed demo assumption; estimated repayment time follows your average inflow and skim rate.
+          Computed from your monthly inflow and cashflow volatility. The interest rate is a fixed rate assumption; estimated repayment time follows your average inflow and skim rate.
         </p>
 
         {/* Quick Rate & Skim Metrics */}
@@ -367,9 +350,8 @@ export const LoanOfferScreen: React.FC<LoanOfferScreenProps> = ({
         <div className="flex items-center justify-between mb-3">
           <div className="text-[13px] font-bold text-white dark:text-white text-slate-900 flex items-center gap-1.5">
             <Building2 className="w-4 h-4 text-white/70" />
-            <span>Select Partner Lender (Simulated)</span>
+            <span>Select Partner Lender</span>
           </div>
-          <span className="text-[10px] font-semibold text-[#23D18B]">Demo Flow Only</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">

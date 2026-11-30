@@ -487,13 +487,13 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
               <ArrowRight className="w-3.5 h-3.5 opacity-60" />
             </button>
 
-            {/* 3 Synthetic Demo Merchants (messy Hinglish CSV exports) */}
+            {/* 3 Sample Merchant Profiles (messy Hinglish CSV exports) */}
             <div className="pt-1">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[12px] font-bold text-white/80 dark:text-white/80 text-slate-700">
-                  Synthetic Demo Merchants (Sample Statements)
+                  Sample Merchant Statements
                 </span>
-                <span className="text-[10px] font-semibold text-[#23D18B]">Messy Hinglish CSV</span>
+                <span className="text-[10px] font-semibold text-[#23D18B]">Hinglish CSV Presets</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {SYNTHETIC_DEMO_MERCHANTS.map((m) => (

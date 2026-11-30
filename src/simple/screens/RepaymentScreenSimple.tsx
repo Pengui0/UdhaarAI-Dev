@@ -2,7 +2,6 @@ import React, { useRef, useState } from 'react';
 import {
   CheckCircle2,
   Coins,
-  Info,
   Volume2,
   Wallet,
 } from 'lucide-react';
@@ -153,14 +152,6 @@ export const RepaymentScreenSimple: React.FC<RepaymentScreenSimpleProps> = ({
             amount: formatSimpleRupees(amountRepaid),
           })}
         />
-      </div>
-
-      <div
-        role="note"
-        className="simple-card flex items-center gap-3 border-[var(--simple-warn)] text-[17px] font-bold text-[var(--simple-warn)]"
-      >
-        <Info aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
-        <span>{t(lang, 'demo.notice')}</span>
       </div>
 
       <div className="simple-card space-y-3">

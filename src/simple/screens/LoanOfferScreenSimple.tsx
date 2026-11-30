@@ -7,7 +7,6 @@ import {
   Coins,
   FileUp,
   IndianRupee,
-  Info,
   Percent,
   Scale,
   UserCheck,
@@ -151,14 +150,6 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenPropsFallback> = ({
           )}
         </div>
 
-        <div
-          role="note"
-          className="simple-card flex items-center gap-3 border-[var(--simple-warn)] text-[17px] font-bold text-[var(--simple-warn)]"
-        >
-          <Info aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
-          <span>{t(lang, 'offer.practiceNotice')}</span>
-        </div>
-
         <BottomActionBar
           primary={{
             icon: <FileUp className="h-6 w-6" strokeWidth={2} />,
@@ -180,7 +171,7 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenPropsFallback> = ({
     <section className="flex flex-1 flex-col gap-4">
       <ScreenHeroBand
         title={t(lang, 'offer.title')}
-        subtitle={t(lang, 'offer.lenderLine')}
+        subtitle={t(lang, 'review.lenderLine')}
         icon={<Coins className="h-6 w-6" strokeWidth={2} />}
       />
 
@@ -241,17 +232,9 @@ export const LoanOfferScreenSimple: React.FC<LoanOfferScreenPropsFallback> = ({
           </div>
           <div className="flex items-center gap-2.5">
             <Building2 aria-hidden="true" className="h-6 w-6 shrink-0 text-[var(--simple-brand)]" strokeWidth={2} />
-            <span>{t(lang, 'offer.lenderLine')}</span>
+            <span>{t(lang, 'review.lenderLine')}</span>
           </div>
         </div>
-      </div>
-
-      <div
-        role="note"
-        className="simple-card flex items-center gap-3 border-[var(--simple-warn)] text-[17px] font-bold text-[var(--simple-warn)]"
-      >
-        <Info aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
-        <span>{t(lang, 'offer.practiceNotice')}</span>
       </div>
 
       <BottomActionBar
