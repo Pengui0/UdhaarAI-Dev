@@ -99,3 +99,44 @@ export const speakBodySchema = z.object({
   text: z.string().trim().min(1, 'text is required.').max(1500, 'text must be at most 1500 characters.'),
   language: z.enum(['en', 'hi', 'ta', 'bn', 'mr']),
 });
+
+export const transactionCategorySchema = z.enum([
+  'CUSTOMER_QR_INFLOW',
+  'SUPPLIER_OUTFLOW',
+  'UTILITY_EXPENSE',
+  'RENT',
+  'PERSONAL_TRANSFER',
+]);
+
+export const recalculateStatementBodySchema = z.object({
+  transactions: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(120),
+        date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/),
+        direction: z.enum(['CREDIT', 'DEBIT']),
+        amount: z.coerce.number().finite().gt(0).max(1_000_000_000),
+        memo: z.string().max(500).default(''),
+        counterparty: z.string().max(120).default(''),
+        category: transactionCategorySchema,
+      })
+    )
+    .min(1)
+    .max(5000),
+  rawStats: z
+    .object({
+      totalRows: z.coerce.number().int().min(0).max(100_000).default(0),
+      duplicatesRemoved: z.coerce.number().int().min(0).max(100_000).default(0),
+      rejectedRows: z
+        .array(
+          z.object({
+            line: z.coerce.number().int().min(1),
+            reason: z.string().max(300),
+            rawLine: z.string().max(500),
+          })
+        )
+        .max(500)
+        .default([]),
+    })
+    .optional(),
+});

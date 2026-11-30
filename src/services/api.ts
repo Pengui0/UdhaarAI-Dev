@@ -281,6 +281,34 @@ export const apiService = {
     return json;
   },
 
+  /** Recalculates analytics, eligibility checks, and ParseReport after category edits. */
+  async recalculateStatement(
+    transactions: NonNullable<ParsedStatementResult['transactions']>,
+    rawStats?: {
+      totalRows: number;
+      duplicatesRemoved: number;
+      rejectedRows: StatementParseReport['rejectedRows'];
+    }
+  ): Promise<ParsedStatementResult> {
+    const res = await fetchWithTimeout(
+      '/api/recalculate-statement',
+      {
+        method: 'POST',
+        headers: await authHeaders(),
+        body: JSON.stringify({ transactions, rawStats }),
+      },
+      15_000
+    );
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success) {
+      throw new ApiServiceError(
+        extractApiError(json, 'Failed to recalculate statement'),
+        json?.error?.code
+      );
+    }
+    return json;
+  },
+
   /**
    * Generates a complete cashflow report using the server underwriting engine with instant local fallback
    */

@@ -13,7 +13,7 @@ import { LoanOfferScreenSimple } from './screens/LoanOfferScreenSimple';
 import { ReviewOfferScreen } from './screens/ReviewOfferScreen';
 import { RepaymentScreenSimple } from './screens/RepaymentScreenSimple';
 import { PlaceholderScreen } from './screens/PlaceholderScreen';
-import { SIMPLE_STEPS, SimpleAboutShop, SimpleStepId } from './types';
+import { SIMPLE_STEPS, SimpleAboutShop, SimpleAccountDetails, SimpleStepId } from './types';
 import {
   consumePendingConsent,
   createConsentRecord,
@@ -121,6 +121,12 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
     shopName: '',
     yearsInBusiness: '1_to_3',
     udyamNumber: '',
+  });
+  const [accountDetails, setAccountDetails] = useState<SimpleAccountDetails>({
+    accountType: 'current',
+    bankLabel: '',
+    accountHolderName: '',
+    last4Digits: '',
   });
   const [selectedShopId, setSelectedShopId] = useState<string | null>(savedSimpleFlow.selectedShopId ?? null);
   const [showFirstRunGuide, setShowFirstRunGuide] = useState(false);
@@ -306,6 +312,12 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       shopName: '',
       yearsInBusiness: '1_to_3',
       udyamNumber: '',
+    });
+    setAccountDetails({
+      accountType: 'current',
+      bankLabel: '',
+      accountHolderName: '',
+      last4Digits: '',
     });
     flow.clearAllData();
     try {
@@ -562,6 +574,9 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
         <RecordScreen
           lang={lang}
           about={aboutShop}
+          initialReport={flow.reportData}
+          accountDetails={accountDetails}
+          onAccountDetailsChange={setAccountDetails}
           selectedShopId={selectedShopId}
           onConsumeConsent={handleConsumeConsent}
           onShopParsed={handleShopParsed}

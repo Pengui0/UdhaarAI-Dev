@@ -1,47 +1,73 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft,
+  AlertCircle,
   ArrowRight,
+  Building2,
   Camera,
   Calendar,
   CheckCircle2,
+  Clock,
   Coffee,
   Download,
   FileSpreadsheet,
   FileUp,
+  Loader2,
   RotateCcw,
+  Search,
   ShoppingBasket,
   Smartphone,
+  Tag,
   TrendingDown,
   TrendingUp,
+  X,
   XCircle,
 } from 'lucide-react';
-import type { CashflowReportData, LanguageCode } from '../../types';
+import type { CashflowReportData, LanguageCode, UPITransaction } from '../../types';
 import { SIMPLE_SHOP_PRESETS, ShopPreset } from '../../data/shopPresets';
 import { ApiServiceError, apiService, type ParsedStatementResult } from '../../services/api';
 import { buildReportFromParsedStatement } from '../../services/statementReportAdapter';
 import testKiranaRaw from '../../../samples/test-kirana-4months.csv?raw';
-import { precheckPaymentCsv } from '../csvPrecheck';
-import { getCheckCopyKeys } from '../healthSignal';
-import { formatSimpleRupees, t } from '../i18n';
+import { precheckStatementUpload } from '../csvPrecheck';
+import {
+  buildFlatLedgerRows,
+  computeBankingSummaryMetrics,
+  computeWindowSlice,
+  filterLedgerTransactions,
+  getRecordResultBanner,
+  maskAccountLast4,
+  sanitizeLast4Digits,
+  toServerTransactionsWithOverride,
+  type LedgerCategory,
+  type LedgerFilterChip,
+} from '../ledgerController';
+import { SimpleStringKey, formatSimpleRupees, t } from '../i18n';
 import { simpleSpeech } from '../speech';
-import type { SimpleAboutShop } from '../types';
+import type { SimpleAboutShop, SimpleAccountDetails } from '../types';
 import { BigButton } from '../components/BigButton';
 import { BottomActionBar } from '../components/BottomActionBar';
 import { ErrorCard } from '../components/ErrorCard';
 import { PictureCard } from '../components/PictureCard';
 import { ScreenHeroBand } from '../components/ScreenHeroBand';
 import { SpeakButton } from '../components/SpeakButton';
-import { SkeletonCard, SkeletonList } from '../components/StatePlaceholders';
 
 export interface RecordScreenProps {
   lang: LanguageCode;
   about?: SimpleAboutShop;
+  initialReport?: CashflowReportData | null;
+  accountDetails?: SimpleAccountDetails;
+  onAccountDetailsChange?: (next: SimpleAccountDetails) => void;
   selectedShopId: string | null;
   onConsumeConsent?: () => { version: string; timestamp: string } | undefined;
   onShopParsed: (report: CashflowReportData, shopId: string) => void;
   onNext: () => void;
   onBack: () => void;
+}
+
+type StageStatus = 'pending' | 'active' | 'done';
+interface ReadingStages {
+  read: StageStatus;
+  understand: StageStatus;
+  history: StageStatus;
 }
 
 const PRESET_UI: Record<
@@ -68,6 +94,27 @@ const PRESET_UI: Record<
     Icon: Smartphone,
   },
 };
+
+const CATEGORY_LABEL_KEYS: Record<LedgerCategory, SimpleStringKey> = {
+  CUSTOMER_QR_INFLOW: 'record.catQrSales',
+  SUPPLIER_OUTFLOW: 'record.catSupplier',
+  RENT: 'record.catRent',
+  UTILITY_EXPENSE: 'record.catBills',
+  PERSONAL_TRANSFER: 'record.catPersonal',
+};
+
+const FILTER_OPTIONS: Array<{ id: LedgerFilterChip; labelKey: SimpleStringKey }> = [
+  { id: 'ALL', labelKey: 'record.filterAll' },
+  { id: 'INFLOW', labelKey: 'record.filterIn' },
+  { id: 'OUTFLOW', labelKey: 'record.filterOut' },
+  { id: 'SUPPLIER_OUTFLOW', labelKey: 'record.filterSupplier' },
+  { id: 'RENT', labelKey: 'record.filterRent' },
+  { id: 'UTILITY_EXPENSE', labelKey: 'record.filterBills' },
+  { id: 'PERSONAL_TRANSFER', labelKey: 'record.filterPersonal' },
+];
+
+const LEDGER_ROW_HEIGHT = 68;
+const LEDGER_VIEWPORT_HEIGHT = 340;
 
 function readFileAsText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -96,7 +143,6 @@ async function prepareStatementImage(file: File): Promise<{
         width = bitmap.width;
         height = bitmap.height;
       } catch {
-        // Fall back to the browser image decoder for formats it supports there.
         source = await loadImageElement(file);
         width = (source as HTMLImageElement).naturalWidth;
         height = (source as HTMLImageElement).naturalHeight;
@@ -118,7 +164,11 @@ async function prepareStatementImage(file: File): Promise<{
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob((value) => value ? resolve(value) : reject(new Error('image_encode_error')), 'image/jpeg', 0.88);
+      canvas.toBlob(
+        (value) => (value ? resolve(value) : reject(new Error('image_encode_error'))),
+        'image/jpeg',
+        0.88
+      );
     });
     if (blob.size > 8 * 1024 * 1024) throw new Error('image_too_large');
     const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -145,18 +195,44 @@ async function prepareStatementImage(file: File): Promise<{
 export const RecordScreen: React.FC<RecordScreenProps> = ({
   lang,
   about,
+  initialReport = null,
+  accountDetails,
+  onAccountDetailsChange,
   selectedShopId,
   onConsumeConsent,
   onShopParsed,
   onNext,
   onBack,
 }) => {
+  const [checkedReport, setCheckedReport] = useState<CashflowReportData | null>(initialReport);
+  const [activeShopId, setActiveShopId] = useState<string>(selectedShopId || 'uploaded');
   const [isLoading, setIsLoading] = useState(false);
+  const [stages, setStages] = useState<ReadingStages>({
+    read: 'pending',
+    understand: 'pending',
+    history: 'pending',
+  });
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [checkedReport, setCheckedReport] = useState<CashflowReportData | null>(null);
-  const [imageTransactions, setImageTransactions] = useState<NonNullable<ParsedStatementResult['transactions']> | null>(null);
+  const [imageTransactions, setImageTransactions] =
+    useState<NonNullable<ParsedStatementResult['transactions']> | null>(null);
   const [photoConsent, setPhotoConsent] = useState(false);
   const [photoReviewed, setPhotoReviewed] = useState(false);
+
+  // Ledger state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeFilter, setActiveFilter] = useState<LedgerFilterChip>('ALL');
+  const [scrollTop, setScrollTop] = useState(0);
+  const [selectedTxn, setSelectedTxn] = useState<UPITransaction | null>(null);
+  const [isRecalculating, setIsRecalculating] = useState(false);
+  const [showRejectedModal, setShowRejectedModal] = useState(false);
+
+  const localAccount: SimpleAccountDetails = accountDetails ?? {
+    accountType: 'current',
+    bankLabel: '',
+    accountHolderName: about?.ownerName || '',
+    last4Digits: '',
+  };
+
   const lastRetryRef = useRef<(() => void) | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -170,18 +246,33 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
     [lang]
   );
 
-  const runParse = useCallback(
-    async (id: string, task: () => Promise<CashflowReportData>) => {
+  const runStagedParse = useCallback(
+    async (
+      id: string,
+      execute: (markStage: (stage: keyof ReadingStages, state: StageStatus) => void) => Promise<CashflowReportData>
+    ) => {
       setErrorMessage(null);
       setIsLoading(true);
       setCheckedReport(null);
+      setSelectedTxn(null);
+      setSearchQuery('');
+      setActiveFilter('ALL');
+      setScrollTop(0);
+      setStages({ read: 'active', understand: 'pending', history: 'pending' });
       if (id !== 'uploaded-image') {
         setImageTransactions(null);
         setPhotoReviewed(false);
       }
-      speakIfUnlocked(t(lang, 'common.pleaseWait'));
+      speakIfUnlocked(t(lang, 'record.readingTitle'));
+
+      const markStage = (stage: keyof ReadingStages, state: StageStatus) => {
+        setStages((prev) => ({ ...prev, [stage]: state }));
+      };
+
       try {
-        const report = await task();
+        const report = await execute(markStage);
+        setStages({ read: 'done', understand: 'done', history: 'done' });
+        setActiveShopId(id);
         setCheckedReport(report);
         onShopParsed(report, id);
       } catch (err: unknown) {
@@ -189,9 +280,11 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
         const msg =
           apiErr?.code === 'INSUFFICIENT_TRANSACTIONS'
             ? t(lang, 'error.statementTooShort')
-            : apiErr?.code === 'IMAGE_READER_NOT_CONFIGURED' || apiErr?.code?.startsWith('IMAGE_') || apiErr?.code === 'INSUFFICIENT_IMAGE_TRANSACTIONS'
+            : apiErr?.code === 'IMAGE_READER_NOT_CONFIGURED' ||
+                apiErr?.code?.startsWith('IMAGE_') ||
+                apiErr?.code === 'INSUFFICIENT_IMAGE_TRANSACTIONS'
               ? apiErr.message
-            : t(lang, 'error.statementRead');
+              : t(lang, 'error.statementRead');
         setErrorMessage(msg);
         speakIfUnlocked(msg);
       } finally {
@@ -205,24 +298,30 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
     (preset: ShopPreset) => {
       const customName = about?.shopName?.trim() || about?.ownerName?.trim();
       const action = () =>
-        void runParse(preset.id, async () => {
+        void runStagedParse(preset.id, async (markStage) => {
+          markStage('read', 'done');
+          markStage('understand', 'active');
           const parsed = await apiService.parseStatement(
             preset.rawCsv,
             preset.fileName,
             'text/csv',
             onConsumeConsent?.()
           );
-          return buildReportFromParsedStatement(
+          markStage('understand', 'done');
+          markStage('history', 'active');
+          const report = buildReportFromParsedStatement(
             parsed,
             customName || preset.shopName,
             about?.ownerName?.trim() || preset.merchantName,
             lang
           );
+          markStage('history', 'done');
+          return report;
         });
       lastRetryRef.current = action;
       action();
     },
-    [about?.ownerName, about?.shopName, lang, onConsumeConsent, runParse]
+    [about?.ownerName, about?.shopName, lang, onConsumeConsent, runStagedParse]
   );
 
   const handleUploadFile = async (file: File, forceImage = false) => {
@@ -236,31 +335,38 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
         setErrorMessage(t(lang, 'record.photoFormatError'));
         return;
       }
-      const task = async () => {
+      const task = async (markStage: (s: keyof ReadingStages, v: StageStatus) => void) => {
         const image = await prepareStatementImage(file);
+        markStage('read', 'done');
+        markStage('understand', 'active');
         const parsed = await apiService.parseStatementImage(
           image.imageBase64,
           image.mimeType,
           file.name,
           onConsumeConsent?.()
         );
+        markStage('understand', 'done');
+        markStage('history', 'active');
         setImageTransactions(parsed.transactions || []);
         setPhotoReviewed(false);
         const customName = about?.shopName?.trim() || about?.ownerName?.trim();
-        return buildReportFromParsedStatement(
+        const report = buildReportFromParsedStatement(
           parsed,
           customName || file.name.replace(/\.[^.]+$/, ''),
           about?.ownerName?.trim() || t(lang, 'about.defaultShopName'),
           lang
         );
+        markStage('history', 'done');
+        return report;
       };
-      lastRetryRef.current = () => void runParse('uploaded-image', task);
-      await runParse('uploaded-image', task);
+      lastRetryRef.current = () => void runStagedParse('uploaded-image', task);
+      await runStagedParse('uploaded-image', task);
       return;
     }
 
     const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-    const isText = /\.(csv|txt)$/i.test(file.name) || file.type === 'text/csv' || file.type === 'text/plain';
+    const isText =
+      /\.(csv|txt)$/i.test(file.name) || file.type === 'text/csv' || file.type === 'text/plain';
     if ((!isText && !isPdf) || file.size > 10 * 1024 * 1024) {
       const msg = t(lang, 'record.errFileType');
       setErrorMessage(msg);
@@ -270,28 +376,34 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
 
     if (isPdf) {
       const customName = about?.shopName?.trim() || about?.ownerName?.trim();
-      const task = async () => {
+      const task = async (markStage: (s: keyof ReadingStages, v: StageStatus) => void) => {
         const dataUrl = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(String(reader.result || ''));
           reader.onerror = () => reject(new Error('read_error'));
           reader.readAsDataURL(file);
         });
+        markStage('read', 'done');
+        markStage('understand', 'active');
         const parsed = await apiService.parsePdfStatement(
           dataUrl.slice(dataUrl.indexOf(',') + 1),
           file.name,
           file.type || 'application/pdf',
           onConsumeConsent?.()
         );
-        return buildReportFromParsedStatement(
+        markStage('understand', 'done');
+        markStage('history', 'active');
+        const report = buildReportFromParsedStatement(
           parsed,
           customName || file.name.replace(/\.[^.]+$/, ''),
           about?.ownerName?.trim() || t(lang, 'about.defaultShopName'),
           lang
         );
+        markStage('history', 'done');
+        return report;
       };
-      lastRetryRef.current = () => void runParse('uploaded-pdf', task);
-      await runParse('uploaded-pdf', task);
+      lastRetryRef.current = () => void runStagedParse('uploaded-pdf', task);
+      await runStagedParse('uploaded-pdf', task);
       return;
     }
 
@@ -305,7 +417,7 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
       return;
     }
 
-    const precheck = precheckPaymentCsv(rawText);
+    const precheck = precheckStatementUpload(rawText);
     if ('line' in precheck) {
       const msg = t(lang, 'record.lineError', {
         line: precheck.line,
@@ -323,19 +435,25 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
 
     const customName = about?.shopName?.trim() || about?.ownerName?.trim();
     const action = () =>
-      void runParse('uploaded', async () => {
+      void runStagedParse('uploaded', async (markStage) => {
+        markStage('read', 'done');
+        markStage('understand', 'active');
         const parsed = await apiService.parseStatement(
           rawText,
           file.name,
           file.type || 'text/csv',
           onConsumeConsent?.()
         );
-        return buildReportFromParsedStatement(
+        markStage('understand', 'done');
+        markStage('history', 'active');
+        const report = buildReportFromParsedStatement(
           parsed,
           customName || file.name.replace(/\.[^.]+$/, ''),
           about?.ownerName?.trim() || t(lang, 'about.defaultShopName'),
           lang
         );
+        markStage('history', 'done');
+        return report;
       });
     lastRetryRef.current = action;
     action();
@@ -359,112 +477,235 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
     }
   };
 
+  const handleChangeCategory = async (txn: UPITransaction, newCategory: LedgerCategory) => {
+    if (!checkedReport || isRecalculating || txn.category === newCategory) {
+      setSelectedTxn(null);
+      return;
+    }
+    setIsRecalculating(true);
+    try {
+      const payloadTxns = toServerTransactionsWithOverride(
+        checkedReport.persona.transactions,
+        txn.id,
+        newCategory
+      );
+      const rawStats = checkedReport.parseReport
+        ? {
+            totalRows: checkedReport.parseReport.totalRows,
+            duplicatesRemoved: checkedReport.parseReport.duplicatesRemoved,
+            rejectedRows: checkedReport.parseReport.rejectedRows,
+          }
+        : undefined;
+      const updated = await apiService.recalculateStatement(payloadTxns, rawStats);
+      const rebuilt = buildReportFromParsedStatement(
+        updated,
+        checkedReport.persona.shopName,
+        checkedReport.persona.name,
+        lang
+      );
+      setCheckedReport(rebuilt);
+      onShopParsed(rebuilt, activeShopId);
+      setSelectedTxn(null);
+    } catch {
+      setErrorMessage(t(lang, 'error.generic'));
+    } finally {
+      setIsRecalculating(false);
+    }
+  };
+
+  const filteredTxns = useMemo(
+    () =>
+      checkedReport
+        ? filterLedgerTransactions(checkedReport.persona.transactions, activeFilter, searchQuery)
+        : [],
+    [activeFilter, checkedReport, searchQuery]
+  );
+
+  const flatRows = useMemo(() => buildFlatLedgerRows(filteredTxns), [filteredTxns]);
+  const windowSlice = useMemo(
+    () =>
+      computeWindowSlice(
+        flatRows.length,
+        scrollTop,
+        LEDGER_VIEWPORT_HEIGHT,
+        LEDGER_ROW_HEIGHT,
+        6
+      ),
+    [flatRows.length, scrollTop]
+  );
+  const visibleFlatRows = useMemo(
+    () => flatRows.slice(windowSlice.startIndex, windowSlice.endIndex),
+    [flatRows, windowSlice.endIndex, windowSlice.startIndex]
+  );
+
+  // State 2: Real-stage Reading progress card (no fake timers)
   if (isLoading) {
+    const stageRows: Array<{ key: keyof ReadingStages; label: string; status: StageStatus }> = [
+      { key: 'read', label: t(lang, 'record.stageRead'), status: stages.read },
+      { key: 'understand', label: t(lang, 'record.stageUnderstand'), status: stages.understand },
+      { key: 'history', label: t(lang, 'record.stageHistory'), status: stages.history },
+    ];
+
     return (
       <section aria-busy="true" className="flex flex-1 flex-col gap-4">
         <ScreenHeroBand
-          title={t(lang, 'common.pleaseWait')}
+          title={t(lang, 'record.readingTitle')}
           subtitle={t(lang, 'shop.subtitle')}
           icon={<FileSpreadsheet className="h-6 w-6" strokeWidth={2} />}
         />
-        <div className="relative z-10 -mt-6 space-y-3">
-          <SkeletonCard />
-          <SkeletonList count={2} />
+
+        <div className="simple-card relative z-10 -mt-6 space-y-3">
+          {stageRows.map((row) => (
+            <div
+              key={row.key}
+              className="flex items-center justify-between gap-3 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3.5 py-3 text-[17px] font-bold text-[var(--simple-ink)]"
+            >
+              <span className="flex items-center gap-2.5">
+                {row.status === 'done' ? (
+                  <CheckCircle2
+                    aria-hidden="true"
+                    className="h-6 w-6 shrink-0 text-[var(--simple-success)]"
+                    strokeWidth={2}
+                  />
+                ) : row.status === 'active' ? (
+                  <Loader2
+                    aria-hidden="true"
+                    className="h-6 w-6 shrink-0 animate-spin text-[var(--simple-brand)]"
+                    strokeWidth={2}
+                  />
+                ) : (
+                  <Clock
+                    aria-hidden="true"
+                    className="h-6 w-6 shrink-0 text-[var(--simple-ink-muted)]"
+                    strokeWidth={2}
+                  />
+                )}
+                <span>{row.label}</span>
+              </span>
+              <span className="text-[14px] font-semibold text-[var(--simple-ink-muted)]">
+                {row.status === 'done'
+                  ? t(lang, 'record.stageDone')
+                  : row.status === 'active'
+                    ? t(lang, 'record.stageWorking')
+                    : ''}
+              </span>
+            </div>
+          ))}
         </div>
       </section>
     );
   }
 
+  // State 3: Banking Summary + Data Quality + Windowed Ledger + Result Strip
   if (checkedReport && !errorMessage) {
-    const needsMoreData = checkedReport.decision === 'NEEDS_MORE_DATA';
-    const monthsText = t(lang, 'record.monthsFound', {
-      count: checkedReport.monthsCovered,
-    });
-    const creditsText = t(lang, 'record.creditsFound', {
-      count: checkedReport.creditCount ?? 0,
-    });
-    const debitsText = t(lang, 'record.debitsFound', {
-      count: checkedReport.debitCount ?? 0,
-    });
-    const spokenCheckSummary = `${t(lang, 'record.dataCheckTitle')}. ${monthsText}. ${creditsText}. ${debitsText}.`;
+    const summary = computeBankingSummaryMetrics(checkedReport);
+    const resultBanner = getRecordResultBanner(checkedReport);
+    const maskedDigits = maskAccountLast4(localAccount.last4Digits);
+    const periodHeading =
+      summary.periodStartLabel && summary.periodEndLabel
+        ? summary.periodStartLabel === summary.periodEndLabel
+          ? summary.periodStartLabel
+          : t(lang, 'record.summaryPeriod', {
+              start: summary.periodStartLabel,
+              end: summary.periodEndLabel,
+            })
+        : t(lang, 'record.monthsFound', { count: summary.monthsCovered });
+    const rejectedList = checkedReport.parseReport?.rejectedRows ?? [];
+    const spokenCheckSummary = `${periodHeading}. ${t(lang, 'record.summaryPayments', {
+      count: summary.paymentCount,
+    })}. ${t(lang, 'record.summaryAvgIn')} ${formatSimpleRupees(summary.avgMonthlyIn)}.`;
 
     return (
       <section className="flex flex-1 flex-col gap-4">
         <ScreenHeroBand
-          title={t(lang, 'record.dataCheckTitle')}
-          subtitle={monthsText}
+          title={periodHeading}
+          subtitle={t(lang, 'record.summaryPayments', { count: summary.paymentCount })}
           icon={<FileSpreadsheet className="h-6 w-6" strokeWidth={2} />}
         />
 
         {imageTransactions && (
           <div className="simple-card relative z-10 -mt-6 space-y-3">
-            <h2 className="text-[19px] font-extrabold text-[var(--simple-ink)]">{t(lang, 'record.photoReviewTitle')}</h2>
-            <p className="text-[14px] font-semibold text-[var(--simple-ink-muted)]">{t(lang, 'record.photoReviewHint')}</p>
-            <div className="max-h-64 space-y-2 overflow-auto">
+            <h2 className="text-[19px] font-extrabold text-[var(--simple-ink)]">
+              {t(lang, 'record.photoReviewTitle')}
+            </h2>
+            <p className="text-[14px] font-semibold text-[var(--simple-ink-muted)]">
+              {t(lang, 'record.photoReviewHint')}
+            </p>
+            <div className="max-h-60 space-y-2 overflow-auto">
               {imageTransactions.map((txn, index) => (
-                <div key={`${txn.id}-${index}`} className="grid grid-cols-[auto_1fr_auto] items-start gap-2 rounded-xl bg-[var(--simple-surface-alt)] p-2.5 text-[14px]">
+                <div
+                  key={`${txn.id}-${index}`}
+                  className="grid grid-cols-[auto_1fr_auto] items-start gap-2 rounded-xl bg-[var(--simple-surface-alt)] p-2.5 text-[14px]"
+                >
                   <span className="font-semibold">{txn.date}</span>
                   <span className="min-w-0 break-words">{txn.memo}</span>
-                  <span className="simple-amount">{txn.direction === 'CREDIT' ? '+' : '-'}{formatSimpleRupees(txn.amount)}</span>
+                  <span className="simple-amount">
+                    {txn.direction === 'CREDIT' ? '+' : '-'}
+                    {formatSimpleRupees(txn.amount)}
+                  </span>
                 </div>
               ))}
             </div>
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--simple-border)] p-3 text-[17px] font-bold text-[var(--simple-ink)]">
-              <input type="checkbox" checked={photoReviewed} onChange={(event) => setPhotoReviewed(event.target.checked)} className="mt-1 h-5 w-5 accent-[var(--simple-brand)]" />
+            <label className="simple-tap-target flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--simple-border)] p-3 text-[17px] font-bold text-[var(--simple-ink)]">
+              <input
+                type="checkbox"
+                checked={photoReviewed}
+                onChange={(event) => setPhotoReviewed(event.target.checked)}
+                className="h-6 w-6 shrink-0 accent-[var(--simple-brand)]"
+              />
               <span>{t(lang, 'record.photoReviewConfirm')}</span>
             </label>
           </div>
         )}
 
-        {/* Counts card */}
-        <div className={`simple-card space-y-3 ${imageTransactions ? '' : 'relative z-10 -mt-6'}`}>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <div className="flex items-center gap-2 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3 py-2.5 text-[17px] font-bold text-[var(--simple-ink)]">
-              <Calendar aria-hidden="true" className="h-6 w-6 shrink-0 text-[var(--simple-brand)]" strokeWidth={2} />
-              <span>{monthsText}</span>
+        {/* Banking Summary Card */}
+        <div
+          className={`simple-card space-y-3 ${imageTransactions ? '' : 'relative z-10 -mt-6'}`}
+        >
+          {(localAccount.bankLabel.trim() || maskedDigits) && (
+            <div className="flex flex-wrap items-center gap-2 text-[14px] font-bold text-[var(--simple-ink-muted)]">
+              <Building2 aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--simple-brand)]" />
+              <span>
+                {[
+                  localAccount.bankLabel.trim(),
+                  localAccount.accountType === 'current'
+                    ? t(lang, 'record.accountCurrent')
+                    : t(lang, 'record.accountSavings'),
+                  maskedDigits,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
             </div>
-            <div className="flex items-center gap-2 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3 py-2.5 text-[17px] font-bold text-[var(--simple-ink)]">
-              <TrendingUp aria-hidden="true" className="h-6 w-6 shrink-0 text-[var(--simple-success)]" strokeWidth={2} />
-              <span>{creditsText}</span>
+          )}
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-xl border border-[var(--simple-border)] bg-[var(--simple-green-bg)] p-3">
+              <p className="text-[13px] font-bold text-[var(--simple-success)]">
+                {t(lang, 'record.summaryTotalIn')}
+              </p>
+              <p className="simple-amount mt-0.5 text-[20px] font-extrabold text-[var(--simple-ink)]">
+                {formatSimpleRupees(summary.totalIn)}
+              </p>
             </div>
-            <div className="flex items-center gap-2 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3 py-2.5 text-[17px] font-bold text-[var(--simple-ink)]">
-              <TrendingDown aria-hidden="true" className="h-6 w-6 shrink-0 text-[var(--simple-warn)]" strokeWidth={2} />
-              <span>{debitsText}</span>
+            <div className="rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] p-3">
+              <p className="text-[13px] font-bold text-[var(--simple-ink-muted)]">
+                {t(lang, 'record.summaryTotalOut')}
+              </p>
+              <p className="simple-amount mt-0.5 text-[20px] font-extrabold text-[var(--simple-ink)]">
+                {formatSimpleRupees(summary.totalOut)}
+              </p>
             </div>
           </div>
 
-          {Array.isArray(checkedReport.checks) && checkedReport.checks.length > 0 && (
-            <ul className="space-y-2 pt-1">
-              {checkedReport.checks.map((chk) => {
-                const copy = getCheckCopyKeys(chk.code);
-                const label = copy ? t(lang, copy.labelKey) : chk.code;
-                return (
-                  <li key={chk.code}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        simpleSpeech.unlock();
-                        void simpleSpeech.speak(label, lang);
-                      }}
-                      data-spoken-label={label}
-                      className={`simple-tap-target simple-btn-press flex w-full cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left text-[17px] font-bold focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] ${
-                        chk.passed
-                          ? 'border-[var(--simple-success)]/35 bg-[var(--simple-green-bg)] text-[var(--simple-success)]'
-                          : 'border-[var(--simple-warn)]/40 bg-[var(--simple-amber-bg)] text-[var(--simple-warn)]'
-                      }`}
-                    >
-                      {chk.passed ? (
-                        <CheckCircle2 aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
-                      ) : (
-                        <XCircle aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
-                      )}
-                      <span className="min-w-0 flex-1 break-words text-[var(--simple-ink)]">{label}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3.5 py-2.5">
+            <span className="text-[15px] font-bold text-[var(--simple-ink-muted)]">
+              {t(lang, 'record.summaryAvgIn')}
+            </span>
+            <span className="simple-amount text-[20px] font-extrabold text-[var(--simple-ink)]">
+              {formatSimpleRupees(summary.avgMonthlyIn)}
+            </span>
+          </div>
 
           <SpeakButton
             label={t(lang, 'header.listenAgain')}
@@ -477,22 +718,359 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
           />
         </div>
 
+        {/* Data Quality Card backed by ParseReport */}
+        <div className="simple-card space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[18px] font-extrabold text-[var(--simple-ink)]">
+              {t(lang, 'record.qualityTitle')}
+            </h2>
+            {summary.skippedCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowRejectedModal(true)}
+                className="min-h-[44px] cursor-pointer rounded-xl border border-[var(--simple-warn)] px-3 py-1.5 text-[14px] font-bold text-[var(--simple-warn)] hover:bg-[var(--simple-amber-bg)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
+              >
+                {t(lang, 'record.seeWhy')}
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-2 text-[14px] font-bold">
+            <span className="rounded-lg border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-2.5 py-1 text-[var(--simple-ink)]">
+              {t(lang, 'record.qualityMonths', { count: summary.monthsCovered })}
+            </span>
+            <span className="rounded-lg border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-2.5 py-1 text-[var(--simple-ink)]">
+              {t(lang, 'record.qualityGaps', { count: summary.gapCount })}
+            </span>
+            <span
+              className={`rounded-lg border px-2.5 py-1 ${
+                summary.skippedCount > 0
+                  ? 'border-[var(--simple-warn)] bg-[var(--simple-amber-bg)] text-[var(--simple-warn)]'
+                  : 'border-[var(--simple-border)] bg-[var(--simple-surface-alt)] text-[var(--simple-ink)]'
+              }`}
+            >
+              {t(lang, 'record.qualitySkipped', { count: summary.skippedCount })}
+            </span>
+            <span className="rounded-lg border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-2.5 py-1 text-[var(--simple-ink)]">
+              {t(lang, 'record.qualityDuplicates', { count: summary.duplicatesRemoved })}
+            </span>
+            <span className="rounded-lg border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-2.5 py-1 text-[var(--simple-ink)]">
+              {t(lang, 'record.qualitySelf', { count: summary.selfTransfersExcluded })}
+            </span>
+          </div>
+        </div>
+
+        {/* Payments Ledger Card (search + filters + windowed sticky list) */}
+        <div className="simple-card space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[18px] font-extrabold text-[var(--simple-ink)]">
+              {t(lang, 'record.ledgerTitle')}
+            </h2>
+            <span className="text-[14px] font-bold text-[var(--simple-ink-muted)]">
+              {filteredTxns.length}
+            </span>
+          </div>
+
+          <label className="relative block">
+            <span className="sr-only">{t(lang, 'record.ledgerSearch')}</span>
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-[var(--simple-ink-muted)]"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setScrollTop(0);
+              }}
+              placeholder={t(lang, 'record.ledgerSearch')}
+              className="simple-tap-target w-full rounded-[var(--simple-radius-btn)] border border-[var(--simple-border-strong)] bg-[var(--simple-surface-alt)] py-2.5 pr-4 pl-10 text-[16px] font-semibold text-[var(--simple-ink)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
+            />
+          </label>
+
+          <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+            {FILTER_OPTIONS.map((opt) => {
+              const selected = activeFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setActiveFilter(opt.id);
+                    setScrollTop(0);
+                  }}
+                  className={`min-h-[44px] shrink-0 cursor-pointer rounded-full border px-3.5 py-1.5 text-[14px] font-bold transition-colors focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)] ${
+                    selected
+                      ? 'border-[var(--simple-brand)] bg-[var(--simple-brand)] text-white'
+                      : 'border-[var(--simple-border)] bg-[var(--simple-surface-alt)] text-[var(--simple-ink)]'
+                  }`}
+                >
+                  {t(lang, opt.labelKey)}
+                </button>
+              );
+            })}
+          </div>
+
+          {flatRows.length === 0 ? (
+            <p className="py-6 text-center text-[16px] font-semibold text-[var(--simple-ink-muted)]">
+              {t(lang, 'record.ledgerEmpty')}
+            </p>
+          ) : (
+            <div
+              style={{ height: LEDGER_VIEWPORT_HEIGHT }}
+              onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+              className="overflow-y-auto rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)]"
+            >
+              <div style={{ height: windowSlice.topSpacerPx }} aria-hidden="true" />
+              {visibleFlatRows.map((row) =>
+                row.kind === 'header' ? (
+                  <div
+                    key={row.key}
+                    style={{ height: LEDGER_ROW_HEIGHT }}
+                    className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-[var(--simple-border)] bg-[var(--simple-surface)] px-3 text-[14px] font-extrabold text-[var(--simple-ink)]"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Calendar aria-hidden="true" className="h-4 w-4 text-[var(--simple-brand)]" />
+                      <span>{row.date}</span>
+                    </span>
+                    <span className="text-[13px] font-semibold text-[var(--simple-ink-muted)]">
+                      {row.count}
+                    </span>
+                  </div>
+                ) : (
+                  <button
+                    key={row.key}
+                    type="button"
+                    style={{ height: LEDGER_ROW_HEIGHT }}
+                    onClick={() => setSelectedTxn(row.txn)}
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 border-b border-[var(--simple-border)] bg-[var(--simple-surface-alt)] px-3 text-left hover:bg-[var(--simple-surface)] focus-visible:outline-4 focus-visible:outline-offset-[-4px] focus-visible:outline-[var(--simple-ink)]"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[16px] font-bold text-[var(--simple-ink)]">
+                        {row.txn.counterparty}
+                      </div>
+                      <div className="mt-0.5 inline-flex items-center gap-1 rounded bg-[var(--simple-surface)] px-2 py-0.5 text-[12px] font-bold text-[var(--simple-ink-muted)]">
+                        <Tag aria-hidden="true" className="h-3 w-3" />
+                        <span>{t(lang, CATEGORY_LABEL_KEYS[row.txn.category])}</span>
+                      </div>
+                    </div>
+                    <span
+                      className={`simple-amount shrink-0 text-[16px] font-extrabold ${
+                        row.txn.direction === 'INFLOW'
+                          ? 'text-[var(--simple-success)]'
+                          : 'text-[var(--simple-ink)]'
+                      }`}
+                    >
+                      {row.txn.direction === 'INFLOW' ? '+' : '-'}
+                      {formatSimpleRupees(row.txn.amount)}
+                    </span>
+                  </button>
+                )
+              )}
+              <div style={{ height: windowSlice.bottomSpacerPx }} aria-hidden="true" />
+            </div>
+          )}
+        </div>
+
+        {/* Result Strip */}
+        <div
+          role="status"
+          className={`simple-card space-y-1 border-2 ${
+            resultBanner.tone === 'green'
+              ? 'border-[var(--simple-success)] bg-[var(--simple-green-bg)] text-[var(--simple-success)]'
+              : resultBanner.tone === 'amber'
+                ? 'border-[var(--simple-warn)] bg-[var(--simple-amber-bg)] text-[var(--simple-warn)]'
+                : 'border-[var(--simple-danger)] bg-[var(--simple-red-bg)] text-[var(--simple-danger)]'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 text-[18px] font-extrabold">
+            {resultBanner.tone === 'green' ? (
+              <CheckCircle2 aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
+            ) : resultBanner.tone === 'amber' ? (
+              <Clock aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
+            ) : (
+              <XCircle aria-hidden="true" className="h-6 w-6 shrink-0" strokeWidth={2} />
+            )}
+            <span>
+              {resultBanner.status === 'COMPLETE'
+                ? t(lang, 'record.statusComplete')
+                : resultBanner.status === 'ADD_MONTHS'
+                  ? t(lang, 'record.statusAddMonths')
+                  : t(lang, 'record.statusFixRows')}
+            </span>
+          </div>
+          {resultBanner.missingMonths > 0 && (
+            <p className="text-[15px] font-bold text-[var(--simple-ink)]">
+              {t(lang, 'record.missingMonthsNeed', { count: resultBanner.missingMonths })}
+            </p>
+          )}
+          {resultBanner.missingCredits > 0 && (
+            <p className="text-[15px] font-bold text-[var(--simple-ink)]">
+              {t(lang, 'record.missingCreditsNeed', { count: resultBanner.missingCredits })}
+            </p>
+          )}
+          {resultBanner.status === 'FIX_ROWS' && resultBanner.rejectedCount > 0 && (
+            <p className="text-[15px] font-bold text-[var(--simple-ink)]">
+              {t(lang, 'record.fixSkippedHint', { count: resultBanner.rejectedCount })}
+            </p>
+          )}
+        </div>
+
+        {/* Rejected Rows Modal ("See why") */}
+        {showRejectedModal && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="simple-rejected-title"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--simple-ink)]/50 p-3 sm:items-center"
+          >
+            <div className="max-h-[80vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border border-[var(--simple-border)] bg-[var(--simple-surface)] p-5 shadow-xl">
+              <div className="flex items-center justify-between gap-2">
+                <h3 id="simple-rejected-title" className="text-[20px] font-extrabold text-[var(--simple-ink)]">
+                  {t(lang, 'record.rejectedTitle')}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowRejectedModal(false)}
+                  aria-label={t(lang, 'common.close')}
+                  className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-[var(--simple-border)] text-[var(--simple-ink)]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <ul className="space-y-2">
+                {rejectedList.map((item) => (
+                  <li
+                    key={`${item.line}-${item.reason}`}
+                    className="rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] p-3 text-[14px]"
+                  >
+                    <p className="font-bold text-[var(--simple-danger)]">
+                      {t(lang, 'record.rejectedRowLine', { line: item.line, reason: item.reason })}
+                    </p>
+                    <p className="mt-1 truncate font-mono text-[12px] text-[var(--simple-ink-muted)]">
+                      {item.rawLine}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <BigButton
+                icon={<X className="h-5 w-5" />}
+                label={t(lang, 'common.close')}
+                spokenLabel={t(lang, 'common.close')}
+                variant="secondary"
+                onClick={() => setShowRejectedModal(false)}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Transaction Detail & Change Category Modal */}
+        {selectedTxn && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="simple-txn-detail-title"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--simple-ink)]/50 p-3 sm:items-center"
+          >
+            <div className="max-h-[85vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border border-[var(--simple-border)] bg-[var(--simple-surface)] p-5 shadow-xl">
+              <div className="flex items-center justify-between gap-2">
+                <h3 id="simple-txn-detail-title" className="text-[20px] font-extrabold text-[var(--simple-ink)]">
+                  {t(lang, 'record.txnDetailTitle')}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTxn(null)}
+                  aria-label={t(lang, 'common.close')}
+                  className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-[var(--simple-border)] text-[var(--simple-ink)]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="rounded-2xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] p-3.5 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[17px] font-extrabold text-[var(--simple-ink)]">
+                    {selectedTxn.counterparty}
+                  </span>
+                  <span
+                    className={`simple-amount text-[18px] font-extrabold ${
+                      selectedTxn.direction === 'INFLOW'
+                        ? 'text-[var(--simple-success)]'
+                        : 'text-[var(--simple-ink)]'
+                    }`}
+                  >
+                    {selectedTxn.direction === 'INFLOW' ? '+' : '-'}
+                    {formatSimpleRupees(selectedTxn.amount)}
+                  </span>
+                </div>
+                <p className="text-[14px] font-semibold text-[var(--simple-ink-muted)]">
+                  {selectedTxn.timestamp}
+                </p>
+                <p className="pt-1 text-[13px] font-bold text-[var(--simple-ink-muted)]">
+                  {t(lang, 'record.txnOriginalNote')}
+                </p>
+                <p className="break-words font-mono text-[13px] text-[var(--simple-ink)]">
+                  {selectedTxn.memo || selectedTxn.counterparty}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-[16px] font-extrabold text-[var(--simple-ink)]">
+                  {isRecalculating ? t(lang, 'record.recalculating') : t(lang, 'record.changeCategory')}
+                </p>
+                <div className="grid grid-cols-1 gap-2">
+                  {(Object.keys(CATEGORY_LABEL_KEYS) as LedgerCategory[]).map((cat) => {
+                    const active = selectedTxn.category === cat;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        disabled={isRecalculating}
+                        aria-pressed={active}
+                        onClick={() => void handleChangeCategory(selectedTxn, cat)}
+                        className={`simple-tap-target flex w-full cursor-pointer items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-[16px] font-bold ${
+                          active
+                            ? 'border-[var(--simple-brand)] bg-[var(--simple-brand)] text-white'
+                            : 'border-[var(--simple-border)] bg-[var(--simple-surface-alt)] text-[var(--simple-ink)]'
+                        }`}
+                      >
+                        <span>{t(lang, CATEGORY_LABEL_KEYS[cat])}</span>
+                        {active && <CheckCircle2 className="h-5 w-5" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         <BottomActionBar
           primary={
-            needsMoreData
+            resultBanner.status === 'COMPLETE'
               ? {
-                  icon: <RotateCcw className="h-6 w-6" strokeWidth={2} />,
-                  label: t(lang, 'record.addMoreMonths'),
-                  spokenLabel: t(lang, 'record.addMoreMonths'),
-                  onClick: () => setCheckedReport(null),
-                }
-              : {
                   icon: <ArrowRight className="h-6 w-6" strokeWidth={2} />,
                   label: t(lang, 'common.next'),
                   spokenLabel: t(lang, 'common.next'),
                   disabled: Boolean(imageTransactions) && !photoReviewed,
                   onClick: onNext,
                 }
+              : resultBanner.status === 'FIX_ROWS'
+                ? {
+                    icon: <AlertCircle className="h-6 w-6" strokeWidth={2} />,
+                    label: t(lang, 'record.statusFixRows'),
+                    spokenLabel: t(lang, 'record.statusFixRows'),
+                    onClick: () =>
+                      rejectedList.length > 0 ? setShowRejectedModal(true) : setCheckedReport(null),
+                  }
+                : {
+                    icon: <RotateCcw className="h-6 w-6" strokeWidth={2} />,
+                    label: t(lang, 'record.addMoreMonths'),
+                    spokenLabel: t(lang, 'record.addMoreMonths'),
+                    onClick: () => setCheckedReport(null),
+                  }
           }
           secondary={{
             label: t(lang, 'common.back'),
@@ -504,6 +1082,7 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
     );
   }
 
+  // State 1: Source Intake + Optional Session Account Details
   return (
     <section className="flex flex-1 flex-col gap-4">
       <ScreenHeroBand
@@ -538,50 +1117,8 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
         </div>
       )}
 
-      {/* Option 1: Use a sample shop (overlaps hero edge) */}
+      {/* Tile 1: Upload Statement + Format Example Table */}
       <div className={`simple-card space-y-3 ${errorMessage ? '' : 'relative z-10 -mt-6'}`}>
-        <h2 className="text-[19px] font-extrabold text-[var(--simple-ink)]">
-          {t(lang, 'record.useSample')}
-        </h2>
-        <div className="space-y-2.5">
-          {SIMPLE_SHOP_PRESETS.map((preset) => {
-            const ui = PRESET_UI[preset.id];
-            const Icon = ui.Icon;
-            const title = t(lang, ui.titleKey);
-            const subtitle = t(lang, ui.subKey);
-            return (
-              <PictureCard
-                key={preset.id}
-                picture={<Icon className="h-6 w-6 text-[var(--simple-brand-dark)]" strokeWidth={2} />}
-                title={title}
-                subtitle={subtitle}
-                spokenLabel={`${title}. ${subtitle}`}
-                selected={selectedShopId === preset.id}
-                onClick={() => handleSelectPreset(preset)}
-              />
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Upload text records or photo */}
-      <div className="simple-card space-y-3">
-        <h2 className="text-[19px] font-extrabold text-[var(--simple-ink)]">
-          {t(lang, 'record.uploadOwn')}
-        </h2>
-
-        <div className="space-y-2 rounded-2xl border border-dashed border-[var(--simple-border-strong)] bg-[var(--simple-surface-alt)] p-3.5">
-          <div className="flex items-center gap-2 text-[17px] font-bold text-[var(--simple-ink)]">
-            <FileSpreadsheet aria-hidden="true" className="h-6 w-6 shrink-0 text-[var(--simple-brand)]" strokeWidth={2} />
-            <span>{t(lang, 'record.formatTitle')}</span>
-          </div>
-          <div className="overflow-x-auto rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface)] p-2.5 font-mono text-[14px] text-[var(--simple-ink)]">
-            <div className="font-bold">date,direction,amount,memo</div>
-            <div className="text-[var(--simple-ink-muted)]">2026-04-01,CREDIT,450,Chai</div>
-            <div className="text-[var(--simple-ink-muted)]">2026-04-02,DEBIT,180,Milk</div>
-          </div>
-        </div>
-
         <input
           ref={fileInputRef}
           type="file"
@@ -607,46 +1144,203 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
           }}
         />
 
-        <div className="space-y-3 rounded-2xl border border-[var(--simple-border)] bg-[var(--simple-surface-alt)] p-3.5">
-          <p className="text-[14px] font-medium leading-snug text-[var(--simple-ink-muted)]">
-            {t(lang, 'record.photoPrivacy')}
-          </p>
-          <label className="flex cursor-pointer items-start gap-2.5 text-[17px] font-semibold text-[var(--simple-ink)]">
-            <input
-              type="checkbox"
-              checked={photoConsent}
-              onChange={(event) => setPhotoConsent(event.target.checked)}
-              className="mt-1 h-5 w-5 shrink-0 accent-[var(--simple-brand)]"
-            />
-            <span>{t(lang, 'record.photoConsent')}</span>
-          </label>
-          <PictureCard
-            compact
-            picture={<Camera className="h-6 w-6 text-[var(--simple-brand-dark)]" strokeWidth={2} />}
-            title={t(lang, 'record.photoUpload')}
-            subtitle={t(lang, 'record.photoUploadHint')}
-            spokenLabel={`${t(lang, 'record.photoUpload')}. ${t(lang, 'record.photoUploadHint')}`}
-            disabled={!photoConsent}
-            onClick={() => imageInputRef.current?.click()}
-          />
-        </div>
-
         <PictureCard
-          compact
           picture={<FileUp className="h-6 w-6 text-[var(--simple-brand-dark)]" strokeWidth={2} />}
-          title={t(lang, 'record.uploadOwn')}
+          title={t(lang, 'record.uploadStatement')}
           subtitle={t(lang, 'record.uploadSub')}
-          spokenLabel={`${t(lang, 'record.uploadOwn')}. ${t(lang, 'record.uploadSub')}`}
+          spokenLabel={`${t(lang, 'record.uploadStatement')}. ${t(lang, 'record.uploadSub')}`}
           selected={selectedShopId === 'uploaded'}
           onClick={() => fileInputRef.current?.click()}
         />
 
-        <BigButton
-          icon={<Download className="h-6 w-6" strokeWidth={2} />}
-          label={t(lang, 'record.downloadSample')}
-          spokenLabel={t(lang, 'record.downloadSample')}
-          variant="secondary"
-          onClick={handleDownloadSample}
+        {/* Compact accepted format example table */}
+        <div className="space-y-2 rounded-2xl border border-dashed border-[var(--simple-border-strong)] bg-[var(--simple-surface-alt)] p-3">
+          <div className="flex items-center gap-2 text-[15px] font-bold text-[var(--simple-ink)]">
+            <FileSpreadsheet aria-hidden="true" className="h-5 w-5 shrink-0 text-[var(--simple-brand)]" />
+            <span>{t(lang, 'record.formatTitle')}</span>
+          </div>
+          <div className="overflow-x-auto rounded-xl border border-[var(--simple-border)] bg-[var(--simple-surface)]">
+            <table className="w-full text-left text-[13px] text-[var(--simple-ink)]">
+              <thead className="border-b border-[var(--simple-border)] bg-[var(--simple-surface-alt)] font-bold">
+                <tr>
+                  <th className="px-2.5 py-1.5">{t(lang, 'record.exampleColDate')}</th>
+                  <th className="px-2.5 py-1.5">{t(lang, 'record.exampleColInOut')}</th>
+                  <th className="px-2.5 py-1.5">{t(lang, 'record.exampleColAmount')}</th>
+                  <th className="px-2.5 py-1.5">{t(lang, 'record.exampleColNote')}</th>
+                </tr>
+              </thead>
+              <tbody className="font-mono">
+                <tr className="border-b border-[var(--simple-border)]">
+                  <td className="px-2.5 py-1.5">2026-04-01</td>
+                  <td className="px-2.5 py-1.5 text-[var(--simple-success)]">{t(lang, 'record.exampleIn')}</td>
+                  <td className="px-2.5 py-1.5">450</td>
+                  <td className="px-2.5 py-1.5">Chai</td>
+                </tr>
+                <tr>
+                  <td className="px-2.5 py-1.5">2026-04-02</td>
+                  <td className="px-2.5 py-1.5">{t(lang, 'record.exampleOut')}</td>
+                  <td className="px-2.5 py-1.5">180</td>
+                  <td className="px-2.5 py-1.5">Milk</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <button
+            type="button"
+            onClick={handleDownloadSample}
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-[15px] font-bold text-[var(--simple-brand)] underline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--simple-ink)]"
+          >
+            <Download aria-hidden="true" className="h-4 w-4" />
+            <span>{t(lang, 'record.downloadSample')}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Tile 2: Use a sample shop */}
+      <div className="simple-card space-y-3">
+        <h2 className="text-[19px] font-extrabold text-[var(--simple-ink)]">
+          {t(lang, 'record.useSample')}
+        </h2>
+        <div className="space-y-2.5">
+          {SIMPLE_SHOP_PRESETS.map((preset) => {
+            const ui = PRESET_UI[preset.id];
+            const Icon = ui.Icon;
+            const title = t(lang, ui.titleKey);
+            const subtitle = t(lang, ui.subKey);
+            return (
+              <PictureCard
+                key={preset.id}
+                compact
+                picture={<Icon className="h-6 w-6 text-[var(--simple-brand-dark)]" strokeWidth={2} />}
+                title={title}
+                subtitle={subtitle}
+                spokenLabel={`${title}. ${subtitle}`}
+                selected={selectedShopId === preset.id}
+                onClick={() => handleSelectPreset(preset)}
+              />
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Optional Account Details (session only, masked last 4 digits) */}
+      <div className="simple-card space-y-3">
+        <div>
+          <h2 className="text-[18px] font-extrabold text-[var(--simple-ink)]">
+            {t(lang, 'record.accountDetailsTitle')}
+          </h2>
+          <p className="text-[14px] font-semibold text-[var(--simple-ink-muted)]">
+            {t(lang, 'record.accountSessionHint')}
+          </p>
+        </div>
+
+        <div className="space-y-1.5">
+          <p className="simple-label text-[var(--simple-ink)]">
+            {t(lang, 'record.accountTypeLabel')}
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {(['current', 'savings'] as const).map((type) => {
+              const active = localAccount.accountType === type;
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() =>
+                    onAccountDetailsChange?.({ ...localAccount, accountType: type })
+                  }
+                  className={`simple-tap-target cursor-pointer rounded-[var(--simple-radius-btn)] border px-3 py-2.5 text-[16px] font-bold ${
+                    active
+                      ? 'border-[var(--simple-brand)] bg-[var(--simple-brand)] text-white'
+                      : 'border-[var(--simple-border)] bg-[var(--simple-surface-alt)] text-[var(--simple-ink)]'
+                  }`}
+                >
+                  {t(lang, type === 'current' ? 'record.accountCurrent' : 'record.accountSavings')}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <label className="block space-y-1">
+          <span className="simple-label text-[var(--simple-ink)]">{t(lang, 'record.bankLabel')}</span>
+          <input
+            type="text"
+            value={localAccount.bankLabel}
+            onChange={(e) =>
+              onAccountDetailsChange?.({ ...localAccount, bankLabel: e.target.value })
+            }
+            placeholder={t(lang, 'record.bankPlaceholder')}
+            className="simple-tap-target w-full rounded-[var(--simple-radius-btn)] border border-[var(--simple-border-strong)] bg-[var(--simple-surface-alt)] px-4 py-2.5 text-[16px] font-semibold text-[var(--simple-ink)]"
+          />
+        </label>
+
+        <label className="block space-y-1">
+          <span className="simple-label text-[var(--simple-ink)]">
+            {t(lang, 'record.accountHolderLabel')}
+          </span>
+          <input
+            type="text"
+            value={localAccount.accountHolderName}
+            onChange={(e) =>
+              onAccountDetailsChange?.({ ...localAccount, accountHolderName: e.target.value })
+            }
+            placeholder={t(lang, 'record.accountHolderPlaceholder')}
+            className="simple-tap-target w-full rounded-[var(--simple-radius-btn)] border border-[var(--simple-border-strong)] bg-[var(--simple-surface-alt)] px-4 py-2.5 text-[16px] font-semibold text-[var(--simple-ink)]"
+          />
+        </label>
+
+        <label className="block space-y-1">
+          <span className="simple-label text-[var(--simple-ink)]">
+            {t(lang, 'record.last4Label')}
+          </span>
+          <div className="flex items-center gap-2.5">
+            <span className="font-mono text-[18px] font-bold text-[var(--simple-ink-muted)]">
+              ****
+            </span>
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              value={localAccount.last4Digits}
+              onChange={(e) =>
+                onAccountDetailsChange?.({
+                  ...localAccount,
+                  last4Digits: sanitizeLast4Digits(e.target.value),
+                })
+              }
+              placeholder={t(lang, 'record.last4Placeholder')}
+              className="simple-tap-target w-32 rounded-[var(--simple-radius-btn)] border border-[var(--simple-border-strong)] bg-[var(--simple-surface-alt)] px-4 py-2.5 font-mono text-[18px] font-bold tracking-widest text-[var(--simple-ink)]"
+            />
+          </div>
+          <p className="text-[13px] font-semibold text-[var(--simple-ink-muted)]">
+            {t(lang, 'record.last4NeverFull')}
+          </p>
+        </label>
+      </div>
+
+      {/* Optional Statement Photo */}
+      <div className="simple-card space-y-3">
+        <p className="text-[14px] font-medium leading-snug text-[var(--simple-ink-muted)]">
+          {t(lang, 'record.photoPrivacy')}
+        </p>
+        <label className="simple-tap-target flex cursor-pointer items-center gap-2.5 text-[16px] font-semibold text-[var(--simple-ink)]">
+          <input
+            type="checkbox"
+            checked={photoConsent}
+            onChange={(event) => setPhotoConsent(event.target.checked)}
+            className="h-5 w-5 shrink-0 accent-[var(--simple-brand)]"
+          />
+          <span>{t(lang, 'record.photoConsent')}</span>
+        </label>
+        <PictureCard
+          compact
+          picture={<Camera className="h-6 w-6 text-[var(--simple-brand-dark)]" strokeWidth={2} />}
+          title={t(lang, 'record.photoUpload')}
+          subtitle={t(lang, 'record.photoUploadHint')}
+          spokenLabel={`${t(lang, 'record.photoUpload')}. ${t(lang, 'record.photoUploadHint')}`}
+          disabled={!photoConsent}
+          onClick={() => imageInputRef.current?.click()}
         />
       </div>
 

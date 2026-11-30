@@ -40,6 +40,7 @@ import {
   parsePdfStatementBodySchema,
   parseStatementImageBodySchema,
   parseStatementBodySchema,
+  recalculateStatementBodySchema,
   repaymentSkimBodySchema,
   speakBodySchema,
   underwriteBodySchema,
@@ -350,7 +351,7 @@ export async function createServerApp() {
         transactionCount: transactions.length,
         txnCounts,
         parseReport,
-        transactions: transactions.slice(0, 500), // cap payload size
+        transactions: transactions.slice(0, 5000), // cap payload size
         analytics,
         creditScoreEstimate,
         underwriting,
@@ -442,7 +443,7 @@ export async function createServerApp() {
         transactionCount: transactions.length,
         txnCounts,
         parseReport,
-        transactions: transactions.slice(0, 500),
+        transactions: transactions.slice(0, 5000),
         analytics,
         creditScoreEstimate,
         underwriting,
@@ -560,7 +561,7 @@ export async function createServerApp() {
         transactionCount: transactions.length,
         txnCounts,
         parseReport,
-        transactions: transactions.slice(0, 500),
+        transactions: transactions.slice(0, 5000),
         analytics,
         creditScoreEstimate: scoreResult.creditScore,
         underwriting,
@@ -571,6 +572,55 @@ export async function createServerApp() {
         scoringEngine: scoreResult.engine,
       });
     } catch (err) {
+      next(err);
+    }
+  });
+
+  // 2B-2. RECALCULATE STATEMENT ANALYTICS AFTER USER CATEGORY EDIT
+  app.post('/api/recalculate-statement', async (req, res, next) => {
+    try {
+      const body = validateBody(recalculateStatementBodySchema, req, res);
+      if (!body) return;
+
+      const transactions = body.transactions as ParsedTxn[];
+      const rawStats = body.rawStats ?? {
+        totalRows: transactions.length,
+        duplicatesRemoved: 0,
+        rejectedRows: [],
+      };
+      const parseReport = buildParseReport(rawStats, transactions);
+      const analytics = computeAnalytics(transactions);
+      const businessTxns = transactions.filter((t) => t.category !== 'PERSONAL_TRANSFER');
+      const txnCounts = {
+        creditCount: businessTxns.filter((t) => t.direction === 'CREDIT').length,
+        debitCount: businessTxns.filter((t) => t.direction === 'DEBIT').length,
+        totalCount: businessTxns.length,
+      };
+      const eligibility = computeEligibility(analytics, txnCounts);
+      const scoreResult = computeCreditScoreWithEngine(analytics);
+      const underwriting = computeUnderwriting({
+        monthlyInflow: analytics.avgMonthlyIncome,
+        monthlyOutflow: analytics.avgMonthlyExpenses,
+        volatilityScore: analytics.volatilityScore,
+        lowBalanceDays: analytics.lowBalanceDays,
+        eligible: eligibility.decision === 'ELIGIBLE',
+      });
+
+      return res.json({
+        success: true,
+        transactionCount: transactions.length,
+        txnCounts,
+        parseReport,
+        transactions: transactions.slice(0, 5000),
+        analytics,
+        creditScoreEstimate: scoreResult.creditScore,
+        underwriting,
+        decision: eligibility.decision,
+        reasons: eligibility.reasons,
+        checks: eligibility.checks,
+        scoringEngine: scoreResult.engine,
+      });
+    } catch (err: unknown) {
       next(err);
     }
   });

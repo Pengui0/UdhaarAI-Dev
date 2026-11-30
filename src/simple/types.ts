@@ -35,3 +35,10 @@ export interface SimpleAboutShop {
   yearsInBusiness: BusinessYearsBand;
   udyamNumber: string;
 }
+
+export interface SimpleAccountDetails {
+  accountType: 'current' | 'savings';
+  bankLabel: string;
+  accountHolderName: string;
+  last4Digits: string;
+}
