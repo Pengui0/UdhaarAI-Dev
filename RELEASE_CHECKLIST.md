@@ -100,7 +100,7 @@ Simulating `Client -> CloudFront (13.32.0.1) -> nginx (127.0.0.1) -> Express`:
 ## 6. UI Claims Audit (`git grep` on `src/`) — **PASS**
 
 Command: `git grep -ni -E "RBI|compliant|encrypted|certified|NBFC|verified|bank-grade|Northern Arc" -- src/`
-- Result after fixes: Only `Binary file src/assets/udhaarai-logo-icon.png matches` (`0` source-code hits).
+- Result after fixes: Only `Binary file src/assets/logo.png matches` (`0` source-code hits).
 
 ---
 

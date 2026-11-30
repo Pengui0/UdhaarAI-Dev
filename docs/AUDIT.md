@@ -23,7 +23,7 @@
 - `server.ts:75, 78, 841` reads `Number(process.env.PORT) || 3000` and binds to `'0.0.0.0'`.
 - `server.ts:82-90` listens for `EADDRINUSE` and recursively retries on `port + 1`.
 - `server.ts:93` registers `app.use(express.json({ limit: '15mb' }))`.
-- `public/udhaarai-logo-icon.png` is referenced at `/udhaarai-logo-icon.png` (`index.html:6`), and `src/assets/udhaarai-logo-icon.png` is bundled by Vite via import in `src/components/Navbar.tsx:15`.
+- `public/logo.png` is referenced at `/logo.png` (`index.html:6`), and `src/assets/logo.png` is bundled by Vite via import in `src/components/Navbar.tsx:15`.
 
 ---
 

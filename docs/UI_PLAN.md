@@ -147,7 +147,7 @@ Measured via `npx vite build` (`vite v6.4.3`, 2,724 modules transformed):
 | `index.html` | `1.43 kB` | `0.61 kB` | Entry HTML |
 | `assets/index-qWHcXBBs.css` | `61.15 kB` | `10.87 kB` | Tailwind CSS v4 + custom rules |
 | `assets/index-1ETXZOG5.js` | `1,304.76 kB` | `343.70 kB` | **Single monolithic JS bundle** |
-| `assets/udhaarai-logo-icon-BcVee_Ge.png` | `808.95 kB` | — | Imported in `Navbar.tsx` (also duplicated in `public/udhaarai-logo-icon.png`) |
+| `assets/logo-BcVee_Ge.png` | `808.95 kB` | — | Imported in `Navbar.tsx` (also duplicated in `public/logo.png`) |
 
 Vite emits the chunk size warning:
 `(!) Some chunks are larger than 500 kB after minification.`
@@ -157,7 +157,7 @@ Vite emits the chunk size warning:
 2. **`recharts` + `d3-*` eagerly bundled**: Imported top-level in `CashflowReportScreen.tsx`.
 3. **217 KB raw CSV inlined in JS**: `UploadScreen.tsx` imports `sample-transaction-export.csv?raw` (`216,954` bytes) directly into the main bundle.
 4. **Heavy `mockData.ts` (`41,476` bytes)**: Includes large `BACKEND_ARCHITECTURE_SPEC` strings and full 5-language transcripts for 4 personas, imported by `App.tsx`, `Navbar.tsx`, `UploadScreen.tsx`, `CashflowReportScreen.tsx`, `LoanOfferScreen.tsx`, `ArchitectureModal.tsx`, and `api.ts`.
-5. **Uncompressed 809 KB logo PNG**: `src/assets/udhaarai-logo-icon.png` (`808,948` bytes) is bundled alongside a duplicate in `public/`.
+5. **Uncompressed 809 KB logo PNG**: `src/assets/logo.png` (`808,948` bytes) is bundled alongside a duplicate in `public/`.
 
 ---
 
@@ -230,7 +230,7 @@ src/
   - `App.tsx` uses `React.lazy(() => import('./advanced/AdvancedShell'))` wrapped in `<Suspense fallback={<SkeletonScreen />}>`.
   - Consequently, `recharts`, `ArchitectureModal`, `EditProfileModal`, `UploadScreen` (including the 217 KB `sample-transaction-export.csv?raw`), and `BACKEND_ARCHITECTURE_SPEC` are **split out of the initial Simple mode bundle**.
   - Move `SUPPORTED_LANGUAGES` to a tiny `src/data/languages.ts` so Simple mode does not pull in the 41 KB `mockData.ts`.
-  - Replace the 809 KB `udhaarai-logo-icon.png` import in Simple mode with a lightweight inline SVG or small icon (`lucide-react`), keeping the PNG only in Advanced `Navbar` (or optimizing it later if approved).
+  - Replace the 809 KB `logo.png` import in Simple mode with a lightweight inline SVG or small icon (`lucide-react`), keeping the PNG only in Advanced `Navbar` (or optimizing it later if approved).
 - **Switching modes:**
   - Simple mode footer has a small **Advanced view** link (`onSwitchToAdvanced`) that stops active speech (`simpleSpeech.stop()`) and switches `uiMode` to `'advanced'`.
   - Advanced `Navbar` gets a small **Simple view** pill/button to return to Simple mode.

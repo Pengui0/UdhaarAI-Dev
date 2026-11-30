@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { LanguageCode, AppScreen } from '../types';
 import { SUPPORTED_LANGUAGES } from '../data/mockData';
-import udhaaraiLogoIcon from '../assets/udhaarai-logo-icon.png';
+import logo from '../assets/logo.png';
 
 interface NavbarProps {
   currentScreen: AppScreen;
@@ -76,7 +76,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="flex shrink-0 items-center gap-2 rounded-full focus:outline-none"
           >
             <img
-              src={udhaaraiLogoIcon}
+              src={logo}
               alt="UdhaarAI"
               className="h-8 w-8 shrink-0 object-contain"
             />
