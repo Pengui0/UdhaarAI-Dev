@@ -179,6 +179,22 @@ export async function createServerApp() {
   const llmProvider: LlmProvider = createLlmProvider();
   const pollyService = new PollyTtsService();
 
+  function logConsentMetadata(
+    reqId: unknown,
+    consent?: { version: string; timestamp: string }
+  ): void {
+    if (!consent) return;
+    appLogger.info(
+      {
+        reqId,
+        event: 'simple_consent',
+        consentVersion: consent.version,
+        consentTimestamp: consent.timestamp,
+      },
+      'Simple consent metadata recorded'
+    );
+  }
+
   async function persistParsedStatement(
     merchantId: string | null,
     analytics: ParsedAnalytics,
@@ -273,6 +289,7 @@ export async function createServerApp() {
     try {
       const body = validateBody(parseStatementBodySchema, req, res);
       if (!body) return;
+      logConsentMetadata(res.locals.reqId, body.consent);
 
       const { rawText, fileName, mimeType } = body;
       if (fileName && !/\.(csv|txt)$/i.test(fileName)) {
@@ -350,6 +367,7 @@ export async function createServerApp() {
     try {
       const body = validateBody(parsePdfStatementBodySchema, req, res);
       if (!body) return;
+      logConsentMetadata(res.locals.reqId, body.consent);
 
       const { fileBase64, fileName, mimeType } = body;
       if (fileName && !/\.pdf$/i.test(fileName)) {
@@ -445,6 +463,7 @@ export async function createServerApp() {
     try {
       const body = validateBody(parseStatementImageBodySchema, req, res);
       if (!body) return;
+      logConsentMetadata(res.locals.reqId, body.consent);
       if (
         !llmProvider.extractStatementImage ||
         llmProvider.name !== 'gemini' ||
@@ -598,6 +617,49 @@ export async function createServerApp() {
       }
 
       res.json({ success: true, report: reportRow || null, loan: loanRow || null, skimEvents: skimRows });
+    } catch (err: unknown) {
+      next(err);
+    }
+  });
+
+  // 2D. DELETE MERCHANT SESSION OR ACCOUNT RECORDS
+  app.delete('/api/my-data', async (req, res, next) => {
+    try {
+      const authedId = await getMerchantIdFromRequest(req.headers.authorization);
+      if (dataRepo.mode === 'supabase' && !authedId) {
+        return sendApiError(res, 401, 'UNAUTHORIZED', 'Sign in is required to delete account records.');
+      }
+
+      const existingSid = readCookie(req, ANON_COOKIE_NAME);
+      const validAnonSid =
+        existingSid && /^[a-zA-Z0-9_-]{16,64}$/.test(existingSid) ? existingSid : null;
+      const targetMerchantId =
+        authedId || (dataRepo.mode === 'dynamodb' && validAnonSid ? `anon_${validAnonSid}` : 'demo-merchant');
+
+      const deletedCount = await dataRepo.deleteMerchantData(targetMerchantId);
+
+      const isHttps = req.secure || req.get('x-forwarded-proto') === 'https';
+      res.setHeader(
+        'Set-Cookie',
+        `${ANON_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${isHttps ? '; Secure' : ''}`
+      );
+
+      appLogger.info(
+        {
+          reqId: res.locals.reqId,
+          event: 'my_data_deleted',
+          mode: dataRepo.mode,
+          deletedCount,
+        },
+        'Merchant session data deleted'
+      );
+
+      return res.json({
+        success: true,
+        deleted: true,
+        deletedCount,
+        mode: dataRepo.mode,
+      });
     } catch (err: unknown) {
       next(err);
     }

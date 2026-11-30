@@ -332,6 +332,20 @@ export function useAppFlowState() {
     setCurrentScreen('loan-offer');
   };
 
+  const clearAllData = () => {
+    setReportData(null);
+    setActiveLoan(null);
+    setHasAnalysis(false);
+    setAnalysisInput(null);
+    setReportError(null);
+    setIsLoadingReport(false);
+    setCurrentScreen('upload');
+    try {
+      localStorage.removeItem(LOCAL_DEMO_STATE_KEY);
+      if (merchant) localStorage.removeItem(`udhaarai-state:${merchant.id}`);
+    } catch { /* Storage may be blocked. */ }
+  };
+
   return {
     isAuthenticated,
     authLoading,
@@ -357,6 +371,7 @@ export function useAppFlowState() {
     applyParsedReport,
     handleLoanApproved,
     handleExpiredDemoLoan,
+    clearAllData,
   };
 }
 

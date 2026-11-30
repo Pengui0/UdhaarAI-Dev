@@ -15,6 +15,11 @@ import { RepaymentScreenSimple } from './screens/RepaymentScreenSimple';
 import { PlaceholderScreen } from './screens/PlaceholderScreen';
 import { SIMPLE_STEPS, SimpleAboutShop, SimpleStepId } from './types';
 import {
+  consumePendingConsent,
+  createConsentRecord,
+  type SimpleConsentRecord,
+} from './consentController';
+import {
   getNextStep,
   getPrevStep,
   getStepNumber,
@@ -64,6 +69,7 @@ interface SavedSimpleFlow {
   aboutShop?: SimpleAboutShop;
   selectedShopId?: string | null;
   hasConsented?: boolean;
+  pendingConsent?: SimpleConsentRecord | null;
 }
 
 function readSavedSimpleFlow(): SavedSimpleFlow {
@@ -71,6 +77,12 @@ function readSavedSimpleFlow(): SavedSimpleFlow {
   try {
     const value = JSON.parse(localStorage.getItem(SIMPLE_FLOW_STORAGE_KEY) || '{}') as SavedSimpleFlow;
     if (!value || typeof value !== 'object') return {};
+    const validConsent =
+      value.pendingConsent &&
+      typeof value.pendingConsent.version === 'string' &&
+      typeof value.pendingConsent.timestamp === 'string'
+        ? value.pendingConsent
+        : null;
     return {
       step: SIMPLE_STEPS.includes(value.step as SimpleStepId) ? value.step : undefined,
       aboutShop: value.aboutShop && typeof value.aboutShop.ownerName === 'string'
@@ -78,6 +90,7 @@ function readSavedSimpleFlow(): SavedSimpleFlow {
         : undefined,
       selectedShopId: typeof value.selectedShopId === 'string' ? value.selectedShopId : null,
       hasConsented: value.hasConsented === true,
+      pendingConsent: validConsent,
     };
   } catch {
     try { localStorage.removeItem(SIMPLE_FLOW_STORAGE_KEY); } catch { /* Storage may be blocked. */ }
@@ -96,6 +109,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
 }) => {
   const [savedSimpleFlow] = useState(readSavedSimpleFlow);
   const hasConsentedRef = useRef(Boolean(savedSimpleFlow.hasConsented));
+  const pendingConsentRef = useRef<SimpleConsentRecord | null>(savedSimpleFlow.pendingConsent ?? null);
   const [step, setStep] = useState<SimpleStepId>(() => {
     if (typeof window === 'undefined') return 'language';
     const initial = savedSimpleFlow.step ?? parseStepFromHash(window.location.hash) ?? 'language';
@@ -144,6 +158,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
         aboutShop,
         selectedShopId,
         hasConsented: hasConsentedRef.current,
+        pendingConsent: pendingConsentRef.current,
       } satisfies SavedSimpleFlow));
     } catch { /* Ignore blocked or full storage. */ }
   }, [aboutShop, selectedShopId, step]);
@@ -206,6 +221,10 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
         });
       }
 
+      if (targetStep === 'consent') {
+        return `${t(activeLang, 'consent.heroTitle')}. ${t(activeLang, 'consent.heroSubtitle')} ${t(activeLang, 'consent.readScopeNote')}`;
+      }
+
       const title = t(activeLang, STEP_TITLE_KEYS[targetStep]);
       const help = t(activeLang, STEP_HELP_KEYS[targetStep]);
       return `${title}. ${help}`;
@@ -260,13 +279,39 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
 
   const handleConsentAgree = useCallback(() => {
     hasConsentedRef.current = true;
+    const record = createConsentRecord();
+    pendingConsentRef.current = record;
     navigateToStep('about', true);
   }, [navigateToStep]);
 
   const handleConsentNoThanks = useCallback(() => {
     hasConsentedRef.current = false;
+    pendingConsentRef.current = null;
     navigateToStep('language', false);
   }, [navigateToStep]);
+
+  const handleConsumeConsent = useCallback(() => {
+    const { consentPayload, remainingConsent } = consumePendingConsent(pendingConsentRef.current);
+    pendingConsentRef.current = remainingConsent;
+    return consentPayload;
+  }, []);
+
+  const handleDataDeleted = useCallback(() => {
+    hasConsentedRef.current = false;
+    pendingConsentRef.current = null;
+    setSelectedShopId(null);
+    setAboutShop({
+      ownerName: '',
+      shopType: 'tea-stall',
+      shopName: '',
+      yearsInBusiness: '1_to_3',
+      udyamNumber: '',
+    });
+    flow.clearAllData();
+    try {
+      localStorage.removeItem(SIMPLE_FLOW_STORAGE_KEY);
+    } catch { /* Storage may be blocked. */ }
+  }, [flow]);
 
   const handleNext = useCallback(() => {
     const next = getNextStep(step);
@@ -496,8 +541,10 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
       {step === 'consent' && (
         <ConsentScreen
           lang={lang}
+          initialConsented={hasConsentedRef.current}
           onAgree={handleConsentAgree}
           onNoThanks={handleConsentNoThanks}
+          onDataDeleted={handleDataDeleted}
         />
       )}
 
@@ -516,6 +563,7 @@ export const SimpleApp: React.FC<SimpleAppProps> = ({
           lang={lang}
           about={aboutShop}
           selectedShopId={selectedShopId}
+          onConsumeConsent={handleConsumeConsent}
           onShopParsed={handleShopParsed}
           onNext={handleNext}
           onBack={handleBack}

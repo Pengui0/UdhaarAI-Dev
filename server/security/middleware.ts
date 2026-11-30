@@ -108,7 +108,7 @@ export function createCorsMiddleware(rawAllowedOrigins = process.env.ALLOWED_ORI
       if (isSameHost || allowedList.includes(origin)) {
         return callback(null, {
           origin: true,
-          methods: ['GET', 'POST', 'OPTIONS'],
+          methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
           allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
         });
       }

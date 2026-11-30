@@ -197,14 +197,15 @@ export const apiService = {
   async parseStatement(
     rawText: string,
     fileName?: string,
-    mimeType?: string
+    mimeType?: string,
+    consent?: { version: string; timestamp: string }
   ): Promise<ParsedStatementResult> {
     const res = await fetchWithTimeout(
       '/api/parse-statement',
       {
         method: 'POST',
         headers: await authHeaders(),
-        body: JSON.stringify({ rawText, fileName, mimeType }),
+        body: JSON.stringify({ rawText, fileName, mimeType, ...(consent ? { consent } : {}) }),
       },
       30_000
     );
@@ -223,14 +224,15 @@ export const apiService = {
   async parsePdfStatement(
     fileBase64: string,
     fileName?: string,
-    mimeType?: string
+    mimeType?: string,
+    consent?: { version: string; timestamp: string }
   ): Promise<ParsedStatementResult> {
     const res = await fetchWithTimeout(
       '/api/parse-pdf-statement',
       {
         method: 'POST',
         headers: await authHeaders(),
-        body: JSON.stringify({ fileBase64, fileName, mimeType }),
+        body: JSON.stringify({ fileBase64, fileName, mimeType, ...(consent ? { consent } : {}) }),
       },
       30_000
     );
@@ -248,14 +250,15 @@ export const apiService = {
   async parseStatementImage(
     imageBase64: string,
     mimeType: 'image/jpeg' | 'image/png' | 'image/webp',
-    fileName?: string
+    fileName?: string,
+    consent?: { version: string; timestamp: string }
   ): Promise<ParsedStatementResult> {
     const res = await fetchWithTimeout(
       '/api/parse-image-statement',
       {
         method: 'POST',
         headers: await authHeaders(),
-        body: JSON.stringify({ imageBase64, mimeType, fileName }),
+        body: JSON.stringify({ imageBase64, mimeType, fileName, ...(consent ? { consent } : {}) }),
       },
       90_000
     );
@@ -531,7 +534,7 @@ export const apiService = {
   },
 
   /**
-   * Fetches a random simulated transaction from the server
+   * Fetches the latest saved cashflow report and active loan for the current merchant
    */
   async fetchMyLatestReport(): Promise<{ report: any | null; loan: any | null; skimEvents: any[] }> {
     const response = await fetchWithTimeout('/api/my-latest-report', {
@@ -540,6 +543,28 @@ export const apiService = {
     const data = await response.json();
     if (!data.success) throw new Error(extractApiError(data, 'Failed to fetch saved report.'));
     return { report: data.report, loan: data.loan, skimEvents: data.skimEvents || [] };
+  },
+
+  /**
+   * Deletes server-stored session or account records for the active merchant
+   */
+  async deleteMyData(): Promise<{ deleted: boolean; deletedCount: number; mode: string }> {
+    const response = await fetchWithTimeout('/api/my-data', {
+      method: 'DELETE',
+      headers: await authHeaders(),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.deleted) {
+      throw new ApiServiceError(
+        extractApiError(data, 'Could not delete your record.'),
+        data?.error?.code
+      );
+    }
+    return {
+      deleted: true,
+      deletedCount: Number(data.deletedCount) || 0,
+      mode: String(data.mode || 'memory'),
+    };
   },
 
   async fetchEvalResults(): Promise<EvalResultsSummary | null> {

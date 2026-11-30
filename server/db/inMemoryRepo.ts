@@ -159,6 +159,30 @@ export class InMemoryRepository implements DataStoreRepository {
     return list.slice(0, limit);
   }
 
+  async deleteMerchantData(merchantId: string): Promise<number> {
+    let deleted = 0;
+    if (this.merchants.delete(merchantId)) {
+      deleted += 1;
+    }
+
+    const reports = this.reportsByMerchant.get(merchantId) || [];
+    for (const report of reports) {
+      this.txnsByReport.delete(report.id);
+      deleted += 1;
+    }
+    this.reportsByMerchant.delete(merchantId);
+
+    const loans = this.loansByMerchant.get(merchantId) || [];
+    for (const loan of loans) {
+      this.loansById.delete(loan.id);
+      this.skimsByLoan.delete(loan.id);
+      deleted += 1;
+    }
+    this.loansByMerchant.delete(merchantId);
+
+    return deleted;
+  }
+
   getActiveLoansCount(): number {
     let count = 0;
     for (const loan of this.loansById.values()) {

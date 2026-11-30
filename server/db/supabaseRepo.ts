@@ -274,6 +274,37 @@ export class SupabaseRepository implements DataStoreRepository {
     return (data as SkimEventRecord[]) || [];
   }
 
+  async deleteMerchantData(merchantId: string): Promise<number> {
+    let deleted = 0;
+    const { data: loanRows } = await this.client
+      .from('loans')
+      .select('id')
+      .eq('merchant_id', merchantId);
+
+    const loanIds = (loanRows || []).map((row: { id: string }) => row.id).filter(Boolean);
+    if (loanIds.length > 0) {
+      const { error: skimErr } = await this.client.from('skim_events').delete().in('loan_id', loanIds);
+      if (skimErr) appLogger.error({ err: skimErr.message }, 'SKIM_EVENTS DELETE ERROR');
+    }
+
+    const { error: txnErr } = await this.client.from('transactions').delete().eq('merchant_id', merchantId);
+    if (txnErr) appLogger.error({ err: txnErr.message }, 'TRANSACTIONS DELETE ERROR');
+
+    const { error: rptErr } = await this.client.from('cashflow_reports').delete().eq('merchant_id', merchantId);
+    if (rptErr) appLogger.error({ err: rptErr.message }, 'CASHFLOW_REPORTS DELETE ERROR');
+    else deleted += 1;
+
+    const { error: loanErr } = await this.client.from('loans').delete().eq('merchant_id', merchantId);
+    if (loanErr) appLogger.error({ err: loanErr.message }, 'LOANS DELETE ERROR');
+    else deleted += loanIds.length;
+
+    const { error: merchErr } = await this.client.from('merchants').delete().eq('id', merchantId);
+    if (merchErr) appLogger.error({ err: merchErr.message }, 'MERCHANTS DELETE ERROR');
+    else deleted += 1;
+
+    return deleted;
+  }
+
   getActiveLoansCount(): number {
     return 0;
   }

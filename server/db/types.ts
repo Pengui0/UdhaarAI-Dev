@@ -127,5 +127,7 @@ export interface DataStoreRepository {
 
   listSkimEvents(merchantId: string, loanId: string, limit?: number): Promise<SkimEventRecord[]>;
 
+  deleteMerchantData(merchantId: string): Promise<number>;
+
   getActiveLoansCount(): number;
 }

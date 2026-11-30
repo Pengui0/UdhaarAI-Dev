@@ -2,22 +2,30 @@ import { z } from 'zod';
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
 
+export const consentMetadataSchema = z.object({
+  version: z.string().trim().min(1).max(40),
+  timestamp: z.string().trim().min(1).max(64),
+});
+
 export const parseStatementBodySchema = z.object({
   rawText: z.string().trim().min(1, 'rawText is required (CSV or TXT statement).'),
   fileName: z.string().trim().max(255).optional(),
   mimeType: z.string().trim().max(120).optional(),
+  consent: consentMetadataSchema.optional(),
 });
 
 export const parsePdfStatementBodySchema = z.object({
   fileBase64: z.string().trim().min(1, 'A PDF file is required.'),
   fileName: z.string().trim().max(255).optional(),
   mimeType: z.string().trim().max(120).optional(),
+  consent: consentMetadataSchema.optional(),
 });
 
 export const parseStatementImageBodySchema = z.object({
   imageBase64: z.string().min(1).max(12_000_000),
   mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
   fileName: z.string().trim().max(255).optional(),
+  consent: consentMetadataSchema.optional(),
 });
 
 const nonNegativeFinite = (max: number) =>
@@ -59,7 +67,7 @@ export const explainBodySchema = z.object({
 export const loanDisburseBodySchema = z.object({
   merchantName: z.string().trim().min(1).max(80).default('Merchant'),
   shopName: z.string().trim().min(1).max(120).default('Retail Shop'),
-  lenderName: z.string().trim().min(1).max(120).default('Partner lender (simulated)'),
+  lenderName: z.string().trim().min(1).max(120).default('Partner lender'),
   disbursedAmount: z.coerce.number().finite().gt(0).max(100_000_000).default(150000),
   tenureMonths: z.coerce.number().int().min(1).max(120).default(9),
   interestRateMonthly: z.coerce.number().finite().min(0).max(25).default(1.15),

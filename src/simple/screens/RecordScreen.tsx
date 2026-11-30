@@ -38,6 +38,7 @@ export interface RecordScreenProps {
   lang: LanguageCode;
   about?: SimpleAboutShop;
   selectedShopId: string | null;
+  onConsumeConsent?: () => { version: string; timestamp: string } | undefined;
   onShopParsed: (report: CashflowReportData, shopId: string) => void;
   onNext: () => void;
   onBack: () => void;
@@ -145,6 +146,7 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
   lang,
   about,
   selectedShopId,
+  onConsumeConsent,
   onShopParsed,
   onNext,
   onBack,
@@ -207,7 +209,8 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
           const parsed = await apiService.parseStatement(
             preset.rawCsv,
             preset.fileName,
-            'text/csv'
+            'text/csv',
+            onConsumeConsent?.()
           );
           return buildReportFromParsedStatement(
             parsed,
@@ -219,7 +222,7 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
       lastRetryRef.current = action;
       action();
     },
-    [about?.ownerName, about?.shopName, lang, runParse]
+    [about?.ownerName, about?.shopName, lang, onConsumeConsent, runParse]
   );
 
   const handleUploadFile = async (file: File, forceImage = false) => {
@@ -238,7 +241,8 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
         const parsed = await apiService.parseStatementImage(
           image.imageBase64,
           image.mimeType,
-          file.name
+          file.name,
+          onConsumeConsent?.()
         );
         setImageTransactions(parsed.transactions || []);
         setPhotoReviewed(false);
@@ -276,7 +280,8 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
         const parsed = await apiService.parsePdfStatement(
           dataUrl.slice(dataUrl.indexOf(',') + 1),
           file.name,
-          file.type || 'application/pdf'
+          file.type || 'application/pdf',
+          onConsumeConsent?.()
         );
         return buildReportFromParsedStatement(
           parsed,
@@ -322,7 +327,8 @@ export const RecordScreen: React.FC<RecordScreenProps> = ({
         const parsed = await apiService.parseStatement(
           rawText,
           file.name,
-          file.type || 'text/csv'
+          file.type || 'text/csv',
+          onConsumeConsent?.()
         );
         return buildReportFromParsedStatement(
           parsed,

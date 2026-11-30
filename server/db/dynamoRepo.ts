@@ -379,6 +379,45 @@ export class DynamoRepository implements DataStoreRepository {
     return (res?.Items as SkimEventRecord[] | undefined) ?? [];
   }
 
+  async deleteMerchantData(merchantId: string): Promise<number> {
+    const pk = merchantPk(merchantId);
+    const keys: Array<{ PK: string; SK: string }> = [];
+    let exclusiveStartKey: Record<string, unknown> | undefined;
+
+    do {
+      const res = await this.docClient.send(
+        new QueryCommand({
+          TableName: this.tableName,
+          KeyConditionExpression: 'PK = :pk',
+          ExpressionAttributeValues: { ':pk': pk },
+          ProjectionExpression: 'PK, SK',
+          ...(exclusiveStartKey ? { ExclusiveStartKey: exclusiveStartKey } : {}),
+        })
+      );
+      for (const item of (res?.Items as Array<{ PK: string; SK: string }> | undefined) ?? []) {
+        if (item.PK && item.SK) {
+          keys.push({ PK: item.PK, SK: item.SK });
+        }
+      }
+      exclusiveStartKey = res?.LastEvaluatedKey as Record<string, unknown> | undefined;
+    } while (exclusiveStartKey);
+
+    for (let i = 0; i < keys.length; i += 25) {
+      const batch = keys.slice(i, i + 25);
+      await this.docClient.send(
+        new BatchWriteCommand({
+          RequestItems: {
+            [this.tableName]: batch.map((key) => ({
+              DeleteRequest: { Key: key },
+            })),
+          },
+        })
+      );
+    }
+
+    return keys.length;
+  }
+
   getActiveLoansCount(): number {
     return 0;
   }
